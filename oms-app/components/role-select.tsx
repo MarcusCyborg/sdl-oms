@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronDown, CircleUserRound } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useOptimistic, useTransition } from 'react';
 import { switchRole } from '@/app/actions';
 import { isRole, roles, type Role } from '@/lib/roles';
@@ -8,6 +9,8 @@ import { isRole, roles, type Role } from '@/lib/roles';
 export function RoleSelect({ role }: { role: Role }) {
   const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useOptimistic(role);
+  const router = useRouter();
+  const pathname = usePathname();
   useEffect(() => {
     document.documentElement.dataset.role = selected;
   }, [selected]);
@@ -23,6 +26,11 @@ export function RoleSelect({ role }: { role: Role }) {
         startTransition(async () => {
           setSelected(next);
           await switchRole(form);
+          if (pathname?.startsWith('/bao-cao') && next !== 'MANAGER') {
+            router.replace('/');
+          } else {
+            router.refresh();
+          }
         });
       }}>
         {Object.entries(roles).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}

@@ -1,3 +1,4 @@
+import Form from 'next/form';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Plus, ShieldAlert, TriangleAlert } from 'lucide-react';
@@ -27,10 +28,14 @@ import {
   returnUrl,
   shipmentUrl,
   signed,
+  skuUrl,
   unitLabel,
 } from '@/lib/format';
+import { formatVnDate } from '@/lib/reporting/period';
 import { roles } from '@/lib/roles';
 import { getRole } from '@/lib/session';
+
+export const dynamic = 'force-dynamic';
 
 const buckets = [
   { key: 'ON_HAND', prop: 'on_hand', symbol: 'H' },
@@ -39,20 +44,93 @@ const buckets = [
   { key: 'RETURNED_DAMAGED', prop: 'returned_damaged', symbol: 'D' },
 ] as const;
 
-export default async function ProductPage({ params }: { params: Promise<{ sku: string }> }) {
-  const { sku } = await params;
-  const [product, role] = await Promise.all([getProduct(sku), getRole()]);
+export default async function ProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ sku: string }>;
+  searchParams: Promise<{ from?: string | string[]; to?: string | string[]; bucket?: string | string[] }>;
+}) {
+  const [{ sku }, sp] = await Promise.all([params, searchParams]);
+  const rawFrom = typeof sp.from === 'string' ? sp.from : undefined;
+  const rawTo = typeof sp.to === 'string' ? sp.to : undefined;
+  const rawBucket = typeof sp.bucket === 'string' ? sp.bucket : undefined;
+  const [product, role] = await Promise.all([
+    getProduct(sku, { from: rawFrom, to: rawTo, bucket: rawBucket }),
+    getRole(),
+  ]);
   if (!product) notFound();
   const unit = unitLabel(product.base_unit);
   const quantity = (value: number) => `${qty(value)} ${unit}`;
-  const journal = { ON_HAND: 0, RESERVED: 0, QUARANTINE: 0, RETURNED_DAMAGED: 0 };
-  for (const item of product.movements) journal[item.balance_bucket] += item.qty_delta;
+  const journal = product.journalTotals;
+  const filter = product.appliedJournalFilter;
+  const hasJournalFilter = Boolean(filter.from || filter.to || filter.bucket);
   const reorderWarning = needsReorder(product.on_hand, product.quarantine, product.reorder_point);
+
+  const journalFilterDescParts: string[] = [];
+  if (filter.from && filter.to) {
+    journalFilterDescParts.push(`từ ${formatVnDate(filter.from)} đến ${formatVnDate(filter.to)}`);
+  } else if (filter.from) {
+    journalFilterDescParts.push(`từ ${formatVnDate(filter.from)}`);
+  } else if (filter.to) {
+    journalFilterDescParts.push(`đến ${formatVnDate(filter.to)}`);
+  }
+  if (filter.bucket) {
+    journalFilterDescParts.push(`bucket ${bucketLabels[filter.bucket]} (${filter.bucket})`);
+  }
 
   const journalNode = (
     <div id="nhat-ky">
-      <Panel title="Nhật ký kho" intro="Lần từ mỗi biến động đến chứng từ đã ghi nhận.">
-        {product.movements.length === 0 ? <Empty title="Chưa có biến động" text="Các lượt nhập và thay đổi tồn đã ghi sẽ xuất hiện tại đây." /> :
+      <Panel
+        title="Nhật ký kho"
+        intro={
+          hasJournalFilter
+            ? `Đang lọc nhật ký (${journalFilterDescParts.join(' · ')}, giờ VN). Bảng Đối chiếu sổ kho bên trên vẫn tính trên toàn lịch sử.`
+            : 'Lần từ mỗi biến động đến chứng từ đã ghi nhận.'
+        }
+      >
+        <Form action={`${skuUrl(product.sku)}#nhat-ky`} className="filter-toolbar journal-filter-bar">
+          <div className="journal-filter-fields">
+            <div className="date-field">
+              <label htmlFor="journal-from">Từ ngày</label>
+              <input id="journal-from" type="date" name="from" defaultValue={filter.from ?? ''} />
+            </div>
+            <div className="date-field">
+              <label htmlFor="journal-to">Đến ngày</label>
+              <input id="journal-to" type="date" name="to" defaultValue={filter.to ?? ''} />
+            </div>
+            <div className="date-field">
+              <label htmlFor="journal-bucket">Loại số dư (bucket)</label>
+              <select id="journal-bucket" name="bucket" defaultValue={filter.bucket ?? ''}>
+                <option value="">Tất cả bucket</option>
+                <option value="ON_HAND">Tồn vật lý (ON_HAND)</option>
+                <option value="RESERVED">Đã giữ (RESERVED)</option>
+                <option value="QUARANTINE">Cách ly (QUARANTINE)</option>
+                <option value="RETURNED_DAMAGED">Hoàn hỏng (RETURNED_DAMAGED)</option>
+              </select>
+            </div>
+          </div>
+          <div className="inline-actions">
+            <button type="submit" className="btn btn-secondary">Lọc nhật ký</button>
+            {hasJournalFilter && (
+              <Link href={`${skuUrl(product.sku)}#nhat-ky`} className="text-link">Xóa lọc nhật ký</Link>
+            )}
+          </div>
+        </Form>
+        {product.movements.length === 0 ? (
+          <Empty
+            title={hasJournalFilter ? 'Không có biến động khớp bộ lọc' : 'Chưa có biến động'}
+            text={
+              hasJournalFilter
+                ? 'Không có dòng nhật ký nào trong khoảng ngày hoặc bucket đã chọn.'
+                : 'Các lượt nhập và thay đổi tồn đã ghi sẽ xuất hiện tại đây.'
+            }
+          >
+            {hasJournalFilter && (
+              <Link href={`${skuUrl(product.sku)}#nhat-ky`} className="text-link">Xem toàn bộ nhật ký</Link>
+            )}
+          </Empty>
+        ) : (
         <><table className="data-table stack-table"><thead><tr><th scope="col">Nghiệp vụ</th><th scope="col">Chứng từ</th><th scope="col">Biến động</th><th scope="col">Ghi nhận</th></tr></thead>
           <tbody>{product.movements.map(movement => {
             const label = movementLabels[movement.movement_type] ?? movement.movement_type;
@@ -78,7 +156,7 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
               <td data-label="Ghi nhận">{dateTime(movement.created_at)}<small className="cell-sub">{movement.actor}</small></td>
             </tr>;
           })}</tbody>
-        </table><div className="panel-foot">{qty(product.movements.length)} dòng nhật ký</div></>}
+        </table><div className="panel-foot">{hasJournalFilter ? `${qty(product.movements.length)} dòng nhật ký trong bộ lọc (toàn lịch sử: ${qty(product.totalMovementCount)} dòng)` : `${qty(product.movements.length)} dòng nhật ký`}</div></>)}
       </Panel>
     </div>
   );
@@ -222,7 +300,7 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
   return <>
     <PageHead
       title={product.name}
-      description={`Đơn vị cơ sở: ${unit}`}
+      description={`Đơn vị cơ sở: ${product.unit_name ?? unit}${product.brand ? ` · ${product.brand}` : ''}`}
       tag={<span className="sku-tag code">{product.sku}</span>}
       back={{ href: '/', label: roles[role].nav }}
       action={

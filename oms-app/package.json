@@ -15,6 +15,10 @@
     "db:seed:m4": "node --env-file-if-exists=.env.local db/seed-m4-test.mjs",
     "db:seed:m5": "node --env-file-if-exists=.env.local db/seed-m5-test.mjs",
     "db:seed:m6": "node --env-file-if-exists=.env.local db/seed-m6-test.mjs",
+    "db:seed:reports": "node --experimental-strip-types --env-file-if-exists=.env.local db/seed-reports-test.mjs",
+    "demo:12w:setup": "node --experimental-strip-types scripts/demo-12w-setup.mjs",
+    "demo:12w:reset": "node --experimental-strip-types scripts/demo-12w-setup.mjs --reset",
+    "demo:12w:start": "node scripts/demo-12w-start.mjs",
     "db:verify": "node --env-file-if-exists=.env.local scripts/verify.mjs",
     "db:preview:check": "node scripts/check-preview-db.mjs",
     "test:v0": "playwright test tests/v0.spec.ts",
@@ -26,7 +30,10 @@
     "test:m5:local": "node scripts/test-m5-local.mjs",
     "test:m6:db": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/test-m6-db.mjs",
     "test:m6:ui": "playwright test --config playwright.m6.config.ts",
-    "test:m6:local": "node scripts/test-m6-local.mjs"
+    "test:m6:local": "node scripts/test-m6-local.mjs",
+    "test:reports:db": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/test-reports-db.mjs",
+    "test:reports:ui": "playwright test --config playwright.reports.config.ts",
+    "test:reports:local": "node scripts/test-reports-local.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "5.3.1",

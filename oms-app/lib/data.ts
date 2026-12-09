@@ -3,12 +3,15 @@ import type { PoolClient } from 'pg';
 import { db } from './db';
 import type { Role } from './roles';
 import { damageUrl, orderUrl, poUrl, qty, returnUrl, unitLabel, type bucketLabels } from './format';
+import { parseCalendarDate, vnDayStartUtc, vnNextDayStartUtc } from './reporting/period';
 
 export type Product = {
   id: string;
   sku: string;
   name: string;
   base_unit: string;
+  brand: string | null;
+  is_active: boolean;
   reorder_point: number;
   on_hand: number;
   reserved: number;
@@ -22,7 +25,7 @@ export type Product = {
   latest_receipt: string | null;
 };
 
-const inventory = `SELECT p.id, p.sku, p.name, p.base_unit, p.reorder_point,
+const inventory = `SELECT p.id, p.sku, p.name, p.brand, p.is_active, p.base_unit, p.reorder_point,
   b.on_hand_qty AS on_hand, b.reserved_qty AS reserved, b.quarantine_qty AS quarantine,
   b.returned_damaged_qty AS returned_damaged, b.on_hand_qty - b.quarantine_qty - b.reserved_qty AS available,
   incoming.qty AS incoming, base.unit_name, base.catalogue_price AS price, latest.receipt_code AS latest_receipt,
@@ -45,11 +48,11 @@ LEFT JOIN LATERAL (SELECT gr.receipt_code FROM goods_receipt_items gri
   JOIN product_units pu ON pu.id = gri.received_unit_id JOIN goods_receipts gr ON gr.id = gri.goods_receipt_id
   WHERE pu.product_id = p.id ORDER BY gr.received_at DESC, gr.receipt_code DESC LIMIT 1) latest ON true`;
 
-export async function findProducts(search: string) {
+export async function findProducts(search: string, includeInactive = false) {
   const { rows } = await db().query<Product>(
     `${inventory}
-    WHERE p.is_active AND ($1 = '' OR strpos(lower(p.sku || ' ' || p.name), lower($1)) > 0) ORDER BY p.sku`,
-    [search],
+    WHERE (p.is_active OR $2) AND ($1 = '' OR strpos(lower(concat_ws(' ', p.sku, p.name, p.brand)), lower($1)) > 0) ORDER BY p.sku`,
+    [search, includeInactive],
   );
   return rows;
 }
@@ -120,7 +123,20 @@ export type ProductPurchaseLink = {
   incoming_qty: number;
 };
 
-export async function getProduct(sku: string) {
+export type ProductJournalFilter = {
+  from?: string | null;
+  to?: string | null;
+  bucket?: string | null;
+};
+
+const VALID_BUCKETS = new Set<keyof typeof bucketLabels>([
+  'ON_HAND',
+  'RESERVED',
+  'QUARANTINE',
+  'RETURNED_DAMAGED',
+]);
+
+export async function getProduct(sku: string, journalFilter?: ProductJournalFilter) {
   const client = await db().connect();
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -133,6 +149,45 @@ export async function getProduct(sku: string) {
       'SELECT unit_name, base_qty_per_unit, catalogue_price FROM product_units WHERE product_id = $1 ORDER BY base_qty_per_unit, unit_name',
       [product.id],
     );
+
+    const filterFrom = parseCalendarDate(journalFilter?.from);
+    const filterTo = parseCalendarDate(journalFilter?.to);
+    const rawBucket = journalFilter?.bucket?.trim() ?? '';
+    const filterBucket = VALID_BUCKETS.has(rawBucket as keyof typeof bucketLabels)
+      ? (rawBucket as keyof typeof bucketLabels)
+      : null;
+
+    const { rows: journalSumRows } = await client.query<{
+      total_count: number;
+      on_hand: number;
+      reserved: number;
+      quarantine: number;
+      returned_damaged: number;
+    }>(
+      `SELECT
+         COUNT(*)::integer AS total_count,
+         COALESCE(SUM(qty_delta) FILTER (WHERE balance_bucket = 'ON_HAND'), 0)::integer AS on_hand,
+         COALESCE(SUM(qty_delta) FILTER (WHERE balance_bucket = 'RESERVED'), 0)::integer AS reserved,
+         COALESCE(SUM(qty_delta) FILTER (WHERE balance_bucket = 'QUARANTINE'), 0)::integer AS quarantine,
+         COALESCE(SUM(qty_delta) FILTER (WHERE balance_bucket = 'RETURNED_DAMAGED'), 0)::integer AS returned_damaged
+       FROM stock_movements
+       WHERE product_id = $1`,
+      [product.id],
+    );
+    const movementParams: unknown[] = [product.id];
+    const movementClauses = ['m.product_id = $1'];
+    if (filterFrom) {
+      movementParams.push(vnDayStartUtc(filterFrom));
+      movementClauses.push(`m.created_at >= $${movementParams.length}`);
+    }
+    if (filterTo) {
+      movementParams.push(vnNextDayStartUtc(filterTo));
+      movementClauses.push(`m.created_at < $${movementParams.length}`);
+    }
+    if (filterBucket) {
+      movementParams.push(filterBucket);
+      movementClauses.push(`m.balance_bucket = $${movementParams.length}`);
+    }
     const { rows: movements } = await client.query<Movement>(
       `SELECT m.id, m.movement_type, m.qty_delta, m.balance_bucket, m.ref_type, m.sales_order_item_id,
          gr.receipt_code, so.order_code, shp.shipment_code, dmg.damage_code, sr.return_code,
@@ -144,10 +199,17 @@ export async function getProduct(sku: string) {
        LEFT JOIN shipments shp ON m.ref_type = 'SHIPMENT' AND shp.id = m.ref_id
        LEFT JOIN damage_records dmg ON m.ref_type = 'DAMAGE_RECORD' AND dmg.id = m.ref_id
        LEFT JOIN sales_returns sr ON m.ref_type = 'SALES_RETURN' AND sr.id = m.ref_id
-       WHERE m.product_id = $1
+       WHERE ${movementClauses.join(' AND ')}
        ORDER BY m.created_at DESC, m.id`,
-      [product.id],
+      movementParams,
     );
+    const journalSum = journalSumRows[0] ?? {
+      total_count: 0,
+      on_hand: 0,
+      reserved: 0,
+      quarantine: 0,
+      returned_damaged: 0,
+    };
     const { rows: orderLinks } = await client.query<ProductOrderLink>(
       `SELECT so.order_code, so.channel, so.external_order_ref, so.status, c.name AS customer_name,
          SUM(soi.base_qty)::integer AS line_base_qty,
@@ -216,7 +278,27 @@ export async function getProduct(sku: string) {
       [product.id],
     );
     await client.query('COMMIT');
-    return { ...product, units, movements, orderLinks, purchaseLinks, damageLinks, returnLinks };
+    return {
+      ...product,
+      units,
+      movements,
+      totalMovementCount: journalSum.total_count,
+      journalTotals: {
+        ON_HAND: journalSum.on_hand,
+        RESERVED: journalSum.reserved,
+        QUARANTINE: journalSum.quarantine,
+        RETURNED_DAMAGED: journalSum.returned_damaged,
+      },
+      appliedJournalFilter: {
+        from: filterFrom,
+        to: filterTo,
+        bucket: filterBucket,
+      },
+      orderLinks,
+      purchaseLinks,
+      damageLinks,
+      returnLinks,
+    };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -1825,7 +1907,7 @@ export async function getRoleNotifications(role: Role): Promise<RoleNotification
   }
 
   // role === 'SALES'
-  const [{ rows: blockedOrders }, readyDrafts] = await Promise.all([
+  const [{ rows: blockedOrders }, { rows: [readyDraftTotalRow] }, readyDrafts] = await Promise.all([
     db().query<{ id: string; order_code: string; customer: string }>(
       `SELECT o.id, o.order_code, c.name AS customer
        FROM sales_orders o
@@ -1842,6 +1924,21 @@ export async function getRoleNotifications(role: Role): Promise<RoleNotification
              ), 0) < soi.base_qty
          )
        ORDER BY o.confirmed_at ASC NULLS LAST, o.order_code ASC`,
+    ),
+    db().query<{ cnt: number }>(
+      `SELECT COUNT(*)::integer AS cnt
+       FROM sales_orders o
+       WHERE o.status = 'DRAFT'
+         AND EXISTS (SELECT 1 FROM sales_order_items soi WHERE soi.sales_order_id = o.id)
+         AND NOT EXISTS (
+           SELECT 1
+           FROM sales_order_items soi
+           JOIN product_units pu ON pu.id = soi.product_unit_id
+           JOIN inventory_balances b ON b.product_id = pu.product_id
+           WHERE soi.sales_order_id = o.id
+           GROUP BY pu.product_id, b.on_hand_qty, b.quarantine_qty, b.reserved_qty
+           HAVING SUM(soi.base_qty) > (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)
+         )`,
     ),
     listReadyDraftOrders(),
   ]);
@@ -1867,7 +1964,7 @@ export async function getRoleNotifications(role: Role): Promise<RoleNotification
 
   const byRoute = {
     '/don-mua': 0,
-    '/don-ban': blockedOrders.length + readyDrafts.length,
+    '/don-ban': blockedOrders.length + readyDraftTotalRow.cnt,
     '/hang-hong': 0,
   };
   return {

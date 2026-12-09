@@ -110,3 +110,74 @@ Dành cho người dùng tự thao tác toàn bộ ca X3 (`X-HONG`: đầu kỳ 
 - **Đã test local:** chạy `npm run test:m6:local` trên PostgreSQL portable biệt lập và Microsoft Edge (`typecheck`, `build`, `db:verify`, `test:v0`, `test:m4:db`, `test:m5:db`, `test:m6:db`, `test:m4:ui`, `test:m5:ui` gồm `slowui`, `test:m6:ui` và đối chiếu sổ H/R/Q/D = 0/0/0/0).
 - **Đã UAT trên URL demo:** chưa thực hiện (chỉ xác nhận sau khi triển khai và chạy thử trên môi trường demo ở mốc M8).
 - **Danh sách kiểm M7:** kiểm tra bổ sung trường hợp một đơn bán có **nhiều dòng cùng một SKU dùng chung khả dụng `V`** (điều kiện hiển thị nút mua và giữ bù theo dòng).
+
+## Tổng quan theo vai trò (`/`) và Báo cáo quản trị (`/bao-cao`)
+
+### Định nghĩa số liệu và nguyên tắc đối chiếu
+
+- **Múi giờ và biên kỳ:** Toàn bộ bộ lọc ngày và nhóm `ngày / tuần / tháng` dùng múi giờ `Asia/Ho_Chi_Minh` (`UTC+7`), khoảng truy vấn `[00:00 từ ngày, 00:00 ngày sau đến ngày)` (tối đa 366 ngày, `từ ≤ đến ≤ hôm nay`). Kỳ đang mở lấy tới thời điểm đọc (`Tính đến HH:mm dd/MM/yyyy`).
+- **Hàng đợi “Hiện tại” vs chỉ số trong kỳ:** Các hàng đợi xử lý công việc (`PO chờ duyệt`, `Hồ sơ chờ duyệt hủy`, `Đơn bị chặn bàn giao`, `SKU lệch sổ`, `Nháp đủ tồn/thiếu hàng`, `Chờ soạn/Sẵn sàng bàn giao`, `PO chờ nhận`) phản ánh trạng thái hiện tại, **không đổi** khi chuyển kỳ báo cáo sang tháng trước hoặc tìm kiếm SKU trên `/`.
+- **Giá trị hóa đơn còn hiệu lực:** Tính `SUM(invoices.total_amount)` của các hóa đơn có `issued_at` trong kỳ và chưa bị hủy trước mốc kết thúc kỳ (`voided_at IS NULL OR voided_at >= endExclusive` với kỳ đã đóng; `> readAt` với kỳ đang mở). Hóa đơn phát hành ngày `30/11` nhưng void ngày `01/12` vẫn được tính ở tháng 11 và không tính ở tháng 12. Đây là giá trị hóa đơn còn hiệu lực cuối kỳ, **không phải** tiền đã thu hay doanh thu thuần sau hoàn.
+- **Công thức Nhập–Xuất–Tồn vật lý (`ON_HAND`):** Chỉ tổng hợp từ `stock_movements` có `balance_bucket = 'ON_HAND'` (một lần xuất ghi cả `ON_HAND` và `RESERVED` nhưng chỉ trừ tồn vật lý một lần; dòng `WRITE_OFF` ở `QUARANTINE` hay `RETURNED_DAMAGED` không trừ `ON_HAND` lần hai):
+  `H cuối kỳ = H đầu kỳ + Nhập mua (STOCK_IN) + Hoàn tốt (RETURN_RESTOCK) − Xuất bán (SHIP_OUT) − Hủy hỏng tại kho (WRITE_OFF)`
+- **Tách đơn vị cơ sở:** Không cộng ngang `chai` với `gói` trên biểu đồ luồng kho hoặc dòng tổng bảng Nhập–Xuất–Tồn (chỉ hiện dòng tổng khi lọc 1 ĐVT hoặc toàn bộ kết quả cùng 1 ĐVT).
+
+### Dựng và chạy bộ dữ liệu mô phỏng 12 tuần (DB demo riêng, 12 SKU PDF)
+
+> **Lưu ý:** Bộ dữ liệu 12 tuần là **dữ liệu mô phỏng** phục vụ demo trực quan (sinh qua các nghiệp vụ thật của `purchasing.ts`, `sales-dispatch.ts`, `returns-damage.ts`, seed `OMS_DEMO_SEED=20261209`, ngày tham chiếu `OMS_DEMO_REF_DATE=2026-12-09`, phiên bản `demo-12w-catalog12-v2`). Script tạo DB riêng **`oms_sdl_demo_12w`**, **không** ghi đè `oms_sdl_demo` hay `.env.local`.
+> **Bộ kiểm thử tính tay (`db/seed-reports-test.mjs`) được giữ tách biệt hoàn toàn** (`TST-A`, `TST-B`, `TST-STILL`, `TST-ZERO`, `TST-CSV`, …) để bảo toàn các ca đối chiếu số học độc lập.
+
+**Danh mục 12 SKU trong `oms_sdl_demo_12w`** (giữ đúng mã, thương hiệu và quy cách từ trang 5 [SDL_InternSWE_2026.pdf](../SDL_InternSWE_2026.pdf); **giá VND là giá giả lập quy đổi theo tỷ giá cố định `1 USD = 25.000 VND`** từ giá USD/thùng trên catalogue PDF để khớp định dạng tiền tệ VND và bảo toàn `đơn giá lẻ × quy cách thùng = giá thùng`):
+
+| Mã SKU | Thương hiệu | Tên sản phẩm | Quy cách lẻ (`base_unit`) | Quy cách thùng | Giá thùng PDF (USD) | Giá VND giả lập (lẻ / thùng) | Ghi chú nghiệp vụ 12 tuần |
+|---|---|---|---|---|---:|---:|---|
+| `LNS217` | `COLOR MAN` | Nước mát Sài Gòn 320ml | `Lon 320ml` (`UNIT`) | `Thùng 24 lon` (thêm `Lốc 6 lon`) | `$24.00` | `25.000 đ` / `600.000 đ` | Bán sỉ theo lốc & thùng, có PO `OPEN` chờ nhận |
+| `LNS233` | `HILLWAY` | Trà sữa trân châu tươi Hillway 70g | `Ly 70g` (`UNIT`) | `Thùng 48 ly` | `$81.12` | `42.250 đ` / `2.028.000 đ` | Có PO nhập thùng, đơn bán và đơn nháp hủy |
+| `LNS_F2003` | `HOANG LINH BIOTECH` | Trà cốm gừng đông trùng hạ thảo (20 stick) | `Hộp 20 stick` (`UNIT`) | `Thùng 35 hộp` | `$199.15` | `142.250 đ` / `4.978.750 đ` | Phát sinh tuần thấp điểm W6 & cao điểm W10 |
+| `LNS_F2014` | `JAYON TREE` | Hồng sâm linh chi táo đỏ 5 Mini Box (30 sticks) | `Hộp 30 stick` (`UNIT`) | `Thùng 10 hộp` | `$252.90` | `632.250 đ` / `6.322.500 đ` | **SKU tồn đứng yên:** đầu kỳ `10`, 0 biến động trong 12w |
+| `LNS_F2015` | `JAYON TREE` | Hồng sâm linh chi táo đỏ 2 Mini Box (12 sticks) | `Hộp 12 stick` (`UNIT`) | `Thùng 10 hộp` | `$116.90` | `292.250 đ` / `2.922.500 đ` | **SKU ngừng bán:** bán `6` ở W1 rồi `is_active = false`, còn `14` |
+| `LNS269` | `JAYON TREE` | Thạch collagen táo đỏ (15 gói) | `Hộp 15 stick` (`UNIT`) | `Thùng 30 hộp` | `$284.70` | `237.250 đ` / `7.117.500 đ` | Bán sàn W8 & có nháp đủ tồn |
+| `LNS259` | `MEIZAN` | Nui thẳng cao cấp Meizan 400g | `Gói` (`PACK`) | `Thùng 12 gói` | `$35.88` | `74.750 đ` / `897.000 đ` | **Luồng nhập thùng – bán gói:** nhận `Thùng 12 gói`, bán `Gói`, có PO nhận 1 phần |
+| `LNS260` | `MEIZAN` | Bún tươi Meizan 300g | `Gói` (`PACK`) | `Thùng 24 gói` | `$52.56` | `54.750 đ` / `1.314.000 đ` | Nhập `Thùng 24 gói` bù thiếu cho đơn `Gói`, có trả hỏng `D=2` chờ duyệt hủy |
+| `LNS264` | `MEIZAN` | Mì trứng cao cấp sợi nhỏ Meizan 500g | `Gói` (`PACK`) | `Thùng 12 gói` | `$35.88` | `74.750 đ` / `897.000 đ` | Đơn `PACKING` bị chặn do cách ly `Q=3` (`X3`), dưới ngưỡng & có PO chờ duyệt |
+| `LNS274` | `MEIZAN` | Bột chiên giòn Meizan 1 kg | `Gói` (`PACK`) | `Thùng 10 gói` | `$36.90` | `92.250 đ` / `922.500 đ` | Có ca trả hàng hỗn hợp `R1→R2` (2 tốt, 1 hỏng đã hủy) |
+| `LNS246` | `NAM DUONG` | Tương ớt Nam Dương Sriracha 830g (29.27 oz) | `Chai` (`BOTTLE`) | `Thùng 12 chai` | `$47.88` | `99.750 đ` / `1.197.000 đ` | Nhập thùng, bán chai/thùng, có hóa đơn void qua tháng (`30/11 → 01/12`) |
+| `LNS247` | `NAM DUONG` | Tương ớt Nam Dương Sriracha 480g (16.93 oz) | `Chai` (`BOTTLE`) | `Thùng 12 chai` | `$29.88` | `62.250 đ` / `747.000 đ` | Có void trong kỳ (W9), dưới ngưỡng nhập & có nháp thiếu hàng |
+
+```powershell
+Set-Location 'F:\SonDoongLab\oms-app'
+# Tạo DB riêng oms_sdl_demo_12w, chạy migration và sinh dữ liệu mô phỏng 12 tuần (12 SKU PDF)
+# OMS_DEMO_REF_DATE đổi ngày mốc. OMS_DEMO_SEED chỉ đổi lựa chọn hãng giao của đơn sàn; số lượng theo kịch bản cố định.
+npm run demo:12w:setup
+# Nếu muốn tạo lại từ đầu DB demo đang có phiên bản cũ:
+npm run demo:12w:reset
+
+# Khởi chạy web demo trỏ tới oms_sdl_demo_12w tại http://127.0.0.1:3002 (cần đã chạy `npm run build` trước)
+npm run demo:12w:start
+```
+
+**Kỳ nên mở trên `/bao-cao` khi demo:** Các nút chọn nhanh tính theo ngày thực tế. Để xem lại đúng bộ demo mặc định, chọn Từ/Đến ngày như dưới đây.
+1. **`12 tuần` (`2026-09-21` → `2026-12-09`, Theo tuần):** xem đủ `38` đơn bán (`Bán sỉ: 20`, `Đơn sàn: 18`), giá trị hóa đơn còn hiệu lực `27.721.750 đ` (`30` hóa đơn), tuần không phát sinh `W4` (`2026-10-12`), hai tuần cao điểm `W8` & `W10`, PO nhận 2 đợt theo thùng, thiếu hàng rồi mua bù theo thùng bán theo gói, hủy đơn, trả hàng tốt/hỏng, SKU ngừng bán còn tồn (`LNS_F2015`) và SKU đứng yên (`LNS_F2014`).
+2. **`Tháng trước` (`last_month`):** kiểm chứng hóa đơn `LNS246` phát hành ngày `30/11` bị void ngày `01/12` vẫn giữ ở tháng trước, trong khi cụm **Đang cần xử lý (`Hiện tại – không đổi theo kỳ`)** giữ nguyên.
+3. **`Tuần này` (`this_week`):** kiểm tra dữ liệu kỳ mở (`Tính đến ...`) và các đơn phát sinh hôm nay (`LNS246`, `LNS259`).
+4. **Kiểm tra luồng nhập theo thùng – bán theo gói (`LNS259`):** mở `/sku/LNS259` để thấy các phiếu nhập `GR-0003`..`GR-0010` ghi bằng **`Thùng 12 gói`** (quy đổi `+12/+24/+36 gói` vào `ON_HAND`), trong khi các đơn bán `SO-0004`, `SO-0007`, `SO-0012`, `SO-0014`, `SO-0021`, `SO-0032` xuất bán bằng **`Gói`**.
+
+### Hướng dẫn demo 3 vai trò
+
+1. **Sales Staff:** chọn **Sales Staff** ở góc trên → trên `/`, kiểm tra 4 thẻ KPI (`Nháp đủ tồn`, `Nháp thiếu hàng`, `Đã xác nhận thiếu giữ`, `Đơn mới hôm nay`), bấm vào từng thẻ để mở đúng danh sách đã lọc/phân trang, thử tìm `LNS259` hoặc `LNS246` và thấy KPI toàn kho không đổi. Thử mở `/bao-cao` hoặc `/bao-cao/xuat` → bị chặn về `/` / nhận HTTP `403`.
+2. **Warehouse Staff:** chuyển sang **Warehouse Staff** → trên `/`, ưu tiên hiển thị `Đơn cần giữ bù` (`LNS264`), `Đơn chờ soạn`, `Sẵn sàng bàn giao`, `PO chờ nhận` (gồm PO `LNS259` đã nhận `1/3 Thùng 12 gói` và PO `LNS217` chờ nhận `2 Thùng 24 lon`) và cảnh báo dưới ngưỡng (không hiển thị số tiền VND trên trang Kho). Thử mở `/bao-cao` → bị chuyển về `/`.
+3. **Admin/Manager:** chuyển sang **Admin/Manager** → trên `/`, xem `PO chờ duyệt` (`LNS264`, `LNS247`), `Hồ sơ chờ duyệt hủy` (tách `Q`: `LNS264` và `D`: `LNS260`), `SO bị chặn bàn giao`, `SKU lệch sổ` và bấm **Xem báo cáo tuần/tháng** sang `/bao-cao`. Trên tab **Điều hành**, đổi giữa `Đơn bán` và `Luồng kho` (chọn `gói` / `chai` / `đơn vị` / 1 SKU như `LNS259`), bật **Xem bảng số liệu**, bấm một cột trên biểu đồ để mở chi tiết chứng từ. Trên tab **Nhập–xuất–tồn**, bấm một mã SKU để mở `/sku/[sku]?from=...&to=...&bucket=ON_HAND#nhat-ky` (lọc đúng nhật ký trong khi **Đối chiếu sổ kho** vẫn đối soát toàn lịch sử) và bấm **Xuất CSV** (`/bao-cao/xuat`).
+
+### Kết quả kiểm thử và đối soát số liệu thực tế
+
+- `npm run typecheck`: **PASS** (0 lỗi TypeScript).
+- `npm run build`: **PASS** (build production thành công cho `/`, `/bao-cao`, `/bao-cao/xuat`, `/sku/[sku]`).
+- `npm run test:m6:local`: **PASS** (toàn bộ DB guard, migration nâng cấp M4/M5/M6, `db:verify`, `test:v0`, `test:m4:db`, `test:m5:db`, `test:m6:db`, `test:m4:ui`, `test:m5:ui` gồm `slowui`, `test:m6:ui` và đối chiếu sổ kho 0/0/0/0 trên PostgreSQL tạm cô lập; mã app không thay đổi khi cập nhật dữ liệu demo 12 SKU).
+- `npm run test:reports:local`: **PASS** trên PostgreSQL tạm cô lập và Microsoft Edge (desktop `1440×900` và mobile `390×844`):
+  - `test:reports:db`: giữ nguyên và xác minh toàn bộ ca tính tay (`TST-A`, `TST-B`, `TST-STILL`, `TST-ZERO`, `TST-CSV`), biên múi giờ VN (`23:59:59.900+07` / `00:00:00+07`), hóa đơn void qua tháng, `31` nháp đủ tồn, đơn nhiều dòng cùng SKU, đơn bị chặn 2 dòng tính `1` đơn, kỳ trống, phát hiện lệch `R` độc lập; đồng thời xác minh bộ demo 12 tuần khớp đúng **12 SKU PDF**, hệ số quy đổi thùng, **luồng nhập thùng (`Thùng 12 gói`/`Thùng 24 gói`) – bán gói (`Gói`)** và đối chiếu sổ `12 SKU = 0/0/0/0`.
+  - `test:reports:ui`: kiểm tra 3 context vai trò riêng, chặn `/bao-cao` và `/bao-cao/xuat` (`403`) cho Sales/Kho, đổi vai ngay trên `/bao-cao`, biểu đồ native + bảng số thay thế + drill-down, lọc nhật ký SKU giữ nguyên đối chiếu toàn lịch sử và tải CSV có UTF-8 BOM + chống Excel formula injection.
+- **Đối soát thực tế từ chứng từ → sổ kho → báo cáo → CSV:**
+  - **Bộ kiểm thử tính tay (`TST-A`, kỳ `2026-11-01` → `2026-11-30`):** đầu kỳ `10` (`STOCK_IN`), nhập tháng 11 `4 + 2 = +6`, hoàn tốt `+1` (kèm hoàn hỏng `1` vào `RETURNED_DAMAGED` không cộng `ON_HAND`), xuất `−4`, hủy hỏng tại kho `−2` (`QUARANTINE` giảm tương ứng không trừ `ON_HAND` lần hai) → số dư SQL `on_hand_qty = 11`, bảng NXT & CSV khớp `10,6,1,4,2,11`.
+  - **Bộ demo 12 tuần (`oms_sdl_demo_12w`, kỳ `2026-09-21` → `2026-12-09`):**
+    - `LNS259` (**Nui Meizan 400g · nhập `Thùng 12 gói`, bán `Gói`**): mở `24` (`2` thùng trước kỳ) + nhập mua `108` (`9` thùng qua `GR-0004`, `GR-0005`, `GR-0007`, `GR-0009`, `GR-0010`) + hoàn tốt `2` − xuất bán `59` (gồm các đơn bán theo `Gói`) − hủy kho `2` = cuối kỳ **`73 gói`** (dòng CSV: `2026-09-21,2026-12-09,LNS259,Nui thẳng cao cấp Meizan 400g,Đang bán,gói,24,108,2,59,2,73`).
+    - `LNS246` (**Tương ớt Sriracha 830g · `Thùng 12 chai` → `Chai`**): `48 + 60 + 2 − 44 − 4 = 62 chai`.

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
 import { PurchasesTablePanel } from '@/components/purchases-table-panel';
 import { SectionTabsContainer, type TabItem } from '@/components/section-tabs';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
@@ -8,17 +8,132 @@ import {
   dateTime,
   orderUrl,
   poCreateUrl,
+  poStatusLabel,
+  poStatusVariant,
   poUrl,
   qty,
   skuUrl,
   unitLabel,
 } from '@/lib/format';
+import { listPurchaseOrderQueuePageServer } from '@/lib/reporting/server';
 import { getRole } from '@/lib/session';
 
-export default async function PurchaseOrdersPage() {
-  const role = await getRole();
+export const dynamic = 'force-dynamic';
+
+export default async function PurchaseOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ queue?: string | string[]; page?: string | string[] }>;
+}) {
+  const [role, params] = await Promise.all([getRole(), searchParams]);
   const warehouse = role === 'WAREHOUSE';
   const manager = role === 'MANAGER';
+  const rawQueue = typeof params.queue === 'string' ? params.queue.trim() : '';
+  const activeQueue = rawQueue === 'pending-approval' || rawQueue === 'receiving' ? rawQueue : null;
+  const parsedPage = typeof params.page === 'string' ? Number.parseInt(params.page, 10) : 1;
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+
+  if (activeQueue) {
+    const queueData = await listPurchaseOrderQueuePageServer({ queue: activeQueue, page, pageSize: 20 });
+    const totalPages = Math.max(1, Math.ceil(queueData.total / queueData.pageSize));
+    const isPending = activeQueue === 'pending-approval';
+
+    return (
+      <>
+        <PageHead
+          title={isPending ? 'PO chờ Quản lý duyệt' : 'PO chờ nhận hàng'}
+          description={
+            isPending
+              ? 'Các đề nghị mua hàng đang chờ Admin/Manager phê duyệt hoặc trả sửa.'
+              : 'Các đơn mua đã gửi NCC và còn số lượng chưa nhập kho đủ.'
+          }
+          back={{ href: '/', label: 'Tổng quan công việc' }}
+          action={
+            <div className="inline-actions">
+              <Link href="/don-mua" className="btn btn-secondary">Xem toàn bộ PO</Link>
+              {warehouse && (
+                <Link href={poCreateUrl} className="btn btn-primary">
+                  <Plus size={16} aria-hidden="true" />
+                  Tạo đề nghị mua
+                </Link>
+              )}
+            </div>
+          }
+        />
+        <div className="detail-stack">
+          <Panel title={`Kết quả đã lọc (${qty(queueData.total)} PO)`}>
+            {queueData.rows.length === 0 ? (
+              <Empty
+                title={isPending ? 'Không có PO chờ duyệt' : 'Không có PO chờ nhận'}
+                text="Các đơn mua phù hợp bộ lọc sẽ hiển thị tại đây."
+              >
+                <Link href="/don-mua" className="text-link">Mở danh sách PO đầy đủ</Link>
+              </Empty>
+            ) : (
+              <>
+                <table className="data-table stack-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Mã PO</th>
+                      <th scope="col">Nhà cung cấp</th>
+                      <th scope="col">Trạng thái</th>
+                      <th scope="col">Lý do mua</th>
+                      <th scope="col">{isPending ? 'Tổng đặt' : 'Đã nhận / Đặt'}</th>
+                      <th scope="col">{isPending ? 'Ngày lập' : 'Còn chờ nhận'}</th>
+                      <th scope="col"><span className="sr-only">Mở</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {queueData.rows.map(po => (
+                      <tr key={po.id}>
+                        <th scope="row"><Link href={poUrl(po.po_code)} className="text-link code">{po.po_code}</Link></th>
+                        <td data-label="Nhà cung cấp">{po.supplier_name}</td>
+                        <td data-label="Trạng thái">
+                          <Status variant={poStatusVariant(po.status, po.approved_by, po.sent_at)}>
+                            {poStatusLabel(po.status, po.approved_by, po.sent_at)}
+                          </Status>
+                        </td>
+                        <td data-label="Lý do mua">{po.reason ?? <span className="secondary">—</span>}</td>
+                        <td data-label={isPending ? 'Tổng đặt' : 'Đã nhận / Đặt'}>
+                          {isPending ? `${qty(po.ordered_total)} (${po.line_count} dòng)` : `${qty(po.received_total)} / ${qty(po.ordered_total)}`}
+                        </td>
+                        <td data-label={isPending ? 'Ngày lập' : 'Còn chờ nhận'}>
+                          {isPending ? dateTime(po.created_at) : <strong>{qty(po.undelivered_total)}</strong>}
+                        </td>
+                        <td className="open-cell">
+                          <Link href={poUrl(po.po_code)} className="text-link">
+                            {isPending && manager ? 'Xem & duyệt' : 'Mở PO'}
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {totalPages > 1 && (
+                  <div className="pagination-bar">
+                    <span>Trang {qty(queueData.page)} / {qty(totalPages)} ({qty(queueData.total)} PO)</span>
+                    <div className="inline-actions">
+                      {queueData.page > 1 && (
+                        <Link href={`/don-mua?queue=${activeQueue}&page=${queueData.page - 1}`} className="btn btn-secondary">
+                          <ArrowLeft size={14} aria-hidden="true" /> Trang trước
+                        </Link>
+                      )}
+                      {queueData.page < totalPages && (
+                        <Link href={`/don-mua?queue=${activeQueue}&page=${queueData.page + 1}`} className="btn btn-secondary">
+                          Trang sau <ArrowRight size={14} aria-hidden="true" />
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </Panel>
+        </div>
+      </>
+    );
+  }
+
   const [purchaseOrders, reorderAlerts, shortageDrafts, pendingApprovals] = await Promise.all([
     listPurchaseOrders(),
     warehouse ? listReorderAlerts() : Promise.resolve([]),
