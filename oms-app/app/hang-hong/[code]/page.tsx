@@ -40,7 +40,7 @@ export default async function DamageDetailPage({
   const unit = unitLabel(record.base_unit);
   const noticeKey = typeof query.notice === 'string' ? query.notice : undefined;
   const notice = noticeKey ? noticeMap[noticeKey] : undefined;
-  const hasBlockedLines = record.affectedLines.some(l => l.shortage_now > 0);
+  const hasBlockedLines = record.affectedLines.some(l => (l.shortage_now ?? 0) > 0);
 
   return (
     <>
@@ -129,7 +129,7 @@ export default async function DamageDetailPage({
                     <td data-label="Bị nhả bởi hồ sơ"><strong>-{qty(line.released_by_damage)} {unit}</strong></td>
                     <td data-label="Đang giữ hiện tại">{qty(line.current_reserved_qty)} {unit}</td>
                     <td data-label="Còn thiếu">
-                      {line.shortage_now > 0 ? (
+                      {line.shortage_now === null ? '—' : line.shortage_now > 0 ? (
                         <Status variant="warn">Thiếu {qty(line.shortage_now)} {unit}</Status>
                       ) : (
                         <Status variant="ok">Đã đủ giữ</Status>
@@ -138,10 +138,12 @@ export default async function DamageDetailPage({
                     <td data-label="Lý do chặn xuất">
                       {line.order_status === 'CANCELLED' ? (
                         <span className="secondary">Đơn đã hủy trước xuất</span>
+                      ) : line.shortage_now === null ? (
+                        <span className="secondary">Đơn đã bàn giao</span>
                       ) : line.shortage_now > 0 ? (
                         <span className="warning-text">Bị chặn bàn giao do thiếu {qty(line.shortage_now)} {unit} ({record.damage_code}: {record.reason})</span>
                       ) : (
-                        <span className="positive">Đủ giữ — có thể bàn giao</span>
+                        <span className="positive">Dòng đã đủ giữ</span>
                       )}
                     </td>
                   </tr>

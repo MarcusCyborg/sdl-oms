@@ -79,6 +79,8 @@ npm run test:m6:local
 Một lệnh `npm run test:m6:local` thực hiện tuần tự trên các cluster PostgreSQL portable biệt lập trong thư mục tạm:
 - Kiểm tra bảo vệ DB thử cho `db:seed:m4`, `db:seed:m5`, `db:seed:m6`, `test:m4:db`, `test:m5:db`, `test:m6:db`, `test:m4:ui`, `test:m5:ui`, `test:m6:ui` trên hai DB mồi.
 - Chạy `db:migrate` từ DB trắng và nâng cấp từ DB ở M5 có chứng từ thật. Kiểm `005` giữ nguyên 16 bảng dữ liệu cũ, sinh mã `RET-xxxx` / `DMG-xxxx` không trùng và không bị cắt qua mốc 9.999.
+- Chạy hai ca nâng cấp hồi quy M5 trên schema mới nhất: kiểm checksum và dữ liệu cũ, cấp mã PO/GR sau mã đầu kỳ và qua mốc 9.999.
 - Chạy `db:seed`, `typecheck`, `build`, `db:verify`, hồi quy `test:v0`, `test:m4:db`, `test:m5:db`, `test:m4:ui`, `test:m5:ui` (gồm cả `slowui`).
 - Chạy `test:m6:db` để kiểm R1→R2 (`R-A`), nhận một phần (`R-PART`), hai phiếu trả cùng SKU (`R-MULTI`), chuỗi X3 liên tục (`X-HONG`), phân bổ đa đơn & hủy thiếu giữ (`X-ALLOC`), kiểm âm snapshot trước/sau, tranh chấp khóa đồng thời có ghi nhận PID/blocker (`R-RACE`, `X-M6-RACE`, rollback-retry khi xác nhận đơn mới), và rollback khi lỗi trigger.
 - Chạy `test:m6:ui` trên production build qua Edge (kể cả kiểm thử màn hình hẹp `390x844` và form cũ sau đổi vai). Đối chiếu chênh lệch từng bucket H/R/Q/D = 0/0/0/0, tổng giữ theo dòng bằng R và truy ngược nguồn chứng từ trên mọi SKU.
+- Mở lại hồ sơ cách ly sau khi đơn đã xuất hoặc đã hủy; kiểm lịch sử nhả giữ vẫn còn và cảnh báo thiếu hiện tại đã biến mất. Đối chiếu hàng đợi Quản lý trên hai màn hình khi chứng từ chờ nằm ngoài 100 dòng của lịch sử.

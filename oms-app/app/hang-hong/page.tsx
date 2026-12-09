@@ -3,6 +3,7 @@ import { ArrowRight, Plus } from 'lucide-react';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
 import {
   listDamageRecords,
+  listPendingExceptionApprovals,
   listReservationBlockedOrders,
   listSalesReturns,
 } from '@/lib/data';
@@ -24,17 +25,18 @@ import {
 import { getRole } from '@/lib/session';
 
 export default async function DamageAndReturnsHubPage() {
-  const [role, damageRecords, salesReturns, blockedOrders] = await Promise.all([
-    getRole(),
+  const role = await getRole();
+  const [damageRecords, salesReturns, blockedOrders, pending] = await Promise.all([
     listDamageRecords(),
     listSalesReturns(),
     listReservationBlockedOrders(),
+    role === 'MANAGER' ? listPendingExceptionApprovals() : null,
   ]);
 
   const warehouse = role === 'WAREHOUSE';
   const manager = role === 'MANAGER';
-  const pendingDamage = damageRecords.filter(d => d.status === 'QUARANTINED');
-  const pendingReturns = salesReturns.filter(r => r.total_damaged > 0 && !r.damaged_written_off_at);
+  const pendingDamage = pending?.pendingDamageRecords ?? [];
+  const pendingReturns = pending?.pendingReturnWriteOffs ?? [];
 
   return (
     <>

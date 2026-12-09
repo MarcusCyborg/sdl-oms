@@ -5,17 +5,17 @@ import { assertJournalMatches } from './test-ledger.mjs';
 
 const runner = createIsolatedRunner('sdl-oms-m6-');
 
-function upgradePhase(phase, env) {
-  const child = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/test-m6-upgrade.mjs', phase], {
+function upgradePhase(suite, phase, env) {
+  const child = spawnSync(process.execPath, ['--experimental-strip-types', `scripts/test-${suite}-upgrade.mjs`, phase], {
     env, stdio: 'inherit', windowsHide: true, timeout: 60000,
   });
-  assert.equal(child.status, 0, `M6 migration fixture: ${phase}`);
+  assert.equal(child.status, 0, `${suite} migration fixture: ${phase}`);
 }
 
 try {
   const primary = await runner.cluster('main');
   const decoy = await runner.cluster('decoy');
-  const dbNames = ['v0', 'sql', 'm4ui', 'm5ui', 'slowui', 'ui', 'upgrade', 'bait'].map(runner.dbName);
+  const dbNames = ['v0', 'sql', 'm4ui', 'm5ui', 'slowui', 'ui', 'upgrade', 'm5upgrade', 'm5ahead', 'bait'].map(runner.dbName);
   const uiName = runner.dbName('ui');
   await runner.provision(primary, dbNames);
   await runner.provision(decoy, [uiName]);
@@ -41,13 +41,25 @@ try {
   // Kiểm nâng cấp từ DB đã có chứng từ M5 thật -> migration 005
   {
     const upgradeEnv = env('upgrade');
-    upgradePhase('m5', upgradeEnv);
+    upgradePhase('m6', 'm5', upgradeEnv);
     runner.npm('db:seed', upgradeEnv);
     runner.npm('db:seed:m4', upgradeEnv);
     runner.npm('db:seed:m5', upgradeEnv);
-    upgradePhase('fixture', upgradeEnv);
+    upgradePhase('m6', 'fixture', upgradeEnv);
     runner.npm('db:migrate', upgradeEnv);
-    upgradePhase('verify', upgradeEnv);
+    upgradePhase('m6', 'verify', upgradeEnv);
+  }
+
+  // Keep both M5 code allocation regressions covered after all current migrations.
+  for (const suffix of ['m5upgrade', 'm5ahead']) {
+    const upgradeEnv = env(suffix);
+    upgradePhase('m5', 'm4', upgradeEnv);
+    runner.npm('db:seed', upgradeEnv);
+    runner.npm('db:seed:m4', upgradeEnv);
+    upgradePhase('m5', 'fixture', upgradeEnv);
+    if (suffix === 'm5ahead') upgradePhase('m5', 'ahead', upgradeEnv);
+    runner.npm('db:migrate', upgradeEnv);
+    upgradePhase('m5', suffix === 'm5ahead' ? 'verify-ahead' : 'verify', upgradeEnv);
   }
 
   for (const suite of ['v0', 'sql', 'm4ui', 'm5ui', 'slowui', 'ui']) {

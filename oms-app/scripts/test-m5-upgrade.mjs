@@ -78,8 +78,13 @@ try {
     await db.query("SELECT setval('purchase_order_code_seq', 9998, true), setval('goods_receipt_code_seq', 9998, true)");
   } else {
     assert.ok(['verify', 'verify-ahead'].includes(phase));
-    assert.deepEqual((await db.query('SELECT version FROM schema_migrations ORDER BY version')).rows.map(r => r.version),
-      ['001', '002', '003', '004']);
+    const files = (await readdir(migrations)).filter(file => /^\d{3}_.+\.sql$/.test(file)).sort();
+    const expected = await Promise.all(files.map(async file => {
+      const sql = (await readFile(new URL(file, migrations), 'utf8')).replaceAll('\r\n', '\n');
+      return { version: file.slice(0, 3), checksum: createHash('sha256').update(sql).digest('hex') };
+    }));
+    assert.deepEqual(expected.slice(0, 4).map(row => row.version), ['001', '002', '003', '004']);
+    assert.deepEqual((await db.query('SELECT version, checksum FROM schema_migrations ORDER BY version')).rows, expected);
     const { rows: [{ state }] } = await db.query('SELECT state FROM m5_upgrade_snapshot');
     assert.deepEqual(await snapshot(db), state);
     const { rows: [fixture] } = await db.query(`SELECT

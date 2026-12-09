@@ -1266,7 +1266,7 @@ export async function getDamageRecord(code: string) {
       ordered_base_qty: number;
       released_by_damage: number;
       current_reserved_qty: number;
-      shortage_now: number;
+      shortage_now: number | null;
     }>(
       `SELECT soi.id AS sales_order_item_id, so.order_code, so.status AS order_status,
          c.name AS customer_name, soi.base_qty AS ordered_base_qty,
@@ -1276,11 +1276,11 @@ export async function getDamageRecord(code: string) {
            FROM stock_movements sm
            WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'
          ), 0) AS current_reserved_qty,
-         GREATEST(soi.base_qty - COALESCE((
+         CASE WHEN so.status IN ('CONFIRMED', 'PACKING') THEN GREATEST(soi.base_qty - COALESCE((
            SELECT SUM(sm.qty_delta)::integer
            FROM stock_movements sm
            WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'
-         ), 0), 0)::integer AS shortage_now
+         ), 0), 0)::integer END AS shortage_now
        FROM stock_movements m
        JOIN sales_order_items soi ON soi.id = m.sales_order_item_id
        JOIN sales_orders so ON so.id = soi.sales_order_id

@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { connectTestDb, testWebUrl } from '../scripts/test-db-target.mjs';
+import pg from 'pg';
+import { connectTestDb, testDbTarget, testWebUrl, verifyTestDb } from '../scripts/test-db-target.mjs';
+import { createDamageRecord, createSalesReturn, writeOffDamageRecord } from '../lib/returns-damage';
+import { confirmSalesOrder, createDraftOrder, dispatchSalesOrder, startPackingOrder } from '../lib/sales-dispatch';
+import { approvePurchaseOrder, createPurchaseOrder, receiveGoodsReceipt, sendPurchaseOrder, submitPurchaseOrder } from '../lib/purchasing';
 
 test.beforeAll(async ({}, testInfo) => {
   expect(testInfo.project.name).toBe('m6-managed-edge');
@@ -92,6 +96,19 @@ async function getReturnDbState(returnCode: string) {
 
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+}
+
+async function expectHistoricalRelease(page: Page, damageCode: string, orderCode: string, lineId: string, status: string, outcome: string) {
+  await page.goto(`/hang-hong/${damageCode}`);
+  await page.reload();
+  const line = page.getByRole('row').filter({ has: page.getByRole('cell', { name: status, exact: true }) });
+  await expect(line.getByRole('link', { name: orderCode, exact: true })).toBeVisible();
+  await expect(line).toContainText(lineId);
+  await expect(line.locator('[data-label="Bị nhả bởi hồ sơ"]')).toHaveText('-3 chai');
+  await expect(line.locator('[data-label="Đang giữ hiện tại"]')).toHaveText('0 chai');
+  await expect(line.locator('[data-label="Còn thiếu"]')).toHaveText('—');
+  await expect(line.locator('[data-label="Lý do chặn xuất"]')).toHaveText(outcome);
+  await expect(page.getByText(/Có đơn bán bị thiếu giữ|bấm giữ bù|có thể bàn giao/i)).toHaveCount(0);
 }
 
 async function createConfirmAndDeliver(page: Page, roleSelect: ReturnType<Page['getByLabel']>, sku: string, qtyStr: string) {
@@ -378,8 +395,12 @@ test('M6 X3 liên tục (X-HONG) & đa đơn (X-ALLOC) + kiểm tra màn hình h
 
     await page.getByRole('button', { name: 'Bàn giao vận chuyển' }).click();
     await expect(page).toHaveURL(new RegExp(`/don-ban/${xOrderCode}\\?notice=dispatched$`));
-    xShipmentCode = (await getOrderDbState(xOrderCode)).shipment_code;
+    const shipped = await getOrderDbState(xOrderCode);
+    xShipmentCode = shipped.shipment_code;
+    expect(shipped).toMatchObject({ status: 'SHIPPED', invoice_code: xInvoiceCode, invoice_status: 'ISSUED',
+      line_holds: [{ lineId: xLineId, baseQty: 8, reservedQty: 0 }] });
     expect((await getSkuDbState('X-HONG')).balance).toMatchObject({ h: 0, r: 0, q: 0, d: 0, available: 0 });
+    await expectHistoricalRelease(page, xDamageCode, xOrderCode, xLineId, 'Đã xuất', 'Đơn đã bàn giao');
   });
 
   await test.step('Kiểm tra tràn ngang 390x844 trên toàn bộ màn hình M6', async () => {
@@ -455,6 +476,7 @@ test('M6 X3 đa đơn (X-ALLOC): bảo toàn đơn sớm, nhả đơn muộn, c�
   await expect(page).toHaveURL(/\/hang-hong\/DMG-\d+\?notice=created$/);
   await expect(page.getByRole('link', { name: lateCode, exact: true }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: earlyCode, exact: true })).toHaveCount(0);
+  const damageCode = (await page.getByRole('heading', { level: 1 }).innerText()).trim();
 
   expect((await getSkuDbState('X-ALLOC')).balance).toMatchObject({ h: 10, q: 5, r: 5, available: 0 });
   expect((await getOrderDbState(earlyCode)).line_holds[0].reservedQty).toBe(4);
@@ -466,9 +488,89 @@ test('M6 X3 đa đơn (X-ALLOC): bảo toàn đơn sớm, nhả đơn muộn, c�
   await expect(page.getByText('Thiếu 3 chai').first()).toBeVisible();
   await page.getByRole('button', { name: 'Hủy đơn hàng' }).click();
   await expect(page).toHaveURL(new RegExp(`/don-ban/${lateCode}\\?notice=cancelled$`));
-  expect((await getOrderDbState(lateCode))).toMatchObject({ status: 'CANCELLED', invoice_code: lateInvoice, invoice_status: 'VOID' });
+  const cancelled = await getOrderDbState(lateCode);
+  expect(cancelled).toMatchObject({ status: 'CANCELLED', invoice_code: lateInvoice, invoice_status: 'VOID' });
   expect((await getSkuDbState('X-ALLOC')).balance).toMatchObject({ h: 10, q: 5, r: 4, available: 1 });
+  await expectHistoricalRelease(page, damageCode, lateCode, cancelled.line_holds[0].lineId, 'Đã hủy', 'Đơn đã hủy trước xuất');
 
-  console.log(JSON.stringify({ test: 'M6 X-ALLOC', earlyCode, lateCode, lateInvoice }));
+  console.log(JSON.stringify({ test: 'M6 X-ALLOC', earlyCode, lateCode, lateInvoice, damageCode }));
   expect(errors).toEqual([]);
+});
+
+test('M6-02: cả hai màn hình Manager giữ chứng từ chờ ngoài 100 dòng lịch sử', async ({ page }) => {
+  test.setTimeout(60000);
+  const target = testDbTarget();
+  const pool = new pg.Pool({ connectionString: target.connectionString, onConnect: client => verifyTestDb(client, target) });
+  try {
+    const { rows: [fixture] } = await pool.query<{ product_id: string; unit_id: string; supplier_id: string; customer_id: string }>(`
+      SELECT p.id AS product_id, pu.id AS unit_id,
+        (SELECT id FROM suppliers ORDER BY id LIMIT 1) AS supplier_id,
+        (SELECT id FROM customers ORDER BY id LIMIT 1) AS customer_id
+      FROM products p JOIN product_units pu ON p.id = pu.product_id
+      WHERE p.sku = 'R-RACE' AND pu.base_qty_per_unit = 1`);
+    const { product_id: productId, unit_id: unitId, supplier_id: supplierId, customer_id: customerId } = fixture;
+    const po = await createPurchaseOrder(pool, 'WAREHOUSE', { supplierId, items: [{ productUnitId: unitId, inputQty: 100 }] });
+    await submitPurchaseOrder(pool, 'WAREHOUSE', po.poId);
+    await approvePurchaseOrder(pool, 'MANAGER', po.poId);
+    await sendPurchaseOrder(pool, 'WAREHOUSE', po.poId);
+    const { rows: [poLine] } = await pool.query('SELECT id FROM purchase_order_items WHERE purchase_order_id = $1', [po.poId]);
+    await receiveGoodsReceipt(pool, 'WAREHOUSE', po.poId, { items: [{ poItemId: poLine.id, receivedUnitId: unitId, inputQty: 100 }] });
+
+    const damage = (reason: string) => createDamageRecord(pool, 'WAREHOUSE', { productId, qtyBase: 1, reason });
+    async function receiveReturn(damaged: boolean) {
+      const order = await createDraftOrder(pool, 'SALES', { channel: 'WHOLESALE', customerId,
+        shipToAddress: 'M6-02', billToAddress: 'M6-02', items: [{ productUnitId: unitId, inputQty: 1 }] });
+      expect((await confirmSalesOrder(pool, 'SALES', order.orderId)).ok).toBe(true);
+      await startPackingOrder(pool, 'WAREHOUSE', order.orderId);
+      const shipment = await dispatchSalesOrder(pool, 'WAREHOUSE', order.orderId, { carrierMethod: 'Xe tải' });
+      const { rows: [line] } = await pool.query(`
+        SELECT si.id, si.shipment_id FROM shipment_items si JOIN shipments s ON s.id = si.shipment_id
+        WHERE s.shipment_code = $1`, [shipment.shipmentCode]);
+      return createSalesReturn(pool, 'WAREHOUSE', line.shipment_id, {
+        items: [{ shipmentItemId: line.id, sellableBaseQty: damaged ? 0 : 1, damagedBaseQty: damaged ? 1 : 0 }],
+      });
+    }
+    const pendingDamage = await damage('Chờ duyệt');
+    const pendingReturn = await receiveReturn(true);
+    for (let i = 0; i < 100; i++) {
+      const newerDamage = await damage('Hồ sơ mới hơn đã xử lý');
+      await writeOffDamageRecord(pool, 'MANAGER', newerDamage.damageId);
+      await receiveReturn(false);
+    }
+    const { rows: [outsideHistory] } = await pool.query(`
+      SELECT
+        (SELECT count(*)::int FROM damage_records WHERE created_at > (SELECT created_at FROM damage_records WHERE id = $1)) AS damage,
+        (SELECT count(*)::int FROM sales_returns WHERE created_at > (SELECT created_at FROM sales_returns WHERE id = $2)) AS returns
+    `, [pendingDamage.damageId, pendingReturn.returnId]);
+    expect(outsideHistory).toEqual({ damage: 100, returns: 100 });
+
+    const { rows } = await pool.query<{ code: string }>(`
+      SELECT damage_code AS code FROM damage_records WHERE status = 'QUARANTINED'
+      UNION ALL
+      SELECT r.return_code FROM sales_returns r
+      WHERE r.damaged_written_off_at IS NULL AND EXISTS (
+        SELECT 1 FROM sales_return_items i WHERE i.sales_return_id = r.id AND i.damaged_base_qty > 0
+      ) ORDER BY code`);
+    const expectedCodes = rows.map(r => r.code);
+    expect(expectedCodes).toEqual(expect.arrayContaining([pendingDamage.damageCode, pendingReturn.returnCode]));
+    for (const url of ['/', '/hang-hong']) {
+      await page.goto(url);
+      await page.reload();
+      const queue = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Hàng đợi duyệt hủy hàng hỏng' }) });
+      expect((await queue.locator('tbody th a').allTextContents()).map(code => code.trim()).sort()).toEqual(expectedCodes);
+      for (const [code, path, button] of [
+        [pendingDamage.damageCode, '/hang-hong/', 'Duyệt hủy hàng hỏng'],
+        [pendingReturn.returnCode, '/phieu-tra/', 'Duyệt hủy hàng hoàn hỏng'],
+      ]) {
+        await queue.getByRole('link', { name: code, exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`${path}${code}$`));
+        await expect(page.getByRole('heading', { name: code, exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: button, exact: true })).toBeVisible();
+        await page.goto(url);
+      }
+    }
+    console.log(JSON.stringify({ test: 'M6-02', pendingDamage: pendingDamage.damageCode, pendingReturn: pendingReturn.returnCode, expectedCodes, outsideHistory }));
+  } finally {
+    await pool.end();
+  }
 });
