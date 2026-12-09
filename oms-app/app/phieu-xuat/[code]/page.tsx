@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CheckCircle2, TriangleAlert } from 'lucide-react';
+import { PrintableDocumentShell } from '@/components/document-print-controls';
 import { CompleteOrderButton } from '@/components/order-actions';
+import { WarehouseSlipVoucher } from '@/components/print-vouchers';
 import { CreateReturnForm } from '@/components/returns-damage-actions';
-import { PageHead, Panel, Status } from '@/components/ui';
+import { Panel, Status } from '@/components/ui';
 import { getShipment } from '@/lib/data';
 import {
   bucketLabels,
@@ -28,13 +30,15 @@ export default async function ShipmentPage({
   searchParams,
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ notice?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[]; preview?: string | string[]; print?: string | string[] }>;
 }) {
   const [{ code }, query, role] = await Promise.all([params, searchParams, getRole()]);
   const shipment = await getShipment(code);
   if (!shipment) notFound();
 
   const completedNotice = query.notice === 'completed';
+  const defaultPreview = query.preview === '1';
+  const autoPrint = query.print === '1';
   const reorderAlerts = [
     ...new Map(
       shipment.lines
@@ -46,13 +50,52 @@ export default async function ShipmentPage({
   const submissionToken = canReturn && role === 'WAREHOUSE' ? randomUUID() : '';
 
   return (
-    <>
-      <PageHead
-        title={shipment.shipment_code}
-        description={`Phiếu xuất kho · Đơn ${shipment.order_code}`}
-        tag={<Status variant={shipment.order_status === 'RETURNED' ? 'warn' : 'ok'}>{orderLabels[shipment.order_status] ?? shipment.order_status}</Status>}
-        back={{ href: orderUrl(shipment.order_code), label: `Đơn ${shipment.order_code}` }}
-      />
+    <PrintableDocumentShell
+      title={shipment.shipment_code}
+      description={`Phiếu xuất kho · Đơn ${shipment.order_code}`}
+      tag={<Status variant={shipment.order_status === 'RETURNED' ? 'warn' : 'ok'}>{orderLabels[shipment.order_status] ?? shipment.order_status}</Status>}
+      back={{ href: orderUrl(shipment.order_code), label: `Đơn ${shipment.order_code}` }}
+      excelHref={`/phieu-xuat/${encodeURIComponent(shipment.shipment_code)}/xuat`}
+      excelLabel="Xuất Excel (.xlsx)"
+      defaultPreview={defaultPreview}
+      autoPrint={autoPrint}
+      voucher={
+        <WarehouseSlipVoucher
+          slip={{
+            mode: 'OUT',
+            documentCode: shipment.shipment_code,
+            documentDate: shipment.dispatched_at,
+            approvedByName: shipment.order_created_by_name,
+            actorName: shipment.dispatched_by_name,
+            sourceRefCode: shipment.order_code,
+            sourceStatusLabel: orderLabels[shipment.order_status] ?? shipment.order_status,
+            partnerLabel: 'KHÁCH HÀNG & ĐỊA CHỈ GIAO',
+            partnerName: `${shipment.customer_name} — ${shipment.ship_to_address}`,
+            extraMeta: [
+              {
+                label: 'KÊNH BÁN',
+                value: `${channelLabel(shipment.channel)}${shipment.external_order_ref ? ` · ${shipment.external_order_ref}` : ''}`,
+              },
+              { label: 'INVOICE', value: shipment.invoice_code ?? '—' },
+              {
+                label: 'VẬN CHUYỂN & TRACKING',
+                value: `${shipment.carrier_method}${shipment.tracking_code ? ` · ${shipment.tracking_code}` : ''}`,
+              },
+            ],
+            lines: shipment.lines.map(l => ({
+              id: l.id,
+              sku: l.sku,
+              name: l.product_name,
+              unitName: l.unit_name,
+              baseUnit: l.base_unit,
+              baseQtyPerUnit: l.base_qty_per_unit_snapshot,
+              inputQty: l.input_qty,
+              baseQty: l.shipped_base_qty,
+            })),
+          }}
+        />
+      }
+    >
       <div className="detail-stack">
         {completedNotice && (
           <div className="banner banner-ok" role="status">
@@ -179,6 +222,6 @@ export default async function ShipmentPage({
           </Panel>
         )}
       </div>
-    </>
+    </PrintableDocumentShell>
   );
 }

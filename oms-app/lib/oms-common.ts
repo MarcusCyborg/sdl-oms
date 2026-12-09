@@ -12,10 +12,53 @@ export class OmsBusinessError extends Error {
   }
 }
 
-export async function withTransaction<T>(pool: Pool, fn: (client: PoolClient) => Promise<T>): Promise<T> {
+export const DEMO_RESET_LOCK_NS = 55333;
+export const DEMO_RESET_LOCK_KEY = 1;
+
+export type TransactionOptions = {
+  expectedDatasetEpoch?: number | null;
+};
+
+export async function acquireSharedDemoLockAndCheckEpoch(
+  client: PoolClient,
+  expectedDatasetEpoch?: number | null,
+) {
+  await client.query('SELECT pg_advisory_xact_lock_shared($1, $2)', [
+    DEMO_RESET_LOCK_NS,
+    DEMO_RESET_LOCK_KEY,
+  ]);
+  if (
+    expectedDatasetEpoch !== null &&
+    expectedDatasetEpoch !== undefined &&
+    Number.isSafeInteger(expectedDatasetEpoch) &&
+    expectedDatasetEpoch > 0
+  ) {
+    const { rows: [row] } = await client.query<{ dataset_epoch: string | null }>(
+      `SELECT CASE
+         WHEN to_regclass('demo_admin.dataset_state') IS NULL THEN NULL
+         ELSE (SELECT dataset_epoch::text FROM demo_admin.dataset_state WHERE id = 1)
+       END AS dataset_epoch`,
+    );
+    if (row?.dataset_epoch !== null && row?.dataset_epoch !== undefined) {
+      if (Number(row.dataset_epoch) !== expectedDatasetEpoch) {
+        throw new OmsBusinessError(
+          'STALE_DATASET_EPOCH',
+          'Dữ liệu demo vừa được khôi phục về mốc ban đầu. Vui lòng tải lại trang trước khi tiếp tục thao tác.',
+        );
+      }
+    }
+  }
+}
+
+export async function withTransaction<T>(
+  pool: Pool,
+  fn: (client: PoolClient) => Promise<T>,
+  options?: TransactionOptions,
+): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await acquireSharedDemoLockAndCheckEpoch(client, options?.expectedDatasetEpoch);
     const result = await fn(client);
     await client.query('COMMIT');
     return result;

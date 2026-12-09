@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Search, X } from 'lucide-react';
+import { ArrowRight, Download, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
 import { SegmentedTabs, type TabItem } from '@/components/section-tabs';
@@ -84,6 +84,14 @@ export function OrdersTablePanel({
     });
   }, [orders, activeTab, query]);
 
+  const exportHref = useMemo(() => {
+    const sp = new URLSearchParams();
+    if (activeTab !== 'all') sp.set('tab', activeTab);
+    if (query.trim()) sp.set('q', query.trim());
+    const qs = sp.toString();
+    return qs ? `/don-ban/xuat?${qs}` : '/don-ban/xuat';
+  }, [activeTab, query]);
+
   return (
     <Panel title={title}>
       {orders.length === 0 ? (
@@ -98,25 +106,31 @@ export function OrdersTablePanel({
                 {orders.length} đơn hàng
               </span>
             )}
-            <div className="filter-search">
-              <Search size={15} aria-hidden="true" />
-              <input
-                type="search"
-                value={query}
-                onChange={e => setQuery(e.currentTarget.value)}
-                placeholder="Lọc mã đơn, khách hàng..."
-                aria-label="Lọc nhanh danh sách đơn bán"
-              />
-              {query && (
-                <button
-                  type="button"
-                  className="filter-clear"
-                  aria-label="Xóa từ khóa lọc đơn"
-                  onClick={() => setQuery('')}
-                >
-                  <X size={14} aria-hidden="true" />
-                </button>
-              )}
+            <div className="panel-head-actions">
+              <div className="filter-search">
+                <Search size={15} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={e => setQuery(e.currentTarget.value)}
+                  placeholder="Lọc mã đơn, khách hàng..."
+                  aria-label="Lọc nhanh danh sách đơn bán"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="filter-clear"
+                    aria-label="Xóa từ khóa lọc đơn"
+                    onClick={() => setQuery('')}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <a href={exportHref} download className="btn btn-secondary">
+                <Download size={16} aria-hidden="true" />
+                Xuất Excel (.xlsx)
+              </a>
             </div>
           </div>
 

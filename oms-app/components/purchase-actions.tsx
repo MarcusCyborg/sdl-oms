@@ -10,6 +10,7 @@ import {
   sendPurchaseOrderAction,
   submitPurchaseOrderAction,
 } from '@/app/actions';
+import { DatasetEpochInput } from '@/components/dataset-epoch-provider';
 import type { PurchaseLine, ReceivableUnitOption } from '@/lib/data';
 import { qty, unitLabel } from '@/lib/format';
 
@@ -24,6 +25,7 @@ export function SubmitPurchaseOrderButton({ poId }: { poId: string }) {
         </div>
       )}
       <form action={action}>
+        <DatasetEpochInput />
         <input type="hidden" name="poId" value={poId} />
         <button type="submit" className="btn btn-primary" disabled={pending}>
           <Send size={16} aria-hidden="true" />
@@ -62,6 +64,7 @@ export function ManagerPurchaseReviewForm({ poId }: { poId: string }) {
       </div>
       <div className="inline-actions">
         <form action={approveAction}>
+          <DatasetEpochInput />
           <input type="hidden" name="poId" value={poId} />
           <input type="hidden" name="reviewNote" value={reviewNote} />
           <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -70,6 +73,7 @@ export function ManagerPurchaseReviewForm({ poId }: { poId: string }) {
           </button>
         </form>
         <form action={returnAction}>
+          <DatasetEpochInput />
           <input type="hidden" name="poId" value={poId} />
           <input type="hidden" name="reviewNote" value={reviewNote} />
           <button type="submit" className="btn btn-secondary" disabled={busy}>
@@ -93,6 +97,7 @@ export function SendPurchaseOrderButton({ poId }: { poId: string }) {
         </div>
       )}
       <form action={action}>
+        <DatasetEpochInput />
         <input type="hidden" name="poId" value={poId} />
         <button type="submit" className="btn btn-primary" disabled={pending}>
           <Send size={16} aria-hidden="true" />
@@ -170,6 +175,7 @@ export function ReceiveGoodsForm({
 
   return (
     <form action={action} style={{ display: 'grid', gap: 14 }}>
+      <DatasetEpochInput />
       <input type="hidden" name="poId" value={poId} />
       <input type="hidden" name="idempotencyKey" value={submissionToken} />
       <input type="hidden" name="linesJson" value={serializedLines} />
@@ -286,6 +292,7 @@ export function ClosePurchaseOrderButton({ poId }: { poId: string }) {
         Nếu nhà cung cấp không giao phần còn lại, đóng sớm để đưa lượng đang về của PO về 0; lịch sử phiếu nhập và số chưa giao vẫn được giữ nguyên.
       </p>
       <form action={action}>
+        <DatasetEpochInput />
         <input type="hidden" name="poId" value={poId} />
         <button type="submit" className="btn btn-ghost" disabled={pending}>
           <Lock size={16} aria-hidden="true" />

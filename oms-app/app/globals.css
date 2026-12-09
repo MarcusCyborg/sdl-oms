@@ -472,7 +472,9 @@ svg { display: inline-block; flex: none; vertical-align: middle; }
   font-size: 12px;
   color: var(--muted);
 }
-.sidebar-foot span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.sidebar-foot span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.sidebar-foot-link { color: var(--muted); font-weight: 600; }
+.sidebar-foot-link:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
 .main { grid-area: main; min-width: 0; padding: 39px clamp(22px, 4vw, 62px) 56px; }
 .frame { max-width: 1190px; margin-inline: auto; }
@@ -1210,7 +1212,411 @@ html.theme-switching *::after {
   .product-thumb-lg, .entity-icon-lg { width: 64px; height: 64px; border-radius: 12px; }
 }
 
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.56);
+}
+.modal-card {
+  width: min(460px, 100%);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
+  padding: 22px;
+  display: grid;
+  gap: 14px;
+}
+.modal-card h3 { font-size: 17px; letter-spacing: -.015em; }
+.modal-card p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.btn-danger {
+  background: var(--danger);
+  color: #ffffff;
+}
+.btn-danger:hover {
+  background: var(--danger-ink);
+}
+.demo-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 620px) {
+  .demo-status-grid { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 360px) {
   .role-control svg:first-child { display: none; }
   .role-control select { width: 132px; padding-left: 9px; }
+}
+
+/* Export toolbars & Print Vouchers */
+.doc-export-actions,
+.panel-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inline-doc-links {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 8px;
+}
+
+.doc-shell-stack {
+  display: grid;
+  gap: 19px;
+}
+
+.print-voucher-wrap {
+  display: none;
+}
+
+.print-voucher-wrap.is-preview {
+  display: block;
+  order: -1;
+}
+
+.voucher-paper {
+  background: #ffffff;
+  color: #141414;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-panel);
+  padding: 26px 28px;
+  display: grid;
+  gap: 18px;
+}
+
+.voucher-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #141414;
+}
+
+.voucher-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #4b5563;
+}
+
+.voucher-brand {
+  margin-top: 3px;
+  font-size: 20px;
+  letter-spacing: -.02em;
+  color: #111111;
+}
+
+.voucher-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #5e5e5e;
+}
+
+.voucher-head-right {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
+.voucher-channel-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #edf3fa;
+  border: 1px solid #c5d7ec;
+  color: #1e4e79;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.voucher-void-stamp {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 2px solid #a12a2a;
+  border-radius: 6px;
+  color: #a12a2a;
+  background: #fdf0f0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .05em;
+}
+
+.voucher-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.voucher-meta-grid > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voucher-meta-grid dt {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.voucher-meta-grid dd {
+  font-size: 13px;
+  color: #111111;
+  overflow-wrap: anywhere;
+}
+
+.voucher-addresses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.voucher-addresses > div {
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  min-width: 0;
+}
+
+.voucher-addresses h3 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: #475569;
+  margin-bottom: 5px;
+}
+
+.voucher-addresses p {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #1f2937;
+  overflow-wrap: anywhere;
+}
+
+.voucher-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  color: #1f2937;
+}
+
+.voucher-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.voucher-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  color: #111111;
+}
+
+.voucher-table th,
+.voucher-table td {
+  padding: 9px 10px;
+  border: 1px solid #cbd5e1;
+  text-align: left;
+  vertical-align: top;
+}
+
+.voucher-table thead th {
+  background: #1e4e79;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.voucher-table .num-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.voucher-cell-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #475569;
+}
+
+.voucher-foot-row th,
+.voucher-foot-row td {
+  background: #edf3fa;
+  font-weight: 700;
+}
+
+.voucher-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #edf3fa;
+  border: 1px solid #c5d7ec;
+}
+
+.voucher-total > span {
+  font-size: 12.5px;
+  color: #334155;
+}
+
+.voucher-total > div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.voucher-total > div span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1e4e79;
+}
+
+.voucher-total > div strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: #111111;
+}
+
+.voucher-signatures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 8px;
+  padding-top: 10px;
+}
+
+.voucher-signatures > div {
+  text-align: center;
+  display: grid;
+  gap: 4px;
+}
+
+.voucher-signatures strong {
+  font-size: 12.5px;
+  color: #111111;
+}
+
+.voucher-signatures span {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.voucher-signatures em {
+  margin-top: 34px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: #111111;
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 6px;
+}
+
+.voucher-foot {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 10px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+@media (max-width: 720px) {
+  .voucher-paper {
+    padding: 16px 14px;
+  }
+  .voucher-meta-grid,
+  .voucher-addresses,
+  .voucher-signatures {
+    grid-template-columns: 1fr;
+  }
+  .voucher-head-right {
+    justify-items: start;
+  }
+  .panel-head-actions {
+    width: 100%;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 14mm;
+  }
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light !important;
+    --canvas: #ffffff !important;
+    --paper: #ffffff !important;
+    --ink: #111111 !important;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .skip-link,
+  .route-progress,
+  .brand,
+  .topbar,
+  .sidebar,
+  .page-head,
+  .screen-only-doc,
+  .no-print {
+    display: none !important;
+  }
+  .app-shell {
+    display: block !important;
+  }
+  .main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .frame {
+    max-width: 100% !important;
+  }
+  .print-voucher-wrap {
+    display: block !important;
+  }
+  .voucher-paper {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .voucher-table tr,
+  .voucher-addresses > div,
+  .voucher-signatures {
+    break-inside: avoid;
+  }
 }

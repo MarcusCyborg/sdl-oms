@@ -3,6 +3,7 @@
 import { Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useActionState, useMemo, useState } from 'react';
 import { saveOrderAction } from '@/app/actions';
+import { DatasetEpochInput } from '@/components/dataset-epoch-provider';
 import type { CustomerOption, SellableUnitOption } from '@/lib/data';
 import { currency, qty, unitLabel } from '@/lib/format';
 import type { OrderChannel } from '@/lib/sales-dispatch';
@@ -161,6 +162,7 @@ export function OrderForm({
 
   return (
     <form action={action} className="panel-body">
+      <DatasetEpochInput />
       {initialOrder && <input type="hidden" name="orderId" value={initialOrder.id} />}
       <input type="hidden" name="linesJson" value={serializedLines} />
 

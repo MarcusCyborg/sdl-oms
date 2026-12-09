@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { PageHead, Panel, Status } from '@/components/ui';
+import { PrintableDocumentShell } from '@/components/document-print-controls';
+import { InvoicePrintVoucher } from '@/components/print-vouchers';
+import { Panel, Status } from '@/components/ui';
 import { getInvoice } from '@/lib/data';
 import {
   channelLabel,
@@ -14,19 +16,36 @@ import {
   skuUrl,
   unitLabel,
 } from '@/lib/format';
+import { getRole } from '@/lib/session';
 
-export default async function InvoicePage({ params }: { params: Promise<{ code: string }> }) {
-  const invoice = await getInvoice((await params).code);
+export default async function InvoicePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<{ preview?: string | string[]; print?: string | string[] }>;
+}) {
+  const [{ code }, sp, role] = await Promise.all([params, searchParams, getRole()]);
+  const invoice = await getInvoice(code);
   if (!invoice) notFound();
 
+  const defaultPreview = sp.preview === '1';
+  const autoPrint = sp.print === '1';
+  const excelHref =
+    role !== 'WAREHOUSE' ? `/hoa-don/${encodeURIComponent(invoice.invoice_code)}/xuat` : undefined;
+
   return (
-    <>
-      <PageHead
-        title={invoice.invoice_code}
-        description={`Hóa đơn bán hàng (chỉ đọc) · Đơn ${invoice.order_code}`}
-        tag={<Status variant={invoice.status === 'ISSUED' ? 'ok' : 'danger'}>{invoiceLabels[invoice.status] ?? invoice.status}</Status>}
-        back={{ href: orderUrl(invoice.order_code), label: `Đơn ${invoice.order_code}` }}
-      />
+    <PrintableDocumentShell
+      title={invoice.invoice_code}
+      description={`Hóa đơn bán hàng (chỉ đọc) · Đơn ${invoice.order_code}`}
+      tag={<Status variant={invoice.status === 'ISSUED' ? 'ok' : 'danger'}>{invoiceLabels[invoice.status] ?? invoice.status}</Status>}
+      back={{ href: orderUrl(invoice.order_code), label: `Đơn ${invoice.order_code}` }}
+      excelHref={excelHref}
+      excelLabel="Xuất Excel (.xlsx)"
+      defaultPreview={defaultPreview}
+      autoPrint={autoPrint}
+      voucher={<InvoicePrintVoucher invoice={invoice} />}
+    >
       <div className="detail-stack">
         <Panel title="Thông tin invoice">
           <dl className="document-fields">
@@ -76,6 +95,6 @@ export default async function InvoicePage({ params }: { params: Promise<{ code: 
           <div className="panel-foot">Tổng invoice: <strong>{currency(invoice.total_amount)}</strong></div>
         </Panel>
       </div>
-    </>
+    </PrintableDocumentShell>
   );
 }

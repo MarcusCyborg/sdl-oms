@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import { OmsBusinessError, assertUuid, nextDocumentCode, resolveActorUserId, withTransaction } from './oms-common.ts';
+import { OmsBusinessError, assertUuid, nextDocumentCode, resolveActorUserId, withTransaction, type TransactionOptions } from './oms-common.ts';
 import { unitLabel } from './format.ts';
 import type { Role } from './roles';
 
@@ -103,7 +103,7 @@ async function preparePoLines(
   });
 }
 
-export async function createPurchaseOrder(pool: Pool, actorRole: Role, rawInput: PurchaseOrderInput) {
+export async function createPurchaseOrder(pool: Pool, actorRole: Role, rawInput: PurchaseOrderInput, txOptions?: TransactionOptions) {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được lập đề nghị mua hàng (PO).');
   }
@@ -130,7 +130,7 @@ export async function createPurchaseOrder(pool: Pool, actorRole: Role, rawInput:
     }
 
     return { poId: po.id, poCode: po.po_code };
-  });
+  }, txOptions);
 }
 
 export async function updatePurchaseOrderDraft(
@@ -138,6 +138,7 @@ export async function updatePurchaseOrderDraft(
   actorRole: Role,
   poId: string,
   rawInput: PurchaseOrderInput,
+  txOptions?: TransactionOptions,
 ) {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được sửa đề nghị mua hàng.');
@@ -176,10 +177,10 @@ export async function updatePurchaseOrderDraft(
     }
 
     return { poId: po.id, poCode: po.po_code };
-  });
+  }, txOptions);
 }
 
-export async function submitPurchaseOrder(pool: Pool, actorRole: Role, poId: string) {
+export async function submitPurchaseOrder(pool: Pool, actorRole: Role, poId: string, txOptions?: TransactionOptions) {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được trình duyệt đơn mua.');
   }
@@ -211,7 +212,7 @@ export async function submitPurchaseOrder(pool: Pool, actorRole: Role, poId: str
 
     await client.query("UPDATE purchase_orders SET status = 'PENDING_APPROVAL', review_note = NULL WHERE id = $1", [po.id]);
     return { ok: true as const, poId: po.id, poCode: po.po_code };
-  });
+  }, txOptions);
 }
 
 export async function returnPurchaseOrderForRevision(
@@ -219,6 +220,7 @@ export async function returnPurchaseOrderForRevision(
   actorRole: Role,
   poId: string,
   reviewNote?: string | null,
+  txOptions?: TransactionOptions,
 ) {
   if (actorRole !== 'MANAGER') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Admin/Manager mới được trả sửa đơn mua.');
@@ -247,7 +249,7 @@ export async function returnPurchaseOrderForRevision(
       [po.id, note],
     );
     return { ok: true as const, poId: po.id, poCode: po.po_code };
-  });
+  }, txOptions);
 }
 
 export async function approvePurchaseOrder(
@@ -255,6 +257,7 @@ export async function approvePurchaseOrder(
   actorRole: Role,
   poId: string,
   reviewNote?: string | null,
+  txOptions?: TransactionOptions,
 ) {
   if (actorRole !== 'MANAGER') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Admin/Manager mới được duyệt đơn mua.');
@@ -292,10 +295,10 @@ export async function approvePurchaseOrder(
     );
 
     return { ok: true as const, alreadyApproved: false, poId: po.id, poCode: po.po_code };
-  });
+  }, txOptions);
 }
 
-export async function sendPurchaseOrder(pool: Pool, actorRole: Role, poId: string) {
+export async function sendPurchaseOrder(pool: Pool, actorRole: Role, poId: string, txOptions?: TransactionOptions) {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được xác nhận đã gửi PO cho nhà cung cấp.');
   }
@@ -327,7 +330,7 @@ export async function sendPurchaseOrder(pool: Pool, actorRole: Role, poId: strin
     );
 
     return { ok: true as const, alreadySent: false, poId: po.id, poCode: po.po_code };
-  });
+  }, txOptions);
 }
 
 export async function receiveGoodsReceipt(
@@ -335,6 +338,7 @@ export async function receiveGoodsReceipt(
   actorRole: Role,
   poId: string,
   rawInput: GoodsReceiptInput,
+  txOptions?: TransactionOptions,
 ): Promise<ReceiveGoodsResult> {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được ghi nhận phiếu nhập kho.');
@@ -564,10 +568,10 @@ export async function receiveGoodsReceipt(
       receiptId: receipt.id,
       receiptCode: receipt.receipt_code,
     };
-  });
+  }, txOptions);
 }
 
-export async function closePurchaseOrderEarly(pool: Pool, actorRole: Role, poId: string) {
+export async function closePurchaseOrderEarly(pool: Pool, actorRole: Role, poId: string, txOptions?: TransactionOptions) {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được đóng sớm đơn mua.');
   }
@@ -603,5 +607,5 @@ export async function closePurchaseOrderEarly(pool: Pool, actorRole: Role, poId:
     );
 
     return { ok: true as const, alreadyClosed: false, poId: po.id, poCode: po.po_code };
-  });
+  }, txOptions);
 }

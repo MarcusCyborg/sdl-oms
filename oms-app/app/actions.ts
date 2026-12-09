@@ -95,6 +95,13 @@ function parseDraftLines(formData: FormData): DraftLineInput[] {
   }));
 }
 
+function parseDatasetEpoch(formData: FormData): number | null {
+  const raw = formData.get('datasetEpoch');
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const n = Number(raw.trim());
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
 function toActionError(error: unknown): ActionState {
   if (error instanceof OmsBusinessError) {
     return { ok: false, message: error.message };
@@ -248,6 +255,7 @@ function parseReturnLines(formData: FormData): SalesReturnLineInput[] {
 
 export async function saveOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const orderId = String(formData.get('orderId') ?? '').trim();
   const intent = String(formData.get('intent') ?? 'draft');
   const channel = String(formData.get('channel') ?? '') as OrderChannel;
@@ -261,11 +269,11 @@ export async function saveOrderAction(_prev: ActionState, formData: FormData): P
     const items = parseDraftLines(formData);
     const payload = { channel, externalOrderRef, customerId, shipToAddress, billToAddress, items };
     const saved = orderId
-      ? await updateDraftOrder(db(), role, orderId, payload)
-      : await createDraftOrder(db(), role, payload);
+      ? await updateDraftOrder(db(), role, orderId, payload, txOptions)
+      : await createDraftOrder(db(), role, payload, txOptions);
 
     if (intent === 'confirm') {
-      const confirmed = await confirmSalesOrder(db(), role, saved.orderId);
+      const confirmed = await confirmSalesOrder(db(), role, saved.orderId, txOptions);
       revalidateOrderPaths(saved.orderCode);
       targetUrl = confirmed.ok
         ? `${orderUrl(saved.orderCode)}?notice=confirmed`
@@ -282,11 +290,12 @@ export async function saveOrderAction(_prev: ActionState, formData: FormData): P
 
 export async function confirmOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const orderId = String(formData.get('orderId') ?? '').trim();
 
   let targetUrl: string | null = null;
   try {
-    const result = await confirmSalesOrder(db(), role, orderId);
+    const result = await confirmSalesOrder(db(), role, orderId, txOptions);
     revalidateOrderPaths(result.orderCode);
     if (!result.ok) {
       return {
@@ -304,11 +313,12 @@ export async function confirmOrderAction(_prev: ActionState, formData: FormData)
 
 export async function startPackingAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const orderId = String(formData.get('orderId') ?? '').trim();
 
   let targetUrl: string | null = null;
   try {
-    const result = await startPackingOrder(db(), role, orderId);
+    const result = await startPackingOrder(db(), role, orderId, txOptions);
     revalidateOrderPaths(result.orderCode);
     targetUrl = `${orderUrl(result.orderCode)}?notice=packing`;
   } catch (error) {
@@ -319,13 +329,14 @@ export async function startPackingAction(_prev: ActionState, formData: FormData)
 
 export async function dispatchOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const orderId = String(formData.get('orderId') ?? '').trim();
   const carrierMethod = String(formData.get('carrierMethod') ?? '');
   const trackingCode = String(formData.get('trackingCode') ?? '');
 
   let targetUrl: string | null = null;
   try {
-    const result = await dispatchSalesOrder(db(), role, orderId, { carrierMethod, trackingCode });
+    const result = await dispatchSalesOrder(db(), role, orderId, { carrierMethod, trackingCode }, txOptions);
     revalidateOrderPaths(result.orderCode);
     revalidatePath(shipmentUrl(result.shipmentCode));
     targetUrl = result.alreadyDispatched
@@ -339,12 +350,13 @@ export async function dispatchOrderAction(_prev: ActionState, formData: FormData
 
 export async function completeOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const orderId = String(formData.get('orderId') ?? '').trim();
   const shipmentCode = String(formData.get('shipmentCode') ?? '').trim();
 
   let targetUrl: string | null = null;
   try {
-    const result = await completeSalesOrder(db(), role, orderId);
+    const result = await completeSalesOrder(db(), role, orderId, txOptions);
     revalidateOrderPaths(result.orderCode);
     if (shipmentCode) {
       revalidatePath(shipmentUrl(shipmentCode));
@@ -360,11 +372,12 @@ export async function completeOrderAction(_prev: ActionState, formData: FormData
 
 export async function cancelOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const orderId = String(formData.get('orderId') ?? '').trim();
 
   let targetUrl: string | null = null;
   try {
-    const result = await cancelSalesOrder(db(), role, orderId);
+    const result = await cancelSalesOrder(db(), role, orderId, txOptions);
     revalidateOrderPaths(result.orderCode, result.invoiceCode);
     targetUrl = result.alreadyCancelled
       ? `${orderUrl(result.orderCode)}?notice=already-cancelled`
@@ -377,6 +390,7 @@ export async function cancelOrderAction(_prev: ActionState, formData: FormData):
 
 export async function savePurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const poId = String(formData.get('poId') ?? '').trim();
   const intent = String(formData.get('intent') ?? 'draft');
   const supplierId = String(formData.get('supplierId') ?? '');
@@ -387,11 +401,11 @@ export async function savePurchaseOrderAction(_prev: ActionState, formData: Form
     const items = parsePoLines(formData);
     const payload = { supplierId, reason, items };
     const saved = poId
-      ? await updatePurchaseOrderDraft(db(), role, poId, payload)
-      : await createPurchaseOrder(db(), role, payload);
+      ? await updatePurchaseOrderDraft(db(), role, poId, payload, txOptions)
+      : await createPurchaseOrder(db(), role, payload, txOptions);
 
     if (intent === 'submit') {
-      await submitPurchaseOrder(db(), role, saved.poId);
+      await submitPurchaseOrder(db(), role, saved.poId, txOptions);
       revalidatePurchasingPaths(saved.poCode);
       targetUrl = `${poUrl(saved.poCode)}?notice=submitted`;
     } else {
@@ -406,11 +420,12 @@ export async function savePurchaseOrderAction(_prev: ActionState, formData: Form
 
 export async function submitPurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const poId = String(formData.get('poId') ?? '').trim();
 
   let targetUrl: string | null = null;
   try {
-    const result = await submitPurchaseOrder(db(), role, poId);
+    const result = await submitPurchaseOrder(db(), role, poId, txOptions);
     revalidatePurchasingPaths(result.poCode);
     targetUrl = `${poUrl(result.poCode)}?notice=submitted`;
   } catch (error) {
@@ -421,12 +436,13 @@ export async function submitPurchaseOrderAction(_prev: ActionState, formData: Fo
 
 export async function returnPurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const poId = String(formData.get('poId') ?? '').trim();
   const reviewNote = String(formData.get('reviewNote') ?? '');
 
   let targetUrl: string | null = null;
   try {
-    const result = await returnPurchaseOrderForRevision(db(), role, poId, reviewNote);
+    const result = await returnPurchaseOrderForRevision(db(), role, poId, reviewNote, txOptions);
     revalidatePurchasingPaths(result.poCode);
     targetUrl = `${poUrl(result.poCode)}?notice=returned`;
   } catch (error) {
@@ -437,12 +453,13 @@ export async function returnPurchaseOrderAction(_prev: ActionState, formData: Fo
 
 export async function approvePurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const poId = String(formData.get('poId') ?? '').trim();
   const reviewNote = String(formData.get('reviewNote') ?? '');
 
   let targetUrl: string | null = null;
   try {
-    const result = await approvePurchaseOrder(db(), role, poId, reviewNote);
+    const result = await approvePurchaseOrder(db(), role, poId, reviewNote, txOptions);
     revalidatePurchasingPaths(result.poCode);
     targetUrl = `${poUrl(result.poCode)}?notice=${result.alreadyApproved ? 'already-approved' : 'approved'}`;
   } catch (error) {
@@ -453,11 +470,12 @@ export async function approvePurchaseOrderAction(_prev: ActionState, formData: F
 
 export async function sendPurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const poId = String(formData.get('poId') ?? '').trim();
 
   let targetUrl: string | null = null;
   try {
-    const result = await sendPurchaseOrder(db(), role, poId);
+    const result = await sendPurchaseOrder(db(), role, poId, txOptions);
     revalidatePurchasingPaths(result.poCode);
     targetUrl = `${poUrl(result.poCode)}?notice=${result.alreadySent ? 'already-sent' : 'sent'}`;
   } catch (error) {
@@ -468,6 +486,7 @@ export async function sendPurchaseOrderAction(_prev: ActionState, formData: Form
 
 export async function receiveGoodsReceiptAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const poId = String(formData.get('poId') ?? '').trim();
   const idempotencyKey = String(formData.get('idempotencyKey') ?? '').trim();
   const note = String(formData.get('note') ?? '');
@@ -475,7 +494,7 @@ export async function receiveGoodsReceiptAction(_prev: ActionState, formData: Fo
   let targetUrl: string | null = null;
   try {
     const items = parseReceiptLines(formData);
-    const result = await receiveGoodsReceipt(db(), role, poId, { idempotencyKey, note, items });
+    const result = await receiveGoodsReceipt(db(), role, poId, { idempotencyKey, note, items }, txOptions);
     revalidatePurchasingPaths(result.poCode, result.receiptCode);
     targetUrl = `${poUrl(result.poCode)}?notice=${result.alreadyRecorded ? 'already-received' : 'received'}&receipt=${encodeURIComponent(result.receiptCode)}`;
   } catch (error) {
@@ -486,11 +505,12 @@ export async function receiveGoodsReceiptAction(_prev: ActionState, formData: Fo
 
 export async function closePurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const poId = String(formData.get('poId') ?? '').trim();
 
   let targetUrl: string | null = null;
   try {
-    const result = await closePurchaseOrderEarly(db(), role, poId);
+    const result = await closePurchaseOrderEarly(db(), role, poId, txOptions);
     revalidatePurchasingPaths(result.poCode);
     targetUrl = `${poUrl(result.poCode)}?notice=${result.alreadyClosed ? 'already-closed' : 'closed'}`;
   } catch (error) {
@@ -501,6 +521,7 @@ export async function closePurchaseOrderAction(_prev: ActionState, formData: For
 
 export async function createSalesReturnAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const shipmentId = String(formData.get('shipmentId') ?? '').trim();
   const idempotencyKey = String(formData.get('idempotencyKey') ?? '').trim();
   const note = String(formData.get('note') ?? '');
@@ -508,7 +529,7 @@ export async function createSalesReturnAction(_prev: ActionState, formData: Form
   let targetUrl: string | null = null;
   try {
     const items = parseReturnLines(formData);
-    const result = await createSalesReturn(db(), role, shipmentId, { idempotencyKey, note, items });
+    const result = await createSalesReturn(db(), role, shipmentId, { idempotencyKey, note, items }, txOptions);
     revalidateOrderPaths(result.orderCode);
     revalidatePath(shipmentUrl(result.shipmentCode));
     revalidatePath(returnUrl(result.returnCode));
@@ -521,12 +542,13 @@ export async function createSalesReturnAction(_prev: ActionState, formData: Form
 
 export async function writeOffSalesReturnDamagedAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const returnId = String(formData.get('returnId') ?? '').trim();
   const note = String(formData.get('note') ?? '');
 
   let targetUrl: string | null = null;
   try {
-    const result = await writeOffSalesReturnDamaged(db(), role, returnId, note);
+    const result = await writeOffSalesReturnDamaged(db(), role, returnId, note, txOptions);
     revalidatePath('/', 'layout');
     revalidatePath('/');
     revalidatePath('/bao-cao');
@@ -545,6 +567,7 @@ export async function writeOffSalesReturnDamagedAction(_prev: ActionState, formD
 
 export async function createDamageRecordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const productId = String(formData.get('productId') ?? '').trim();
   const qtyBase = Number(formData.get('qtyBase'));
   const reason = String(formData.get('reason') ?? '');
@@ -552,7 +575,7 @@ export async function createDamageRecordAction(_prev: ActionState, formData: For
 
   let targetUrl: string | null = null;
   try {
-    const result = await createDamageRecord(db(), role, { productId, qtyBase, reason, idempotencyKey });
+    const result = await createDamageRecord(db(), role, { productId, qtyBase, reason, idempotencyKey }, txOptions);
     revalidatePath('/', 'layout');
     revalidatePath('/');
     revalidatePath('/bao-cao');
@@ -572,12 +595,13 @@ export async function createDamageRecordAction(_prev: ActionState, formData: For
 
 export async function writeOffDamageRecordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const damageId = String(formData.get('damageId') ?? '').trim();
   const resolutionNote = String(formData.get('resolutionNote') ?? '');
 
   let targetUrl: string | null = null;
   try {
-    const result = await writeOffDamageRecord(db(), role, damageId, resolutionNote);
+    const result = await writeOffDamageRecord(db(), role, damageId, resolutionNote, txOptions);
     revalidatePath('/', 'layout');
     revalidatePath('/');
     revalidatePath('/bao-cao');
@@ -594,11 +618,12 @@ export async function writeOffDamageRecordAction(_prev: ActionState, formData: F
 
 export async function replenishOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const role = await getRole();
+  const txOptions = { expectedDatasetEpoch: parseDatasetEpoch(formData) };
   const orderId = String(formData.get('orderId') ?? '').trim();
 
   let targetUrl: string | null = null;
   try {
-    const result = await replenishOrderReservations(db(), role, orderId);
+    const result = await replenishOrderReservations(db(), role, orderId, txOptions);
     revalidateOrderPaths(result.orderCode);
     for (const line of result.addedByLine) {
       revalidatePath(skuUrl(line.sku));

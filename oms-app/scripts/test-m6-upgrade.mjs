@@ -148,7 +148,7 @@ try {
     assert.equal(phase, 'verify');
     assert.deepEqual(
       (await db.query('SELECT version FROM schema_migrations ORDER BY version')).rows.map(r => r.version),
-      ['001', '002', '003', '004', '005'],
+      ['001', '002', '003', '004', '005', '006'],
     );
     const { rows: [{ state }] } = await db.query('SELECT state FROM m6_upgrade_snapshot');
     assert.deepEqual(await snapshot(db), state, 'Nâng cấp 005 làm biến đổi dữ liệu bảng cũ M5!');

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowRight, Download, Plus } from 'lucide-react';
 import { SectionTabsContainer, type TabItem } from '@/components/section-tabs';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
 import {
@@ -313,11 +313,19 @@ export default async function DamageAndReturnsHubPage({
         title="Hàng hỏng & trả hàng"
         description="Kho ghi nhận cách ly hàng hỏng, giữ bù đơn thiếu và nhận hàng trả; Quản lý duyệt hủy hàng hỏng trong kho và tại khu hoàn."
         action={
-          warehouse ? (
-            <Link href={damageCreateUrl} className="btn btn-primary">
-              <Plus size={16} aria-hidden="true" />
-              Báo hỏng &amp; cách ly
-            </Link>
+          warehouse || manager ? (
+            <div className="inline-actions">
+              <a href="/ton-kho/xuat" download className="btn btn-secondary">
+                <Download size={16} aria-hidden="true" />
+                Xuất sổ kho (.xlsx)
+              </a>
+              {warehouse && (
+                <Link href={damageCreateUrl} className="btn btn-primary">
+                  <Plus size={16} aria-hidden="true" />
+                  Báo hỏng &amp; cách ly
+                </Link>
+              )}
+            </div>
           ) : undefined
         }
       />

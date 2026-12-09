@@ -19,8 +19,13 @@
     "demo:12w:setup": "node --experimental-strip-types scripts/demo-12w-setup.mjs",
     "demo:12w:reset": "node --experimental-strip-types scripts/demo-12w-setup.mjs --reset",
     "demo:12w:start": "node scripts/demo-12w-start.mjs",
+    "demo:snapshot:export": "node --experimental-strip-types scripts/export-demo-snapshot.mjs",
+    "demo:snapshot:load": "node --experimental-strip-types scripts/demo-snapshot-load.mjs",
     "db:verify": "node --env-file-if-exists=.env.local scripts/verify.mjs",
     "db:preview:check": "node scripts/check-preview-db.mjs",
+    "test:demo-reset:db": "node --experimental-strip-types scripts/test-demo-reset-db.mjs",
+    "test:dashboard-reset:ui": "playwright test --config playwright.dashboard-reset.config.ts",
+    "test:dashboard-reset:local": "node scripts/test-dashboard-reset-local.mjs",
     "test:v0": "playwright test tests/v0.spec.ts",
     "test:m4:db": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/test-m4-db.mjs",
     "test:m4:ui": "playwright test --config playwright.m4.config.ts",
@@ -33,7 +38,9 @@
     "test:m6:local": "node scripts/test-m6-local.mjs",
     "test:reports:db": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/test-reports-db.mjs",
     "test:reports:ui": "playwright test --config playwright.reports.config.ts",
-    "test:reports:local": "node scripts/test-reports-local.mjs"
+    "test:reports:local": "node scripts/test-reports-local.mjs",
+    "test:exports:ui": "playwright test --config playwright.exports.config.ts",
+    "test:exports:local": "node scripts/test-exports-local.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "5.3.1",

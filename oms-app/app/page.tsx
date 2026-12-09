@@ -1,9 +1,13 @@
 import Form from 'next/form';
 import Link from 'next/link';
-import { ArrowRight, BarChart3, CircleAlert, CircleCheck, ClipboardList, Plus, Search, Truck } from 'lucide-react';
+import { ArrowRight, BarChart3, CircleAlert, CircleCheck, ClipboardList, Download, Plus, Search, Truck } from 'lucide-react';
+import { ManagerPeriodFilters } from '@/components/dashboard/manager-period-filters';
 import { OverviewKpiStrip, type KpiCardItem } from '@/components/overview-kpi-strip';
+import { OrdersTrendChart } from '@/components/reports/orders-trend-chart';
+import { buildReportHref, type DashboardUrlState, type ReportUrlState } from '@/components/reports/url';
 import { Empty, PageHead, Panel, ProductMark, ReceiptList, Status } from '@/components/ui';
 import { findProducts, listReceipts } from '@/lib/data';
+import { getDemoPeriodConfig } from '@/lib/demo-reset/state';
 import {
   channelLabel,
   currency,
@@ -25,6 +29,14 @@ import {
   unitLabel,
 } from '@/lib/format';
 import {
+  formatVnDateTime,
+  resolveGrain,
+  resolveReportPeriod,
+  type ReportChannelFilter,
+} from '@/lib/reporting/period';
+import type { ExecutiveReportData } from '@/lib/reporting/queries';
+import {
+  getExecutiveReportServer,
   getManagerOverviewServer,
   getSalesOverviewServer,
   getWarehouseOverviewServer,
@@ -34,27 +46,87 @@ import { getRole } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
+function strParam(value: string | string[] | undefined): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; mismatch?: string | string[] }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    mismatch?: string | string[];
+    period?: string | string[];
+    from?: string | string[];
+    to?: string | string[];
+    grain?: string | string[];
+    channel?: string | string[];
+  }>;
 }) {
   const [role, params] = await Promise.all([getRole(), searchParams]);
-  const query = typeof params.q === 'string' ? params.q.trim().slice(0, 100) : '';
-  const mismatchOnly = role === 'MANAGER' && params.mismatch === '1';
+  const query = strParam(params.q).slice(0, 100);
+  const mismatchOnly = role === 'MANAGER' && strParam(params.mismatch) === '1';
+
+  const warehouse = role === 'WAREHOUSE';
+  const sales = role === 'SALES';
+  const manager = role === 'MANAGER';
+
+  const demoPeriod = manager ? await getDemoPeriodConfig() : null;
+  const rawPreset = strParam(params.period);
+  const rawParamFrom = strParam(params.from);
+  const rawParamTo = strParam(params.to);
+  const hasUrlPeriod = Boolean(rawPreset || rawParamFrom || rawParamTo);
+  const periodResolution = manager
+    ? resolveReportPeriod(
+        {
+          preset: rawPreset || null,
+          from: rawParamFrom || null,
+          to: rawParamTo || null,
+        },
+        undefined,
+        demoPeriod,
+      )
+    : null;
+  const period = periodResolution
+    ? periodResolution.ok
+      ? periodResolution.period
+      : periodResolution.fallbackPeriod
+    : null;
+  const periodError = periodResolution && !periodResolution.ok ? periodResolution.error : null;
+  const rawFrom = periodResolution ? (periodResolution.ok ? periodResolution.period.from : periodResolution.rawFrom) : '';
+  const rawTo = periodResolution ? (periodResolution.ok ? periodResolution.period.to : periodResolution.rawTo) : '';
+
+  const rawGrain = strParam(params.grain);
+  const grain = period
+    ? !rawGrain && !hasUrlPeriod && demoPeriod
+      ? demoPeriod.grain
+      : resolveGrain(rawGrain || null, period.dayCount)
+    : 'week';
+  const rawChannel = strParam(params.channel);
+  const channel: ReportChannelFilter =
+    rawChannel === 'WHOLESALE' || rawChannel === 'ECOMMERCE' ? rawChannel : '';
+
+  let executive: ExecutiveReportData | null = null;
+  let executiveError: string | null = null;
 
   const [allProducts, receipts, salesOverview, warehouseOverview, managerOverview] = await Promise.all([
     findProducts(query, mismatchOnly),
     listReceipts(3),
-    role === 'SALES' ? getSalesOverviewServer() : Promise.resolve(null),
-    role === 'WAREHOUSE' ? getWarehouseOverviewServer() : Promise.resolve(null),
-    role === 'MANAGER' ? getManagerOverviewServer() : Promise.resolve(null),
+    sales ? getSalesOverviewServer() : Promise.resolve(null),
+    warehouse ? getWarehouseOverviewServer() : Promise.resolve(null),
+    manager ? getManagerOverviewServer() : Promise.resolve(null),
+    manager && period
+      ? getExecutiveReportServer({ period, grain, channel })
+          .then(res => {
+            executive = res;
+          })
+          .catch(() => {
+            executiveError = 'Không thể tải số liệu bán hàng theo kỳ từ PostgreSQL. Vui lòng thử lại.';
+          })
+      : Promise.resolve(),
   ]);
 
   const products = mismatchOnly ? allProducts.filter(p => p.mismatch) : allProducts;
-  const warehouse = role === 'WAREHOUSE';
-  const sales = role === 'SALES';
-  const manager = role === 'MANAGER';
 
   let kpiCards: KpiCardItem[] = [];
   if (sales && salesOverview) {
@@ -266,6 +338,13 @@ export default async function Home({
     ];
   }
 
+  const warehouseExportParams = new URLSearchParams();
+  if (query) warehouseExportParams.set('q', query);
+  if (mismatchOnly) warehouseExportParams.set('mismatch', '1');
+  const warehouseExportHref = warehouseExportParams.toString()
+    ? `/ton-kho/xuat?${warehouseExportParams.toString()}`
+    : '/ton-kho/xuat';
+
   const skuPanelNode = (
     <div id="sku-table" className="anchor-target">
       <Panel
@@ -278,13 +357,21 @@ export default async function Home({
               : 'Chọn một SKU để xem bốn loại số dư và nhật ký.'
         }
         action={
-          <Form action="/" className="search" role="search">
-            <label className="sr-only" htmlFor="sku-query">Tìm SKU hoặc tên sản phẩm, thương hiệu</label>
-            {mismatchOnly && <input type="hidden" name="mismatch" value="1" />}
-            <Search size={17} aria-hidden="true" />
-            <input key={query} id="sku-query" name="q" defaultValue={query} placeholder="Tìm SKU hoặc tên sản phẩm, thương hiệu" maxLength={100} />
-            <button type="submit">Tìm</button>
-          </Form>
+          <div className="panel-head-actions">
+            <Form action="/" className="search" role="search">
+              <label className="sr-only" htmlFor="sku-query">Tìm SKU hoặc tên sản phẩm, thương hiệu</label>
+              {mismatchOnly && <input type="hidden" name="mismatch" value="1" />}
+              <Search size={17} aria-hidden="true" />
+              <input key={query} id="sku-query" name="q" defaultValue={query} placeholder="Tìm SKU hoặc tên sản phẩm, thương hiệu" maxLength={100} />
+              <button type="submit">Tìm</button>
+            </Form>
+            {(warehouse || manager) && (
+              <a href={warehouseExportHref} download className="btn btn-secondary">
+                <Download size={16} aria-hidden="true" />
+                Xuất Excel kho (.xlsx)
+              </a>
+            )}
+          </div>
         }
       >
         {products.length ? (
@@ -872,39 +959,197 @@ export default async function Home({
   const matchIcon = globalMismatches ? <CircleAlert size={22} aria-hidden="true" /> : <CircleCheck size={22} aria-hidden="true" />;
   const searchFocused = Boolean(query || mismatchOnly);
 
+  const dashboardState: DashboardUrlState | null = period
+    ? {
+        preset: period.preset,
+        from: period.from,
+        to: period.to,
+        grain,
+        channel,
+        q: query || undefined,
+        mismatch: mismatchOnly || undefined,
+      }
+    : null;
+
+  const execReport = executive as ExecutiveReportData | null;
+
+  const reportUrlState: ReportUrlState | null = period
+    ? {
+        tab: 'dieu-hanh',
+        preset: period.preset,
+        from: period.from,
+        to: period.to,
+        grain,
+        chart: 'orders',
+        channel,
+        flowUnit: execReport?.flowScope.selectedUnit ?? '',
+        flowSku: '',
+      }
+    : null;
+
+  const periodSalesCards: KpiCardItem[] =
+    manager && execReport && reportUrlState
+      ? [
+          {
+            id: 'dash-so-total',
+            label: 'Tổng đơn bán trong kỳ',
+            scopeTag: period?.label ?? 'Trong kỳ',
+            value: qty(execReport.kpis.soTotal),
+            unitLabel: 'đơn',
+            subtext: `Bán sỉ: ${qty(execReport.kpis.soWholesale)} · Đơn sàn: ${qty(execReport.kpis.soEcommerce)}`,
+            href: buildReportHref(reportUrlState, { metric: 'so', drillPage: 1 }, 'chi-tiet-bao-cao'),
+            actionLabel: 'Mở danh sách đơn bán',
+            tone: execReport.kpis.soTotal > 0 ? 'ok' : 'neutral',
+          },
+          {
+            id: 'dash-so-wholesale',
+            label: 'Đơn bán sỉ',
+            scopeTag: 'Trong kỳ',
+            value: qty(execReport.kpis.soWholesale),
+            unitLabel: 'đơn',
+            subtext: 'Lọc trực tiếp các đơn kênh Bán sỉ (WHOLESALE)',
+            href: buildReportHref(
+              reportUrlState,
+              { metric: 'so', drillChannel: 'WHOLESALE', drillPage: 1 },
+              'chi-tiet-bao-cao',
+            ),
+            actionLabel: 'Xem đơn bán sỉ',
+            tone: execReport.kpis.soWholesale > 0 ? 'ok' : 'neutral',
+          },
+          {
+            id: 'dash-so-ecommerce',
+            label: 'Đơn sàn TMĐT',
+            scopeTag: 'Trong kỳ',
+            value: qty(execReport.kpis.soEcommerce),
+            unitLabel: 'đơn',
+            subtext: 'Lọc trực tiếp các đơn kênh Sàn TMĐT (ECOMMERCE)',
+            href: buildReportHref(
+              reportUrlState,
+              { metric: 'so', drillChannel: 'ECOMMERCE', drillPage: 1 },
+              'chi-tiet-bao-cao',
+            ),
+            actionLabel: 'Xem đơn sàn TMĐT',
+            tone: execReport.kpis.soEcommerce > 0 ? 'ok' : 'neutral',
+          },
+          {
+            id: 'dash-invoice-value',
+            label: 'Hóa đơn còn hiệu lực',
+            scopeTag: 'Cuối kỳ',
+            value: currency(execReport.kpis.invoiceValueVnd),
+            subtext: `${qty(execReport.kpis.invoiceCount)} hóa đơn còn hiệu lực · ${qty(execReport.kpis.invoiceVoidedInPeriodCount)} void`,
+            href: buildReportHref(reportUrlState, { metric: 'invoice', drillPage: 1 }, 'chi-tiet-bao-cao'),
+            actionLabel: 'Mở danh sách hóa đơn',
+            tone: execReport.kpis.invoiceCount > 0 ? 'ok' : 'neutral',
+          },
+        ]
+      : [];
+
   return (
     <>
       <PageHead
         title={roles[role].title}
-        description={roles[role].intro}
+        description={
+          manager && period
+            ? `Kỳ ${period.label} · Giờ Việt Nam (UTC+7). ${roles[role].intro}`
+            : roles[role].intro
+        }
+        tag={
+          manager && period ? (
+            <Status variant={period.isOpen ? 'warn' : 'ok'}>
+              {execReport && period.isOpen
+                ? `Tính đến ${formatVnDateTime(execReport.readAt)}`
+                : period.isOpen
+                  ? 'Kỳ đang mở'
+                  : 'Kỳ đã chốt'}
+            </Status>
+          ) : undefined
+        }
         action={
           sales ? (
             <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link>
           ) : warehouse ? (
             <Link href={poCreateUrl} className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đề nghị mua</Link>
+          ) : reportUrlState ? (
+            <div className="inline-actions">
+              <Link href={buildReportHref(reportUrlState, { tab: 'ton-kho' })} className="btn btn-secondary">
+                Nhập–xuất–tồn
+              </Link>
+              <Link href={buildReportHref(reportUrlState, { tab: 'dieu-hanh' })} className="btn btn-primary">
+                <BarChart3 size={16} aria-hidden="true" />
+                Báo cáo chi tiết
+              </Link>
+            </div>
           ) : (
             <Link href="/bao-cao" className="btn btn-secondary">
               <BarChart3 size={16} aria-hidden="true" />
-              Báo cáo quản trị
+              Báo cáo chi tiết
             </Link>
           )
         }
       />
 
       <div className="home-stack">
+        {manager && dashboardState && (
+          <ManagerPeriodFilters
+            state={dashboardState}
+            rawFrom={rawFrom}
+            rawTo={rawTo}
+            periodError={periodError}
+            demoPeriod={demoPeriod}
+          />
+        )}
+
+        {manager && executiveError && (
+          <div className="banner banner-error" role="alert">
+            <CircleAlert size={18} aria-hidden="true" />
+            <div>
+              <strong>Lỗi truy vấn kết quả bán hàng theo kỳ</strong>
+              <span>{executiveError}</span>
+            </div>
+          </div>
+        )}
+
+        {manager && execReport && reportUrlState && (
+          <>
+            <OverviewKpiStrip
+              title="Kết quả bán hàng trong kỳ"
+              subtitle={`Số liệu kỳ ${execReport.period.label} — dùng chung truy vấn và cách chia tuần giờ Việt Nam với Báo cáo chi tiết.`}
+              action={
+                <Link href={buildReportHref(reportUrlState, { tab: 'dieu-hanh' })} className="text-link view-all">
+                  Mở Báo cáo chi tiết <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              }
+              cards={periodSalesCards}
+            />
+
+            <OrdersTrendChart
+              orderTrend={execReport.orderTrend}
+              state={reportUrlState}
+              headingId="dashboard-orders-chart-title"
+              title="Đơn bán theo tuần / nhóm thời gian (Sỉ & Sàn)"
+              subtitle="Bấm vào cột sỉ/sàn hoặc dòng bảng số liệu để mở đúng chứng từ trong Báo cáo chi tiết."
+              headerAction={
+                <Link href={buildReportHref(reportUrlState, { tab: 'dieu-hanh' })} className="text-link">
+                  Xem toàn bộ báo cáo <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              }
+            />
+          </>
+        )}
+
         <OverviewKpiStrip
-          title="Tổng quan công việc"
+          title={manager ? 'Cần xử lý hiện tại' : 'Tổng quan công việc'}
           subtitle={
             sales
               ? 'Ưu tiên chốt đơn nháp đủ tồn và theo dõi đơn đang thiếu hàng hoặc thiếu giữ.'
               : warehouse
                 ? 'Ưu tiên xử lý đơn bị chặn giữ, soạn hàng, bàn giao và nhận PO.'
-                : 'Ưu tiên phê duyệt PO, duyệt hủy hàng hỏng, xử lý đơn nghẽn và đối chiếu sổ kho.'
+                : 'Hàng đợi hiện tại (không đổi theo bộ lọc kỳ lịch sử) — bấm để duyệt PO, xử lý hàng hỏng và đối chiếu sổ.'
           }
           action={
-            manager ? (
-              <Link href="/bao-cao" className="text-link view-all">
-                Xem báo cáo tuần/tháng <ArrowRight size={15} aria-hidden="true" />
+            manager && reportUrlState ? (
+              <Link href={buildReportHref(reportUrlState, { tab: 'dieu-hanh' })} className="text-link view-all">
+                Xem báo cáo chi tiết <ArrowRight size={15} aria-hidden="true" />
               </Link>
             ) : undefined
           }
@@ -968,7 +1213,10 @@ export default async function Home({
                   Mở nhật ký kho <ArrowRight size={15} aria-hidden="true" />
                 </Link>
               ) : (
-                <Link className="text-link" href="/bao-cao?tab=ton-kho">
+                <Link
+                  className="text-link"
+                  href={reportUrlState ? buildReportHref(reportUrlState, { tab: 'ton-kho' }) : '/bao-cao?tab=ton-kho'}
+                >
                   Mở báo cáo nhập–xuất–tồn <ArrowRight size={15} aria-hidden="true" />
                 </Link>
               )}

@@ -3,6 +3,7 @@ import { db } from '../db';
 import type { Role } from '../roles';
 import type { ResolvedPeriod } from './period';
 import {
+  getExecutiveReport,
   getExecutiveReportDetails,
   getInventoryLedgerReport,
   getManagerOverview,
@@ -40,6 +41,12 @@ export async function listPurchaseOrderQueuePageServer(options: {
   pageSize?: number;
 }) {
   return listPurchaseOrderQueuePage(db(), options);
+}
+
+export function getExecutiveReportServer(
+  options: Parameters<typeof getExecutiveReport>[1],
+) {
+  return getExecutiveReport(db(), options);
 }
 
 export function getExecutiveReportDetailsServer(

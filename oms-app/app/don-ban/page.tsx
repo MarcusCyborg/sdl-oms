@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Download, Plus } from 'lucide-react';
 import { OrdersTablePanel } from '@/components/orders-table-panel';
 import { SectionTabsContainer, type TabItem } from '@/components/section-tabs';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
@@ -100,6 +100,10 @@ export default async function OrdersPage({
           back={{ href: '/', label: 'Tổng quan công việc' }}
           action={
             <div className="inline-actions">
+              <a href={`/don-ban/xuat?queue=${encodeURIComponent(activeQueue)}`} download className="btn btn-secondary">
+                <Download size={16} aria-hidden="true" />
+                Xuất Excel (.xlsx)
+              </a>
               <Link href="/don-ban" className="btn btn-secondary">Xem toàn bộ đơn bán</Link>
               {sales && (
                 <Link href="/don-ban/tao" className="btn btn-primary">

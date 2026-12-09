@@ -1,5 +1,13 @@
 import type { Pool, PoolClient } from 'pg';
-import { OmsBusinessError, assertUuid, nextDocumentCode, resolveActorUserId, withTransaction } from './oms-common.ts';
+import {
+  OmsBusinessError,
+  acquireSharedDemoLockAndCheckEpoch,
+  assertUuid,
+  nextDocumentCode,
+  resolveActorUserId,
+  withTransaction,
+  type TransactionOptions,
+} from './oms-common.ts';
 import { unitLabel } from './format.ts';
 import type { Role } from './roles';
 
@@ -160,6 +168,7 @@ export async function createSalesReturn(
   actorRole: Role,
   shipmentId: string,
   rawInput: SalesReturnInput,
+  txOptions?: TransactionOptions,
 ): Promise<CreateSalesReturnResult> {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được ghi nhận trả hàng sau xuất.');
@@ -383,7 +392,7 @@ export async function createSalesReturn(
       orderId: order.id,
       orderCode: order.order_code,
     };
-  });
+  }, txOptions);
 }
 
 /**
@@ -395,6 +404,7 @@ export async function writeOffSalesReturnDamaged(
   actorRole: Role,
   returnId: string,
   note?: string | null,
+  txOptions?: TransactionOptions,
 ): Promise<WriteOffReturnResult> {
   if (actorRole !== 'MANAGER') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Admin/Manager mới được duyệt hủy hàng hoàn hỏng.');
@@ -517,7 +527,7 @@ export async function writeOffSalesReturnDamaged(
       returnCode: sr.return_code,
       settledByProduct,
     };
-  });
+  }, txOptions);
 }
 
 const MAX_QUARANTINE_ATTEMPTS = 8;
@@ -532,6 +542,7 @@ export async function createDamageRecord(
   pool: Pool,
   actorRole: Role,
   rawInput: DamageRecordInput,
+  txOptions?: TransactionOptions,
 ): Promise<CreateDamageResult> {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được báo hỏng và cách ly hàng.');
@@ -553,6 +564,7 @@ export async function createDamageRecord(
     try {
       await client.query('BEGIN');
       activeTx = true;
+      await acquireSharedDemoLockAndCheckEpoch(client, txOptions?.expectedDatasetEpoch);
 
       const { rows: [product] } = await client.query<{ id: string; sku: string; base_unit: string }>(
         'SELECT id, sku, base_unit FROM products WHERE id = $1',
@@ -787,6 +799,7 @@ export async function writeOffDamageRecord(
   actorRole: Role,
   damageId: string,
   resolutionNote?: string | null,
+  txOptions?: TransactionOptions,
 ): Promise<WriteOffDamageResult> {
   if (actorRole !== 'MANAGER') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Admin/Manager mới được duyệt hủy hàng hỏng trong kho.');
@@ -880,7 +893,7 @@ export async function writeOffDamageRecord(
       sku: damage.sku,
       qtyBase: damage.qty_base,
     };
-  });
+  }, txOptions);
 }
 
 /**
@@ -891,6 +904,7 @@ export async function replenishOrderReservations(
   pool: Pool,
   actorRole: Role,
   orderId: string,
+  txOptions?: TransactionOptions,
 ): Promise<ReplenishOrderResult> {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được giữ bù tồn cho đơn bán.');
@@ -1033,5 +1047,5 @@ export async function replenishOrderReservations(
       addedByLine,
       remainingShortages,
     };
-  });
+  }, txOptions);
 }
