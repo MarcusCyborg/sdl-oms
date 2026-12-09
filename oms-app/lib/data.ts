@@ -311,10 +311,11 @@ export async function getReceipt(code: string) {
        ORDER BY p.sku, item.id`,
       [header.id],
     );
-    const productIds = [...new Set(lines.map(l => l.product_id))];
+    const productIds = [...new Set(lines.filter(l => l.received_base_qty > 0).map(l => l.product_id))];
     const suggestedDrafts = await findRelatedDraftOrders(client, productIds);
+    const reservationBlockedOrders = await queryReservationBlockedOrders(client, productIds);
     await client.query('COMMIT');
-    return { ...header, lines, suggestedDrafts };
+    return { ...header, lines, suggestedDrafts, reservationBlockedOrders };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -1519,8 +1520,13 @@ export type BlockedOrderLineRow = {
   damage_codes: string[];
 };
 
-export async function listReservationBlockedOrders() {
-  const { rows } = await db().query<BlockedOrderLineRow>(
+async function queryReservationBlockedOrders(
+  executor: Pick<PoolClient, 'query'>,
+  productIds?: string[],
+): Promise<BlockedOrderLineRow[]> {
+  if (productIds && productIds.length === 0) return [];
+  const filterByProducts = Boolean(productIds);
+  const { rows } = await executor.query<BlockedOrderLineRow>(
     `SELECT so.order_code, so.status AS order_status, soi.id AS sales_order_item_id,
        p.sku, p.name AS product_name, p.base_unit, soi.base_qty,
        COALESCE(res.qty, 0)::integer AS reserved_qty,
@@ -1545,9 +1551,15 @@ export async function listReservationBlockedOrders() {
      ) dmg_links ON true
      WHERE so.status IN ('CONFIRMED', 'PACKING')
        AND COALESCE(res.qty, 0) < soi.base_qty
-     ORDER BY so.confirmed_at ASC NULLS LAST, so.order_code ASC, p.sku ASC`,
+       ${filterByProducts ? 'AND p.id = ANY($1::uuid[])' : ''}
+     ORDER BY so.confirmed_at ASC NULLS LAST, so.order_code ASC, p.sku ASC, soi.id ASC`,
+    filterByProducts ? [productIds] : [],
   );
   return rows;
+}
+
+export async function listReservationBlockedOrders() {
+  return queryReservationBlockedOrders(db());
 }
 
 export type PendingExceptionQueue = {

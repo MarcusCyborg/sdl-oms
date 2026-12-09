@@ -14,7 +14,7 @@ import {
   dateTime,
   orderLabels,
   orderUrl,
-  poCreateUrl,
+  poCreateReservationShortageUrl,
   qty,
   returnListUrl,
   returnUrl,
@@ -141,7 +141,7 @@ export default async function DamageAndReturnsHubPage() {
                       <td className="open-cell">
                         <div className="inline-actions">
                           {warehouse && row.available_now < row.shortage_qty && (
-                            <Link href={`${poCreateUrl}?sku=${encodeURIComponent(row.sku)}&reason=shortage`} className="text-link">Mua bù</Link>
+                            <Link href={poCreateReservationShortageUrl({ orderCode: row.order_code, sku: row.sku, lineId: row.sales_order_item_id })} className="text-link">Mua bù</Link>
                           )}
                           <Link href={orderUrl(row.order_code)} className="text-link">Mở đơn</Link>
                         </div>

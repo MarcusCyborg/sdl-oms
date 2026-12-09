@@ -23,7 +23,7 @@ import {
   movementLabels,
   needsReorder,
   orderLabels,
-  poCreateUrl,
+  poCreateReservationShortageUrl,
   qty,
   returnUrl,
   shipmentUrl,
@@ -323,7 +323,7 @@ export default async function OrderDetailPage({
                     .map(s => (
                       <Link
                         key={s.lineId}
-                        href={`${poCreateUrl}?sku=${encodeURIComponent(s.sku)}&reason=shortage`}
+                        href={poCreateReservationShortageUrl({ orderCode: order.order_code, sku: s.sku, lineId: s.lineId })}
                         className="text-link"
                       >
                         Đề nghị mua bù {s.sku}

@@ -37,13 +37,18 @@ export function PurchaseOrderForm({
 }) {
   const [state, action, pending] = useActionState(savePurchaseOrderAction, null);
 
+  const matchingPreselectedUnits = useMemo(() => {
+    if (!preselectedSku) return [];
+    return units.filter(u => u.sku.toLowerCase() === preselectedSku.toLowerCase());
+  }, [preselectedSku, units]);
+  const hasUnresolvablePreselectedSku = Boolean(!initialPo && preselectedSku && matchingPreselectedUnits.length === 0);
+
   const preferredUnit = useMemo(() => {
     if (preselectedSku) {
-      const skuUnits = units.filter(u => u.sku.toLowerCase() === preselectedSku.toLowerCase());
-      if (skuUnits.length > 0) return skuUnits[0];
+      return matchingPreselectedUnits[0];
     }
     return units[0];
-  }, [preselectedSku, units]);
+  }, [matchingPreselectedUnits, preselectedSku, units]);
 
   const [supplierId, setSupplierId] = useState(initialPo?.supplier_id ?? suppliers[0]?.id ?? '');
   const [reason, setReason] = useState(initialPo?.reason ?? preselectedReason ?? '');
@@ -65,13 +70,14 @@ export function PurchaseOrderForm({
   });
 
   const unitMap = useMemo(() => new Map(units.map(u => [u.id, u])), [units]);
+  const hasUnselectedLine = lines.some(l => !l.productUnitId || !unitMap.has(l.productUnitId));
 
   const updateLine = (key: string, patch: Partial<PoFormLine>) => {
     setLines(prev => prev.map(row => (row.key === key ? { ...row, ...patch } : row)));
   };
 
   const addLine = () => {
-    const fallback = preferredUnit ?? units[0];
+    const fallback = hasUnresolvablePreselectedSku ? undefined : (preferredUnit ?? units[0]);
     setLines(prev => [
       ...prev,
       {
@@ -135,7 +141,7 @@ export function PurchaseOrderForm({
             name="reason"
             value={reason}
             onChange={e => setReason(e.currentTarget.value)}
-            placeholder="Ví dụ: Dưới ngưỡng nhập / Bù đơn nháp thiếu"
+            placeholder="Ví dụ: Dưới ngưỡng nhập / Bù đơn nháp thiếu / Giữ bù đơn đang soạn"
             maxLength={200}
           />
         </div>
@@ -164,7 +170,11 @@ export function PurchaseOrderForm({
                   id={`po-unit-${line.key}`}
                   value={line.productUnitId}
                   onChange={e => updateLine(line.key, { productUnitId: e.currentTarget.value })}
+                  required
                 >
+                  {(!line.productUnitId || !unitMap.has(line.productUnitId)) && (
+                    <option value="">— Chọn sản phẩm &amp; quy cách hợp lệ —</option>
+                  )}
                   {units.map(u => {
                     const net = u.on_hand - u.quarantine;
                     return (
@@ -200,14 +210,19 @@ export function PurchaseOrderForm({
                 Xóa
               </button>
 
-              {unit && (
+              {unit ? (
                 <div className="line-meta">
                   <span>Quy đổi đặt: <strong>{qty(orderedBase)} {unitLabel(unit.base_unit)}</strong></span>
+                  <span>Khả dụng (V): <strong>{qty(unit.available)} {unitLabel(unit.base_unit)}</strong></span>
                   <span>H − Q: <strong>{qty(netOnHand)} {unitLabel(unit.base_unit)}</strong> (ngưỡng {qty(unit.reorder_point)})</span>
                   <span>Đang về: <strong>{qty(unit.incoming)} {unitLabel(unit.base_unit)}</strong></span>
                   {unit.draft_shortage > 0 && (
                     <span className="warning-text">Draft đang thiếu: {qty(unit.draft_shortage)} {unitLabel(unit.base_unit)}</span>
                   )}
+                </div>
+              ) : (
+                <div className="line-meta">
+                  <span className="warning-text">Chưa chọn sản phẩm hợp lệ — hãy chọn một quy cách ở danh sách trên trước khi lưu nháp hoặc trình duyệt.</span>
                 </div>
               )}
             </div>
@@ -216,10 +231,10 @@ export function PurchaseOrderForm({
       </div>
 
       <div className="actions-row">
-        <button type="submit" name="intent" value="draft" className="btn btn-secondary" disabled={pending}>
+        <button type="submit" name="intent" value="draft" className="btn btn-secondary" disabled={pending || hasUnselectedLine}>
           {pending ? 'Đang lưu...' : initialPo ? 'Cập nhật PO Draft' : 'Lưu PO Draft'}
         </button>
-        <button type="submit" name="intent" value="submit" className="btn btn-primary" disabled={pending}>
+        <button type="submit" name="intent" value="submit" className="btn btn-primary" disabled={pending || hasUnselectedLine}>
           {pending ? 'Đang xử lý...' : initialPo ? 'Cập nhật và trình duyệt' : 'Lưu và trình duyệt'}
         </button>
       </div>

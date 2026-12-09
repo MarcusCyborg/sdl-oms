@@ -12,6 +12,19 @@ export const receiptUrl = (code: string) => `/phieu-nhap/${encodeURIComponent(co
 export const poUrl = (code: string) => `/don-mua/${encodeURIComponent(code)}`;
 export const poListUrl = '/don-mua';
 export const poCreateUrl = '/don-mua/tao';
+export function poCreateReservationShortageUrl(params: {
+  orderCode: string;
+  sku: string;
+  lineId?: string;
+}) {
+  const query = new URLSearchParams({
+    sku: params.sku,
+    order: params.orderCode,
+    reason: 'reservation-shortage',
+  });
+  if (params.lineId) query.set('line', params.lineId);
+  return `${poCreateUrl}?${query.toString()}`;
+}
 export const orderUrl = (code: string) => `/don-ban/${encodeURIComponent(code)}`;
 export const invoiceUrl = (code: string) => `/hoa-don/${encodeURIComponent(code)}`;
 export const shipmentUrl = (code: string) => `/phieu-xuat/${encodeURIComponent(code)}`;

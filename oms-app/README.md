@@ -84,3 +84,29 @@ Một lệnh `npm run test:m6:local` thực hiện tuần tự trên các cluste
 - Chạy `test:m6:db` để kiểm R1→R2 (`R-A`), nhận một phần (`R-PART`), hai phiếu trả cùng SKU (`R-MULTI`), chuỗi X3 liên tục (`X-HONG`), phân bổ đa đơn & hủy thiếu giữ (`X-ALLOC`), kiểm âm snapshot trước/sau, tranh chấp khóa đồng thời có ghi nhận PID/blocker (`R-RACE`, `X-M6-RACE`, rollback-retry khi xác nhận đơn mới), và rollback khi lỗi trigger.
 - Chạy `test:m6:ui` trên production build qua Edge (kể cả kiểm thử màn hình hẹp `390x844` và form cũ sau đổi vai). Đối chiếu chênh lệch từng bucket H/R/Q/D = 0/0/0/0, tổng giữ theo dòng bằng R và truy ngược nguồn chứng từ trên mọi SKU.
 - Mở lại hồ sơ cách ly sau khi đơn đã xuất hoặc đã hủy; kiểm lịch sử nhả giữ vẫn còn và cảnh báo thiếu hiện tại đã biến mất. Đối chiếu hàng đợi Quản lý trên hai màn hình khi chứng từ chờ nằm ngoài 100 dòng của lịch sử.
+
+## Hướng dẫn tự đi luồng X3 (mua bù và giữ bù sau cách ly)
+
+Dành cho người dùng tự thao tác toàn bộ ca X3 (`X-HONG`: đầu kỳ `H=10`, đặt 8, cách ly 5, duyệt hủy 5, mua bù 3, giữ bù 3 và bàn giao đủ 8) bằng giao diện mà không phải nhớ hoặc gõ lại mã chứng từ. Quy ước số kỳ vọng và luật nghiệp vụ theo [05_Business_Rules.md](../OMS_Business_Flow_Revised/05_Business_Rules.md) và ca X3 trong tài liệu workspace ngoài Git `07_Ke_hoach_trien_khai_OMS.md`.
+
+> **Lưu ý dữ liệu đầu kỳ:** `npm run db:seed` mặc định chỉ tạo `S-NUOC`, **không** tạo `X-HONG`. Để tự bấm tay bảng dưới đây cần một baseline demo có sẵn `X-HONG`; khi chạy kiểm thử tự động, `npm run test:m6:local` tự nạp fixture M6 biệt lập (có `X-HONG`) trên PostgreSQL tạm.
+
+| Bước | Vai trò | Bấm ở đâu | Bằng chứng cần thấy |
+|---|---|---|---|
+| 1 | **Sales Staff** | **Đơn bán → Tạo đơn bán**, chọn `X-HONG`, nhập `8` chai → **Lưu và xác nhận**. | Chuyển sang trang chi tiết `SO-…` (`Confirmed`), có đúng 1 `INV-…` (`Issued`), `H=10, R=8, V=2`. |
+| 2 | **Warehouse Staff** | Tải lại `SO-…` → **Chuyển sang Đang soạn (Packing)**. | Trạng thái đơn `Packing` (`H=10, R=8, V=2`). |
+| 3 | **Warehouse Staff** | **Hàng hỏng & trả → Báo hỏng & cách ly**, chọn `X-HONG`, nhập `5`, ghi lý do → **Ghi nhận cách ly hàng hỏng**. | Sinh `DMG-…`; bảng ảnh hưởng hiện link `SO-…`, mã dòng và `Thiếu 3 chai`; `H=10, Q=5, R=5, V=0`. |
+| 4 | **Warehouse Staff** | Bấm link `SO-…` trên `DMG-…` → thử **Bàn giao vận chuyển**. | Cảnh báo `Đơn đang thiếu giữ` trỏ `DMG-…`; bàn giao bị chặn, không tạo `SHP-…`. |
+| 5 | **Admin/Manager** | Tại trang chủ **Hàng đợi duyệt hủy hàng hỏng**, bấm **Xem & duyệt** ở dòng `DMG-…` → **Duyệt hủy hàng hỏng**. | `DMG-…` chuyển `Đã duyệt hủy`; `H=5, Q=0, R=5, V=0` (khả dụng `V` không giảm lần hai). |
+| 6 | **Warehouse Staff** | Chọn một trong hai đường:<br>• **Đường A:** đổi về Kho trên `DMG-…` → bấm link `SO-…` → trên `SO-…` bấm **Đề nghị mua bù X-HONG** → vào `/don-mua/tao`.<br>• **Đường B:** mở `/hang-hong` → bấm **Mua bù** ở dòng `SO-…` trong bảng đơn thiếu giữ → mở thẳng `/don-mua/tao`. | Form PO mang `reason=reservation-shortage`, chọn sẵn `X-HONG`, ô lý do tự điền `Giữ bù cho SO-…: X-HONG thiếu giữ 3 chai` (không gán sang Draft). Kho tự nhập `3` → **Lưu và trình duyệt**. |
+| 7 | **Admin/Manager** | Trang chủ **Hàng đợi duyệt đề nghị mua (PO)** → kiểm lý do có mã `SO-…` và `thiếu giữ 3 chai` → **Xem & duyệt → Duyệt PO**. | `PO-…` chuyển `Đã duyệt, chờ gửi`; `H` và `đang về` chưa tăng. |
+| 8 | **Warehouse Staff** | Tải lại `PO-…` → **Xác nhận đã gửi NCC** → nhập `3` ở ô `Số thực nhận (X-HONG)` → **Ghi nhận phiếu nhập**. | Sinh `GR-…` (`H=8, R=5, Q=0, V=3`); nhận hàng chưa tự giữ (`R` vẫn 5). |
+| 9 | **Warehouse Staff** | Từ banner kết quả trên `PO-…`, bấm link **mã `GR-…` vừa sinh**. | Trên `GR-…`, nhóm **Đơn đang thiếu giữ có SKU vừa nhận** liệt kê đúng `SO-…` (`X-HONG`, `Thiếu 3 chai`, `V = 3 chai`). |
+| 10 | **Warehouse Staff** | Tìm đúng dòng `SO-…` trong nhóm vừa nhận, bấm **Mở đơn để giữ bù** → trên `SO-…` bấm **Giữ bù tồn cho đơn**. | Khi mới mở link, `R` vẫn là `5`; chỉ sau khi bấm giữ bù mới thành `H=8, R=8, V=0` và giữ nguyên `INV-…` cũ. |
+| 11 | **Warehouse Staff** | Bấm **Bàn giao vận chuyển** trên `SO-…`; mở lại `DMG-…` hoặc `/sku/X-HONG` để đối chiếu. | Sinh đúng 1 `SHP-…`, `H=R=Q=D=V=0`; `DMG-…` giữ lịch sử nhả `-3 chai` với trạng thái `Đơn đã bàn giao`. |
+
+**Tách biệt mức độ xác minh (chuẩn bị M7, chưa phải nghiệm thu M7/M8):**
+- **Đã triển khai:** mã nguồn trong `oms-app/` (M1–M6 và khép kín đường điều hướng X3 nêu trên).
+- **Đã test local:** chạy `npm run test:m6:local` trên PostgreSQL portable biệt lập và Microsoft Edge (`typecheck`, `build`, `db:verify`, `test:v0`, `test:m4:db`, `test:m5:db`, `test:m6:db`, `test:m4:ui`, `test:m5:ui` gồm `slowui`, `test:m6:ui` và đối chiếu sổ H/R/Q/D = 0/0/0/0).
+- **Đã UAT trên URL demo:** chưa thực hiện (chỉ xác nhận sau khi triển khai và chạy thử trên môi trường demo ở mốc M8).
+- **Danh sách kiểm M7:** kiểm tra bổ sung trường hợp một đơn bán có **nhiều dòng cùng một SKU dùng chung khả dụng `V`** (điều kiện hiển thị nút mua và giữ bù theo dòng).
