@@ -209,7 +209,7 @@ export async function submitPurchaseOrder(pool: Pool, actorRole: Role, poId: str
       throw new OmsBusinessError('INVALID_INPUT', 'Đơn mua chưa có dòng sản phẩm để trình duyệt.');
     }
 
-    await client.query("UPDATE purchase_orders SET status = 'PENDING_APPROVAL' WHERE id = $1", [po.id]);
+    await client.query("UPDATE purchase_orders SET status = 'PENDING_APPROVAL', review_note = NULL WHERE id = $1", [po.id]);
     return { ok: true as const, poId: po.id, poCode: po.po_code };
   });
 }
@@ -224,7 +224,7 @@ export async function returnPurchaseOrderForRevision(
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Admin/Manager mới được trả sửa đơn mua.');
   }
   const id = assertUuid(poId, 'Mã đơn mua');
-  const note = reviewNote?.trim() || null;
+  const note = reviewNote?.trim() || 'Quản lý yêu cầu chỉnh sửa lại đề nghị mua.';
 
   return withTransaction(pool, async (client) => {
     const { rows: [po] } = await client.query<{

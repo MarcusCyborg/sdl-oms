@@ -37,7 +37,28 @@ svg { display: inline-block; flex: none; vertical-align: middle; }
 .brand strong { font-size: 16px; line-height: 1.3; letter-spacing: -.025em; }
 .brand small { margin-top: 2px; color: var(--muted); font-size: 11px; }
 .topbar { grid-area: header; display: flex; justify-content: space-between; align-items: center; padding-inline: clamp(22px, 4vw, 62px); gap: 14px; background: var(--paper); border-bottom: 1px solid var(--line); min-width: 0; }
+.topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .workspace-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.notif-wrap { position: relative; flex: none; }
+.bell-btn { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 9px; background: var(--canvas); color: var(--ink); padding: 0; }
+.bell-btn:hover { background: var(--tint); color: var(--pine-dark); border-color: #bfd7cd; }
+.bell-badge { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--paper); pointer-events: none; }
+.notif-popover { position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; width: min(360px, calc(100vw - 24px)); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 30px rgba(24, 45, 40, .12); overflow: hidden; }
+.notif-head { padding: 12px 14px; border-bottom: 1px solid var(--line-weak); background: #f8fbfa; }
+.notif-head strong { display: block; font-size: 13px; }
+.notif-head span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.notif-empty { padding: 16px 14px; font-size: 13px; color: var(--muted); }
+.notif-list { max-height: 360px; overflow-y: auto; }
+.notif-item { display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; border-top: 1px solid var(--line-weak); font-size: 13px; }
+.notif-item:first-child { border-top: 0; }
+.notif-item:hover { background: #f4faf7; }
+.notif-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex: none; }
+.notif-dot.danger { background: #dc2626; }
+.notif-dot.warn { background: #b45309; }
+.notif-dot.ok { background: var(--pine); }
+.notif-item-body { min-width: 0; }
+.notif-item-body strong { display: block; font-size: 13px; color: var(--ink); }
+.notif-item-body span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
 .role-field { display: flex; align-items: center; gap: 11px; }
 .role-field label { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .role-control { position: relative; display: flex; align-items: center; }
@@ -50,6 +71,7 @@ svg { display: inline-block; flex: none; vertical-align: middle; }
 .nav-link { display: flex; align-items: center; gap: 11px; padding: 10px; min-height: 46px; border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 13px; }
 .nav-link:hover { background: var(--canvas); color: var(--pine); }
 .nav-link[aria-current] { background: var(--tint); color: var(--pine-dark); }
+.nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; flex: none; }
 .sidebar-foot { display: flex; align-items: center; gap: 8px; padding: 13px 9px 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .sidebar-foot span { width: 7px; height: 7px; border-radius: 50%; background: var(--pine); }
 .main { grid-area: main; min-width: 0; padding: 39px clamp(22px, 4vw, 62px) 56px; }
@@ -184,7 +206,7 @@ svg { display: inline-block; flex: none; vertical-align: middle; }
 @media (max-width: 800px) {
   .app-shell { grid-template: 'brand header' 63px 'sidebar sidebar' auto 'main main' minmax(0, 1fr) / 1fr auto; min-height: 100dvh; }
   .brand { border-right: 0; padding-inline: 16px 0; gap: 8px; }
-  .topbar { justify-content: end; padding-inline: 8px 16px; }
+  .topbar { justify-content: space-between; padding-inline: 12px 16px; }
   .workspace-label, .nav-label, .sidebar-foot { display: none; }
   .sidebar { padding: 5px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
   .sidebar-nav { display: flex; gap: 5px; }
@@ -199,8 +221,9 @@ svg { display: inline-block; flex: none; vertical-align: middle; }
   .role-field label { font-size: 10px; margin-left: 1px; }
   .role-control select { min-height: 39px; }
   .brand-mark { width: 33px; height: 33px; }
-  .nav-link { padding: 6px 5px; gap: 5px; font-size: 11px; text-align: center; line-height: 1.3; }
+  .nav-link { position: relative; padding: 6px 5px; gap: 5px; font-size: 11px; text-align: center; line-height: 1.3; }
   .nav-link svg { width: 15px; height: 15px; }
+  .nav-badge { position: absolute; top: 2px; right: 2px; margin-left: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
   .home-secondary { grid-template-columns: 1fr; }
   .home-stack, .detail-stack, .home-secondary { gap: 13px; }
   .panel-head { padding: 15px 14px; }

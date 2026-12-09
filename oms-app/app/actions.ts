@@ -102,6 +102,7 @@ function toActionError(error: unknown): ActionState {
 }
 
 function revalidateOrderPaths(orderCode?: string, invoiceCode?: string | null) {
+  revalidatePath('/', 'layout');
   revalidatePath('/');
   revalidatePath('/don-ban');
   revalidatePath('/don-mua');
@@ -112,6 +113,7 @@ function revalidateOrderPaths(orderCode?: string, invoiceCode?: string | null) {
 }
 
 function revalidatePurchasingPaths(poCode?: string, receiptCode?: string) {
+  revalidatePath('/', 'layout');
   revalidatePath('/');
   revalidatePath(poListUrl);
   revalidatePath('/phieu-nhap');
@@ -521,6 +523,7 @@ export async function writeOffSalesReturnDamagedAction(_prev: ActionState, formD
   let targetUrl: string | null = null;
   try {
     const result = await writeOffSalesReturnDamaged(db(), role, returnId, note);
+    revalidatePath('/', 'layout');
     revalidatePath('/');
     revalidatePath(damageListUrl);
     revalidatePath(returnListUrl);
@@ -545,6 +548,7 @@ export async function createDamageRecordAction(_prev: ActionState, formData: For
   let targetUrl: string | null = null;
   try {
     const result = await createDamageRecord(db(), role, { productId, qtyBase, reason, idempotencyKey });
+    revalidatePath('/', 'layout');
     revalidatePath('/');
     revalidatePath('/don-ban');
     revalidatePath(damageListUrl);
@@ -568,6 +572,7 @@ export async function writeOffDamageRecordAction(_prev: ActionState, formData: F
   let targetUrl: string | null = null;
   try {
     const result = await writeOffDamageRecord(db(), role, damageId, resolutionNote);
+    revalidatePath('/', 'layout');
     revalidatePath('/');
     revalidatePath('/don-ban');
     revalidatePath(damageListUrl);
