@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CheckCircle2, Info, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
+import { PurchaseOrderStepper } from '@/components/lifecycle-stepper';
+import { NoticeBanner } from '@/components/notice-banner';
 import {
   ClosePurchaseOrderButton,
   ManagerPurchaseReviewForm,
@@ -78,24 +80,24 @@ export default async function PurchasePage({
 
       <div className="detail-stack">
         {notice && (
-          <div className={`banner ${notice.variant === 'ok' ? 'banner-ok' : 'banner-warn'}`} role="status">
-            {notice.variant === 'ok' ? <CheckCircle2 size={18} aria-hidden="true" /> : <Info size={18} aria-hidden="true" />}
-            <div>
-              <strong>{notice.title}</strong>
-              <span>
-                {notice.text}
-                {receiptHighlight && (
-                  <>
-                    {' '}Phiếu vừa ghi nhận:{' '}
-                    <Link href={receiptUrl(receiptHighlight)} className="text-link code">
-                      {receiptHighlight}
-                    </Link>.
-                  </>
-                )}
-              </span>
-            </div>
-          </div>
+          <NoticeBanner variant={notice.variant} title={notice.title}>
+            {notice.text}
+            {receiptHighlight && (
+              <>
+                {' '}Phiếu vừa ghi nhận:{' '}
+                <Link href={receiptUrl(receiptHighlight)} className="text-link code">
+                  {receiptHighlight}
+                </Link>.
+              </>
+            )}
+          </NoticeBanner>
         )}
+
+        <PurchaseOrderStepper
+          status={po.status}
+          approvedBy={po.approved_by}
+          sentAt={po.sent_at}
+        />
 
         {po.review_note && po.status === 'DRAFT' && (
           <div className="banner banner-warn" role="status">

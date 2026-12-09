@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Plus, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { SectionTabsContainer, type TabItem } from '@/components/section-tabs';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
 import { getProduct } from '@/lib/data';
 import {
@@ -47,6 +48,176 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
   const journal = { ON_HAND: 0, RESERVED: 0, QUARANTINE: 0, RETURNED_DAMAGED: 0 };
   for (const item of product.movements) journal[item.balance_bucket] += item.qty_delta;
   const reorderWarning = needsReorder(product.on_hand, product.quarantine, product.reorder_point);
+
+  const journalNode = (
+    <div id="nhat-ky">
+      <Panel title="Nhật ký kho" intro="Lần từ mỗi biến động đến chứng từ đã ghi nhận.">
+        {product.movements.length === 0 ? <Empty title="Chưa có biến động" text="Các lượt nhập và thay đổi tồn đã ghi sẽ xuất hiện tại đây." /> :
+        <><table className="data-table stack-table"><thead><tr><th scope="col">Nghiệp vụ</th><th scope="col">Chứng từ</th><th scope="col">Biến động</th><th scope="col">Ghi nhận</th></tr></thead>
+          <tbody>{product.movements.map(movement => {
+            const label = movementLabels[movement.movement_type] ?? movement.movement_type;
+            let docLink = <span className="secondary">—</span>;
+            if (movement.ref_type === 'GOODS_RECEIPT' && movement.receipt_code) {
+              docLink = <Link className="text-link code" href={receiptUrl(movement.receipt_code)}>{movement.receipt_code}</Link>;
+            } else if (movement.ref_type === 'SALES_ORDER' && movement.order_code) {
+              docLink = <Link className="text-link code" href={orderUrl(movement.order_code)}>{movement.order_code}</Link>;
+            } else if (movement.ref_type === 'SHIPMENT' && movement.shipment_code) {
+              docLink = <Link className="text-link code" href={shipmentUrl(movement.shipment_code)}>{movement.shipment_code}</Link>;
+            } else if (movement.ref_type === 'DAMAGE_RECORD' && movement.damage_code) {
+              docLink = <Link className="text-link code" href={damageUrl(movement.damage_code)}>{movement.damage_code}</Link>;
+            } else if (movement.ref_type === 'SALES_RETURN' && movement.return_code) {
+              docLink = <Link className="text-link code" href={returnUrl(movement.return_code)}>{movement.return_code}</Link>;
+            }
+            return <tr key={movement.id}>
+              <th scope="row">{label}<small className="cell-sub code">{movement.movement_type} / {movement.balance_bucket}</small></th>
+              <td data-label="Chứng từ">
+                {docLink}
+                {movement.sales_order_item_id && <small className="cell-sub code">Dòng: {movement.sales_order_item_id}</small>}
+              </td>
+              <td data-label="Biến động"><strong className={movement.qty_delta > 0 ? 'positive' : ''}>{signed(movement.qty_delta)} {unit}</strong></td>
+              <td data-label="Ghi nhận">{dateTime(movement.created_at)}<small className="cell-sub">{movement.actor}</small></td>
+            </tr>;
+          })}</tbody>
+        </table><div className="panel-foot">{qty(product.movements.length)} dòng nhật ký</div></>}
+      </Panel>
+    </div>
+  );
+
+  const ordersNode = (
+    <Panel title="Đơn bán, giữ hàng & phiếu xuất liên quan" intro="Truy vết từ SKU đến đơn bán, lượng đang giữ, invoice và phiếu xuất.">
+      {product.orderLinks.length === 0 ? (
+        <Empty title="Chưa có đơn bán liên quan" text="Đơn bán, dòng giữ và phiếu xuất của SKU này sẽ xuất hiện tại đây." />
+      ) : (
+        <table className="data-table stack-table">
+          <thead>
+            <tr>
+              <th scope="col">Đơn bán</th>
+              <th scope="col">Kênh / Khách</th>
+              <th scope="col">Trạng thái</th>
+              <th scope="col">Số lượng đơn</th>
+              <th scope="col">Đang giữ</th>
+              <th scope="col">Invoice</th>
+              <th scope="col">Phiếu xuất</th>
+            </tr>
+          </thead>
+          <tbody>
+            {product.orderLinks.map(link => (
+              <tr key={link.order_code}>
+                <th scope="row"><Link href={orderUrl(link.order_code)} className="text-link code">{link.order_code}</Link></th>
+                <td data-label="Kênh / Khách">{channelLabel(link.channel)} · {link.customer_name}</td>
+                <td data-label="Trạng thái"><Status variant={link.status === 'DRAFT' ? 'neutral' : 'ok'}>{orderLabels[link.status] ?? link.status}</Status></td>
+                <td data-label="Số lượng đơn">{quantity(link.line_base_qty)}</td>
+                <td data-label="Đang giữ"><strong>{quantity(link.reserved_line_qty)}</strong></td>
+                <td data-label="Invoice">
+                  {link.invoice_code ? (
+                    <>
+                      <Link href={invoiceUrl(link.invoice_code)} className="text-link code">{link.invoice_code}</Link>
+                      {link.invoice_status && <small className="cell-sub">{invoiceLabels[link.invoice_status] ?? link.invoice_status}</small>}
+                    </>
+                  ) : '—'}
+                </td>
+                <td data-label="Phiếu xuất">{link.shipment_code ? <Link href={shipmentUrl(link.shipment_code)} className="text-link code">{link.shipment_code}</Link> : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Panel>
+  );
+
+  const purchasesNode = product.purchaseLinks.length > 0 ? (
+    <Panel title="Đơn mua hàng (PO) liên quan" intro="Theo dõi tiến độ đặt, nhận và lượng đang về của SKU qua từng đơn mua.">
+      <table className="data-table stack-table">
+        <thead>
+          <tr>
+            <th scope="col">Mã PO</th>
+            <th scope="col">Nhà cung cấp</th>
+            <th scope="col">Trạng thái</th>
+            <th scope="col">Đã đặt</th>
+            <th scope="col">Đã nhận</th>
+            <th scope="col">Chưa giao</th>
+            <th scope="col">Đang về</th>
+          </tr>
+        </thead>
+        <tbody>
+          {product.purchaseLinks.map(po => (
+            <tr key={po.po_code}>
+              <th scope="row"><Link href={poUrl(po.po_code)} className="text-link code">{po.po_code}</Link></th>
+              <td data-label="Nhà cung cấp">{po.supplier_name}</td>
+              <td data-label="Trạng thái">
+                <Status variant={poStatusVariant(po.status, po.approved_by, po.sent_at)}>
+                  {poStatusLabel(po.status, po.approved_by, po.sent_at)}
+                </Status>
+              </td>
+              <td data-label="Đã đặt">{quantity(po.ordered_qty)}</td>
+              <td data-label="Đã nhận">{quantity(po.received_qty)}</td>
+              <td data-label="Chưa giao">{quantity(po.undelivered_qty)}</td>
+              <td data-label="Đang về">{quantity(po.incoming_qty)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Panel>
+  ) : null;
+
+  const exceptionsCount = product.damageLinks.length + product.returnLinks.length;
+  const exceptionsNode = exceptionsCount > 0 ? (
+    <>
+      {product.damageLinks.length > 0 && (
+        <Panel title="Hồ sơ hàng hỏng trong kho liên quan" intro="Truy vết các lần cách ly và duyệt hủy hàng hỏng của SKU này.">
+          <table className="data-table stack-table">
+            <thead><tr><th scope="col">Mã hồ sơ</th><th scope="col">Số lượng</th><th scope="col">Lý do</th><th scope="col">Trạng thái</th><th scope="col">Người báo / Duyệt</th></tr></thead>
+            <tbody>{product.damageLinks.map(dmg => (
+              <tr key={dmg.damage_code}>
+                <th scope="row"><Link href={damageUrl(dmg.damage_code)} className="text-link code">{dmg.damage_code}</Link></th>
+                <td data-label="Số lượng"><strong>{quantity(dmg.qty_base)}</strong></td>
+                <td data-label="Lý do">{dmg.reason}</td>
+                <td data-label="Trạng thái"><Status variant={dmg.status === 'QUARANTINED' ? 'warn' : 'ok'}>{damageLabels[dmg.status] ?? dmg.status}</Status></td>
+                <td data-label="Người báo / Duyệt">{dmg.reported_by_name}{dmg.approved_by_name ? ` → ${dmg.approved_by_name}` : ''}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </Panel>
+      )}
+
+      {product.returnLinks.length > 0 && (
+        <Panel title="Phiếu trả hàng liên quan" intro="Truy vết các lần nhận trả hàng tốt và hoàn hỏng từ phiếu xuất của SKU này.">
+          <table className="data-table stack-table">
+            <thead><tr><th scope="col">Mã phiếu trả</th><th scope="col">Phiếu xuất</th><th scope="col">Đơn bán</th><th scope="col">Tốt nhập lại</th><th scope="col">Hoàn hỏng</th><th scope="col">Khu hoàn</th></tr></thead>
+            <tbody>{product.returnLinks.map(ret => (
+              <tr key={ret.return_code}>
+                <th scope="row"><Link href={returnUrl(ret.return_code)} className="text-link code">{ret.return_code}</Link></th>
+                <td data-label="Phiếu xuất"><Link href={shipmentUrl(ret.shipment_code)} className="text-link code">{ret.shipment_code}</Link></td>
+                <td data-label="Đơn bán"><Link href={orderUrl(ret.order_code)} className="text-link code">{ret.order_code}</Link></td>
+                <td data-label="Tốt nhập lại"><strong className="positive">{quantity(ret.sellable_qty)}</strong></td>
+                <td data-label="Hoàn hỏng"><strong>{quantity(ret.damaged_qty)}</strong></td>
+                <td data-label="Khu hoàn">
+                  {ret.damaged_qty === 0 ? <Status variant="neutral">Không có hỏng</Status>
+                    : ret.damaged_written_off_at ? <Status variant="ok">Đã tất toán</Status>
+                    : <Status variant="warn">Chờ Quản lý hủy</Status>}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </Panel>
+      )}
+    </>
+  ) : null;
+
+  const traceSections = [
+    { id: 'journal', node: journalNode },
+    { id: 'orders', node: ordersNode },
+    ...(purchasesNode ? [{ id: 'purchases', node: purchasesNode }] : []),
+    ...(exceptionsNode ? [{ id: 'exceptions', node: exceptionsNode }] : []),
+  ];
+
+  const traceTabs: TabItem[] = [
+    { id: 'all', label: 'Tất cả truy vết' },
+    { id: 'journal', label: 'Nhật ký kho', count: product.movements.length },
+    { id: 'orders', label: 'Đơn bán', count: product.orderLinks.length },
+    ...(purchasesNode ? [{ id: 'purchases', label: 'Đơn mua (PO)', count: product.purchaseLinks.length }] : []),
+    ...(exceptionsNode ? [{ id: 'exceptions', label: 'Hỏng & Trả', count: exceptionsCount, tone: 'warn' as const }] : []),
+  ];
 
   return <>
     <PageHead
@@ -100,151 +271,7 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
         </table>
       </Panel>
 
-      <div id="nhat-ky">
-        <Panel title="Nhật ký kho" intro="Lần từ mỗi biến động đến chứng từ đã ghi nhận.">
-          {product.movements.length === 0 ? <Empty title="Chưa có biến động" text="Các lượt nhập và thay đổi tồn đã ghi sẽ xuất hiện tại đây." /> :
-          <><table className="data-table stack-table"><thead><tr><th scope="col">Nghiệp vụ</th><th scope="col">Chứng từ</th><th scope="col">Biến động</th><th scope="col">Ghi nhận</th></tr></thead>
-            <tbody>{product.movements.map(movement => {
-              const label = movementLabels[movement.movement_type] ?? movement.movement_type;
-              let docLink = <span className="secondary">—</span>;
-              if (movement.ref_type === 'GOODS_RECEIPT' && movement.receipt_code) {
-                docLink = <Link className="text-link code" href={receiptUrl(movement.receipt_code)}>{movement.receipt_code}</Link>;
-              } else if (movement.ref_type === 'SALES_ORDER' && movement.order_code) {
-                docLink = <Link className="text-link code" href={orderUrl(movement.order_code)}>{movement.order_code}</Link>;
-              } else if (movement.ref_type === 'SHIPMENT' && movement.shipment_code) {
-                docLink = <Link className="text-link code" href={shipmentUrl(movement.shipment_code)}>{movement.shipment_code}</Link>;
-              } else if (movement.ref_type === 'DAMAGE_RECORD' && movement.damage_code) {
-                docLink = <Link className="text-link code" href={damageUrl(movement.damage_code)}>{movement.damage_code}</Link>;
-              } else if (movement.ref_type === 'SALES_RETURN' && movement.return_code) {
-                docLink = <Link className="text-link code" href={returnUrl(movement.return_code)}>{movement.return_code}</Link>;
-              }
-              return <tr key={movement.id}>
-                <th scope="row">{label}<small className="cell-sub code">{movement.movement_type} / {movement.balance_bucket}</small></th>
-                <td data-label="Chứng từ">
-                  {docLink}
-                  {movement.sales_order_item_id && <small className="cell-sub code">Dòng: {movement.sales_order_item_id}</small>}
-                </td>
-                <td data-label="Biến động"><strong className={movement.qty_delta > 0 ? 'positive' : ''}>{signed(movement.qty_delta)} {unit}</strong></td>
-                <td data-label="Ghi nhận">{dateTime(movement.created_at)}<small className="cell-sub">{movement.actor}</small></td>
-              </tr>;
-            })}</tbody>
-          </table><div className="panel-foot">{qty(product.movements.length)} dòng nhật ký</div></>}
-        </Panel>
-      </div>
-
-      <Panel title="Đơn bán, giữ hàng & phiếu xuất liên quan" intro="Truy vết từ SKU đến đơn bán, lượng đang giữ, invoice và phiếu xuất.">
-        {product.orderLinks.length === 0 ? (
-          <Empty title="Chưa có đơn bán liên quan" text="Đơn bán, dòng giữ và phiếu xuất của SKU này sẽ xuất hiện tại đây." />
-        ) : (
-          <table className="data-table stack-table">
-            <thead>
-              <tr>
-                <th scope="col">Đơn bán</th>
-                <th scope="col">Kênh / Khách</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col">Số lượng đơn</th>
-                <th scope="col">Đang giữ</th>
-                <th scope="col">Invoice</th>
-                <th scope="col">Phiếu xuất</th>
-              </tr>
-            </thead>
-            <tbody>
-              {product.orderLinks.map(link => (
-                <tr key={link.order_code}>
-                  <th scope="row"><Link href={orderUrl(link.order_code)} className="text-link code">{link.order_code}</Link></th>
-                  <td data-label="Kênh / Khách">{channelLabel(link.channel)} · {link.customer_name}</td>
-                  <td data-label="Trạng thái"><Status variant={link.status === 'DRAFT' ? 'neutral' : 'ok'}>{orderLabels[link.status] ?? link.status}</Status></td>
-                  <td data-label="Số lượng đơn">{quantity(link.line_base_qty)}</td>
-                  <td data-label="Đang giữ"><strong>{quantity(link.reserved_line_qty)}</strong></td>
-                  <td data-label="Invoice">
-                    {link.invoice_code ? (
-                      <>
-                        <Link href={invoiceUrl(link.invoice_code)} className="text-link code">{link.invoice_code}</Link>
-                        {link.invoice_status && <small className="cell-sub">{invoiceLabels[link.invoice_status] ?? link.invoice_status}</small>}
-                      </>
-                    ) : '—'}
-                  </td>
-                  <td data-label="Phiếu xuất">{link.shipment_code ? <Link href={shipmentUrl(link.shipment_code)} className="text-link code">{link.shipment_code}</Link> : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Panel>
-
-      {product.purchaseLinks.length > 0 && (
-        <Panel title="Đơn mua hàng (PO) liên quan" intro="Theo dõi tiến độ đặt, nhận và lượng đang về của SKU qua từng đơn mua.">
-          <table className="data-table stack-table">
-            <thead>
-              <tr>
-                <th scope="col">Mã PO</th>
-                <th scope="col">Nhà cung cấp</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col">Đã đặt</th>
-                <th scope="col">Đã nhận</th>
-                <th scope="col">Chưa giao</th>
-                <th scope="col">Đang về</th>
-              </tr>
-            </thead>
-            <tbody>
-              {product.purchaseLinks.map(po => (
-                <tr key={po.po_code}>
-                  <th scope="row"><Link href={poUrl(po.po_code)} className="text-link code">{po.po_code}</Link></th>
-                  <td data-label="Nhà cung cấp">{po.supplier_name}</td>
-                  <td data-label="Trạng thái">
-                    <Status variant={poStatusVariant(po.status, po.approved_by, po.sent_at)}>
-                      {poStatusLabel(po.status, po.approved_by, po.sent_at)}
-                    </Status>
-                  </td>
-                  <td data-label="Đã đặt">{quantity(po.ordered_qty)}</td>
-                  <td data-label="Đã nhận">{quantity(po.received_qty)}</td>
-                  <td data-label="Chưa giao">{quantity(po.undelivered_qty)}</td>
-                  <td data-label="Đang về">{quantity(po.incoming_qty)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Panel>
-      )}
-
-      {product.damageLinks.length > 0 && (
-        <Panel title="Hồ sơ hàng hỏng trong kho liên quan" intro="Truy vết các lần cách ly và duyệt hủy hàng hỏng của SKU này.">
-          <table className="data-table stack-table">
-            <thead><tr><th scope="col">Mã hồ sơ</th><th scope="col">Số lượng</th><th scope="col">Lý do</th><th scope="col">Trạng thái</th><th scope="col">Người báo / Duyệt</th></tr></thead>
-            <tbody>{product.damageLinks.map(dmg => (
-              <tr key={dmg.damage_code}>
-                <th scope="row"><Link href={damageUrl(dmg.damage_code)} className="text-link code">{dmg.damage_code}</Link></th>
-                <td data-label="Số lượng"><strong>{quantity(dmg.qty_base)}</strong></td>
-                <td data-label="Lý do">{dmg.reason}</td>
-                <td data-label="Trạng thái"><Status variant={dmg.status === 'QUARANTINED' ? 'warn' : 'ok'}>{damageLabels[dmg.status] ?? dmg.status}</Status></td>
-                <td data-label="Người báo / Duyệt">{dmg.reported_by_name}{dmg.approved_by_name ? ` → ${dmg.approved_by_name}` : ''}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </Panel>
-      )}
-
-      {product.returnLinks.length > 0 && (
-        <Panel title="Phiếu trả hàng liên quan" intro="Truy vết các lần nhận trả hàng tốt và hoàn hỏng từ phiếu xuất của SKU này.">
-          <table className="data-table stack-table">
-            <thead><tr><th scope="col">Mã phiếu trả</th><th scope="col">Phiếu xuất</th><th scope="col">Đơn bán</th><th scope="col">Tốt nhập lại</th><th scope="col">Hoàn hỏng</th><th scope="col">Khu hoàn</th></tr></thead>
-            <tbody>{product.returnLinks.map(ret => (
-              <tr key={ret.return_code}>
-                <th scope="row"><Link href={returnUrl(ret.return_code)} className="text-link code">{ret.return_code}</Link></th>
-                <td data-label="Phiếu xuất"><Link href={shipmentUrl(ret.shipment_code)} className="text-link code">{ret.shipment_code}</Link></td>
-                <td data-label="Đơn bán"><Link href={orderUrl(ret.order_code)} className="text-link code">{ret.order_code}</Link></td>
-                <td data-label="Tốt nhập lại"><strong className="positive">{quantity(ret.sellable_qty)}</strong></td>
-                <td data-label="Hoàn hỏng"><strong>{quantity(ret.damaged_qty)}</strong></td>
-                <td data-label="Khu hoàn">
-                  {ret.damaged_qty === 0 ? <Status variant="neutral">Không có hỏng</Status>
-                    : ret.damaged_written_off_at ? <Status variant="ok">Đã tất toán</Status>
-                    : <Status variant="warn">Chờ Quản lý hủy</Status>}
-                </td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </Panel>
-      )}
+      <SectionTabsContainer tabs={traceTabs} sections={traceSections} ariaLabel="Chuyển nhóm truy vết SKU" />
 
       {role === 'SALES' && <Panel title="Quy cách bán"><table className="data-table stack-table"><thead><tr><th scope="col">Đơn vị bán</th><th scope="col">Quy đổi</th><th scope="col">Đơn giá</th></tr></thead>
         <tbody>{product.units.map(item => <tr key={item.unit_name}><th scope="row">{item.unit_name}</th><td data-label="Quy đổi">{quantity(item.base_qty_per_unit)}</td><td data-label="Đơn giá">{currency(item.catalogue_price)}</td></tr>)}</tbody>

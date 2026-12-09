@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CheckCircle2, Info, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
+import { SalesOrderStepper } from '@/components/lifecycle-stepper';
+import { NoticeBanner } from '@/components/notice-banner';
 import {
   CancelOrderButton,
   CompleteOrderButton,
@@ -99,14 +101,15 @@ export default async function OrderDetailPage({
 
       <div className="detail-stack">
         {notice && (
-          <div className={`banner ${notice.variant === 'ok' ? 'banner-ok' : 'banner-warn'}`} role="status">
-            {notice.variant === 'ok' ? <CheckCircle2 size={18} aria-hidden="true" /> : <Info size={18} aria-hidden="true" />}
-            <div>
-              <strong>{notice.title}</strong>
-              <span>{notice.text}</span>
-            </div>
-          </div>
+          <NoticeBanner variant={notice.variant} title={notice.title}>
+            {notice.text}
+          </NoticeBanner>
         )}
+
+        <SalesOrderStepper
+          status={order.status}
+          hasReservationShortage={order.reservationShortages.length > 0}
+        />
 
         {order.status === 'DRAFT' && order.skuShortages.length > 0 && (
           <div className="banner banner-warn" role="alert">
