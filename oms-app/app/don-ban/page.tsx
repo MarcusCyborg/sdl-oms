@@ -2,12 +2,12 @@ import Link from 'next/link';
 import { ArrowRight, Plus } from 'lucide-react';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
 import { listDispatchedOrders, listOrders, listShortageDrafts } from '@/lib/data';
-import { channelLabel, currency, dateTime, invoiceUrl, orderLabels, orderUrl, poCreateUrl, qty, shipmentUrl, unitLabel } from '@/lib/format';
+import { channelLabel, currency, dateTime, invoiceUrl, orderLabels, orderUrl, poCreateUrl, qty, returnUrl, shipmentUrl, unitLabel } from '@/lib/format';
 import { getRole } from '@/lib/session';
 
 function statusVariant(status: string): 'ok' | 'warn' | 'danger' | 'neutral' {
   if (status === 'CONFIRMED' || status === 'SHIPPED' || status === 'COMPLETED') return 'ok';
-  if (status === 'PACKING') return 'warn';
+  if (status === 'PACKING' || status === 'RETURNED') return 'warn';
   if (status === 'CANCELLED') return 'danger';
   return 'neutral';
 }
@@ -65,12 +65,16 @@ export default async function OrdersPage() {
                         {order.has_shortage ? 'Thiếu tồn khả dụng' : 'Đủ tồn · sẵn sàng xác nhận'}
                       </small>
                     )}
+                    {(order.status === 'CONFIRMED' || order.status === 'PACKING') && order.has_reservation_shortage && (
+                      <small className="cell-sub warning-text">Thiếu giữ — chặn bàn giao</small>
+                    )}
                   </td>
                   <td data-label="Tổng tiền"><strong>{currency(order.total_amount)}</strong></td>
                   <td data-label="Chứng từ">
                     <div className="inline-actions">
                       {order.invoice_code ? <Link href={invoiceUrl(order.invoice_code)} className="text-link code">{order.invoice_code}</Link> : <span className="secondary">—</span>}
                       {order.shipment_code && <Link href={shipmentUrl(order.shipment_code)} className="text-link code">{order.shipment_code}</Link>}
+                      {order.return_code && <Link href={returnUrl(order.return_code)} className="text-link code">{order.return_code}</Link>}
                     </div>
                   </td>
                   <td data-label="Ngày tạo">{dateTime(order.created_at)}</td>
@@ -131,14 +135,14 @@ export default async function OrdersPage() {
       )}
 
       {warehouse && dispatchedOrders.length > 0 && (
-        <Panel title="Đã bàn giao / hoàn tất" intro="Tra phiếu xuất kho hoặc đánh dấu giao thành công cho đơn đã xuất.">
+        <Panel title="Đã bàn giao / hoàn tất / đã trả" intro="Tra phiếu xuất kho, đánh dấu giao thành công hoặc mở phiếu xuất để ghi trả hàng.">
           <table className="data-table stack-table">
             <thead>
               <tr>
                 <th scope="col">Mã đơn</th>
                 <th scope="col">Khách hàng</th>
                 <th scope="col">Trạng thái</th>
-                <th scope="col">Phiếu xuất</th>
+                <th scope="col">Phiếu xuất / Trả</th>
                 <th scope="col"><span className="sr-only">Chi tiết</span></th>
               </tr>
             </thead>
@@ -147,8 +151,13 @@ export default async function OrdersPage() {
                 <tr key={order.order_code}>
                   <th scope="row"><Link href={orderUrl(order.order_code)} className="text-link code">{order.order_code}</Link></th>
                   <td data-label="Khách hàng">{order.customer}</td>
-                  <td data-label="Trạng thái"><Status variant="ok">{orderLabels[order.status] ?? order.status}</Status></td>
-                  <td data-label="Phiếu xuất">{order.shipment_code ? <Link href={shipmentUrl(order.shipment_code)} className="text-link code">{order.shipment_code}</Link> : '—'}</td>
+                  <td data-label="Trạng thái"><Status variant={statusVariant(order.status)}>{orderLabels[order.status] ?? order.status}</Status></td>
+                  <td data-label="Phiếu xuất / Trả">
+                    <div className="inline-actions">
+                      {order.shipment_code ? <Link href={shipmentUrl(order.shipment_code)} className="text-link code">{order.shipment_code}</Link> : <span className="secondary">—</span>}
+                      {order.return_code && <Link href={returnUrl(order.return_code)} className="text-link code">{order.return_code}</Link>}
+                    </div>
+                  </td>
                   <td className="open-cell"><Link href={order.shipment_code ? shipmentUrl(order.shipment_code) : orderUrl(order.order_code)} className="row-link" aria-label={`Mở phiếu ${order.shipment_code ?? order.order_code}`}><span className="mobile-only">Mở</span><ArrowRight size={17} aria-hidden="true" /></Link></td>
                 </tr>
               ))}

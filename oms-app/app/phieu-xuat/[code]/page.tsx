@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CheckCircle2, TriangleAlert } from 'lucide-react';
 import { CompleteOrderButton } from '@/components/order-actions';
+import { CreateReturnForm } from '@/components/returns-damage-actions';
 import { PageHead, Panel, Status } from '@/components/ui';
 import { getShipment } from '@/lib/data';
 import {
@@ -14,6 +16,7 @@ import {
   orderLabels,
   orderUrl,
   qty,
+  returnUrl,
   signed,
   skuUrl,
   unitLabel,
@@ -33,13 +36,15 @@ export default async function ShipmentPage({
 
   const completedNotice = query.notice === 'completed';
   const reorderAlerts = shipment.lines.filter(l => needsReorder(l.on_hand_now, l.quarantine_now, l.reorder_point));
+  const canReturn = !shipment.salesReturn && (shipment.order_status === 'SHIPPED' || shipment.order_status === 'COMPLETED');
+  const submissionToken = canReturn && role === 'WAREHOUSE' ? randomUUID() : '';
 
   return (
     <>
       <PageHead
         title={shipment.shipment_code}
         description={`Phiếu xuất kho · Đơn ${shipment.order_code}`}
-        tag={<Status variant="ok">{orderLabels[shipment.order_status] ?? shipment.order_status}</Status>}
+        tag={<Status variant={shipment.order_status === 'RETURNED' ? 'warn' : 'ok'}>{orderLabels[shipment.order_status] ?? shipment.order_status}</Status>}
         back={{ href: orderUrl(shipment.order_code), label: `Đơn ${shipment.order_code}` }}
       />
       <div className="detail-stack">
@@ -79,6 +84,18 @@ export default async function ShipmentPage({
             <div><dt>Mã vận chuyển</dt><dd className={shipment.tracking_code ? 'code' : 'secondary'}>{shipment.tracking_code ?? 'Không có'}</dd></div>
             <div><dt>Người bàn giao</dt><dd>{shipment.dispatched_by_name}</dd></div>
             <div><dt>Thời điểm bàn giao</dt><dd>{dateTime(shipment.dispatched_at)}</dd></div>
+            {shipment.salesReturn && (
+              <div>
+                <dt>Phiếu trả hàng</dt>
+                <dd>
+                  <Link href={returnUrl(shipment.salesReturn.return_code)} className="text-link code">{shipment.salesReturn.return_code}</Link>
+                  {' · '}
+                  <span className="secondary">
+                    Tốt {qty(shipment.salesReturn.total_sellable)}, hỏng {qty(shipment.salesReturn.total_damaged)} · {dateTime(shipment.salesReturn.created_at)}
+                  </span>
+                </dd>
+              </div>
+            )}
           </dl>
         </Panel>
 
@@ -137,6 +154,21 @@ export default async function ShipmentPage({
           <Panel title="Cập nhật giao hàng" intro="Đánh dấu giao thành công không thay đổi số dư tồn kho.">
             <div className="panel-body">
               <CompleteOrderButton orderId={shipment.sales_order_id} shipmentCode={shipment.shipment_code} />
+            </div>
+          </Panel>
+        )}
+
+        {canReturn && role === 'WAREHOUSE' && (
+          <Panel
+            title="Nhận trả hàng sau xuất (R1)"
+            intro="Phân loại lượng hàng tốt nhập lại kho (H+) và hàng hoàn hỏng (D+) theo đúng dòng đã xuất. Tối đa một phiếu trả cho mỗi phiếu xuất."
+          >
+            <div className="panel-body">
+              <CreateReturnForm
+                shipmentId={shipment.id}
+                lines={shipment.lines}
+                submissionToken={submissionToken}
+              />
             </div>
           </Panel>
         )}

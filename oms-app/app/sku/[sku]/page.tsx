@@ -1,12 +1,15 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Plus, TriangleAlert } from 'lucide-react';
+import { Plus, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
 import { getProduct } from '@/lib/data';
 import {
   bucketLabels,
   channelLabel,
   currency,
+  damageCreateUrl,
+  damageLabels,
+  damageUrl,
   dateTime,
   invoiceLabels,
   invoiceUrl,
@@ -20,6 +23,7 @@ import {
   poUrl,
   qty,
   receiptUrl,
+  returnUrl,
   shipmentUrl,
   signed,
   unitLabel,
@@ -52,10 +56,16 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
       back={{ href: '/', label: roles[role].nav }}
       action={
         role === 'WAREHOUSE' ? (
-          <Link href={`${poCreateUrl}?sku=${encodeURIComponent(product.sku)}${reorderWarning ? '&reason=reorder' : ''}`} className="btn btn-primary">
-            <Plus size={16} aria-hidden="true" />
-            Đề nghị mua (PO)
-          </Link>
+          <div className="inline-actions">
+            <Link href={`${damageCreateUrl}?sku=${encodeURIComponent(product.sku)}`} className="btn btn-secondary">
+              <ShieldAlert size={16} aria-hidden="true" />
+              Báo hỏng &amp; cách ly
+            </Link>
+            <Link href={`${poCreateUrl}?sku=${encodeURIComponent(product.sku)}${reorderWarning ? '&reason=reorder' : ''}`} className="btn btn-primary">
+              <Plus size={16} aria-hidden="true" />
+              Đề nghị mua (PO)
+            </Link>
+          </div>
         ) : undefined
       }
     />
@@ -103,10 +113,17 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
                 docLink = <Link className="text-link code" href={orderUrl(movement.order_code)}>{movement.order_code}</Link>;
               } else if (movement.ref_type === 'SHIPMENT' && movement.shipment_code) {
                 docLink = <Link className="text-link code" href={shipmentUrl(movement.shipment_code)}>{movement.shipment_code}</Link>;
+              } else if (movement.ref_type === 'DAMAGE_RECORD' && movement.damage_code) {
+                docLink = <Link className="text-link code" href={damageUrl(movement.damage_code)}>{movement.damage_code}</Link>;
+              } else if (movement.ref_type === 'SALES_RETURN' && movement.return_code) {
+                docLink = <Link className="text-link code" href={returnUrl(movement.return_code)}>{movement.return_code}</Link>;
               }
               return <tr key={movement.id}>
                 <th scope="row">{label}<small className="cell-sub code">{movement.movement_type} / {movement.balance_bucket}</small></th>
-                <td data-label="Chứng từ">{docLink}</td>
+                <td data-label="Chứng từ">
+                  {docLink}
+                  {movement.sales_order_item_id && <small className="cell-sub code">Dòng: {movement.sales_order_item_id}</small>}
+                </td>
                 <td data-label="Biến động"><strong className={movement.qty_delta > 0 ? 'positive' : ''}>{signed(movement.qty_delta)} {unit}</strong></td>
                 <td data-label="Ghi nhận">{dateTime(movement.created_at)}<small className="cell-sub">{movement.actor}</small></td>
               </tr>;
@@ -186,6 +203,45 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
                 </tr>
               ))}
             </tbody>
+          </table>
+        </Panel>
+      )}
+
+      {product.damageLinks.length > 0 && (
+        <Panel title="Hồ sơ hàng hỏng trong kho liên quan" intro="Truy vết các lần cách ly và duyệt hủy hàng hỏng của SKU này.">
+          <table className="data-table stack-table">
+            <thead><tr><th scope="col">Mã hồ sơ</th><th scope="col">Số lượng</th><th scope="col">Lý do</th><th scope="col">Trạng thái</th><th scope="col">Người báo / Duyệt</th></tr></thead>
+            <tbody>{product.damageLinks.map(dmg => (
+              <tr key={dmg.damage_code}>
+                <th scope="row"><Link href={damageUrl(dmg.damage_code)} className="text-link code">{dmg.damage_code}</Link></th>
+                <td data-label="Số lượng"><strong>{quantity(dmg.qty_base)}</strong></td>
+                <td data-label="Lý do">{dmg.reason}</td>
+                <td data-label="Trạng thái"><Status variant={dmg.status === 'QUARANTINED' ? 'warn' : 'ok'}>{damageLabels[dmg.status] ?? dmg.status}</Status></td>
+                <td data-label="Người báo / Duyệt">{dmg.reported_by_name}{dmg.approved_by_name ? ` → ${dmg.approved_by_name}` : ''}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </Panel>
+      )}
+
+      {product.returnLinks.length > 0 && (
+        <Panel title="Phiếu trả hàng liên quan" intro="Truy vết các lần nhận trả hàng tốt và hoàn hỏng từ phiếu xuất của SKU này.">
+          <table className="data-table stack-table">
+            <thead><tr><th scope="col">Mã phiếu trả</th><th scope="col">Phiếu xuất</th><th scope="col">Đơn bán</th><th scope="col">Tốt nhập lại</th><th scope="col">Hoàn hỏng</th><th scope="col">Khu hoàn</th></tr></thead>
+            <tbody>{product.returnLinks.map(ret => (
+              <tr key={ret.return_code}>
+                <th scope="row"><Link href={returnUrl(ret.return_code)} className="text-link code">{ret.return_code}</Link></th>
+                <td data-label="Phiếu xuất"><Link href={shipmentUrl(ret.shipment_code)} className="text-link code">{ret.shipment_code}</Link></td>
+                <td data-label="Đơn bán"><Link href={orderUrl(ret.order_code)} className="text-link code">{ret.order_code}</Link></td>
+                <td data-label="Tốt nhập lại"><strong className="positive">{quantity(ret.sellable_qty)}</strong></td>
+                <td data-label="Hoàn hỏng"><strong>{quantity(ret.damaged_qty)}</strong></td>
+                <td data-label="Khu hoàn">
+                  {ret.damaged_qty === 0 ? <Status variant="neutral">Không có hỏng</Status>
+                    : ret.damaged_written_off_at ? <Status variant="ok">Đã tất toán</Status>
+                    : <Status variant="warn">Chờ Quản lý hủy</Status>}
+                </td>
+              </tr>
+            ))}</tbody>
           </table>
         </Panel>
       )}

@@ -65,3 +65,20 @@ Một lệnh `npm run test:m5:local` thực hiện tuần tự trên các cluste
 - Chạy `db:seed`, `typecheck`, `build`, `db:verify` và hồi quy `test:v0` (giữ `S-NUOC` giá 6.000 đ, ngưỡng 3).
 - Chạy `test:m4:db` và `test:m5:db` để kiểm chứng từ, tranh khóa hủy/bàn giao và hai đợt nhận, yêu cầu sai, phát lại phiếu nhận và rollback.
 - Chạy `test:m4:ui` và `test:m5:ui` trên production build qua Edge, mỗi bộ có DB riêng. Chuỗi **S1 → S5** của M5 giữ nguyên DB (`S-NUOC` 10.000 đ, ngưỡng 7). Bộ M5 còn kiểm **C1**, **P1 → P3**, hàng chờ duyệt có 100 Draft mới hơn, và chạy lại P1–P3 với lần nhận thứ hai chậm 1,5 giây trên DB riêng. Đối chiếu sổ theo từng SKU và từng bucket H/R/Q/D.
+
+## Kiểm hồi quy và nghiệm thu M6 trên PostgreSQL riêng
+
+Chạy từ `oms-app` trên Windows x64 (sau `npm ci`, có Node.js 22.x và Microsoft Edge):
+
+```powershell
+Set-Location oms-app
+npm ci
+npm run test:m6:local
+```
+
+Một lệnh `npm run test:m6:local` thực hiện tuần tự trên các cluster PostgreSQL portable biệt lập trong thư mục tạm:
+- Kiểm tra bảo vệ DB thử cho `db:seed:m4`, `db:seed:m5`, `db:seed:m6`, `test:m4:db`, `test:m5:db`, `test:m6:db`, `test:m4:ui`, `test:m5:ui`, `test:m6:ui` trên hai DB mồi.
+- Chạy `db:migrate` từ DB trắng và nâng cấp từ DB ở M5 có chứng từ thật. Kiểm `005` giữ nguyên 16 bảng dữ liệu cũ, sinh mã `RET-xxxx` / `DMG-xxxx` không trùng và không bị cắt qua mốc 9.999.
+- Chạy `db:seed`, `typecheck`, `build`, `db:verify`, hồi quy `test:v0`, `test:m4:db`, `test:m5:db`, `test:m4:ui`, `test:m5:ui` (gồm cả `slowui`).
+- Chạy `test:m6:db` để kiểm R1→R2 (`R-A`), nhận một phần (`R-PART`), hai phiếu trả cùng SKU (`R-MULTI`), chuỗi X3 liên tục (`X-HONG`), phân bổ đa đơn & hủy thiếu giữ (`X-ALLOC`), kiểm âm snapshot trước/sau, tranh chấp khóa đồng thời có ghi nhận PID/blocker (`R-RACE`, `X-M6-RACE`, rollback-retry khi xác nhận đơn mới), và rollback khi lỗi trigger.
+- Chạy `test:m6:ui` trên production build qua Edge (kể cả kiểm thử màn hình hẹp `390x844` và form cũ sau đổi vai). Đối chiếu chênh lệch từng bucket H/R/Q/D = 0/0/0/0, tổng giữ theo dòng bằng R và truy ngược nguồn chứng từ trên mọi SKU.

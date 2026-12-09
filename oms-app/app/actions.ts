@@ -4,7 +4,18 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
-import { orderUrl, poListUrl, poUrl, receiptUrl, shipmentUrl } from '@/lib/format';
+import {
+  damageListUrl,
+  damageUrl,
+  orderUrl,
+  poListUrl,
+  poUrl,
+  receiptUrl,
+  returnListUrl,
+  returnUrl,
+  shipmentUrl,
+  skuUrl,
+} from '@/lib/format';
 import { OmsBusinessError } from '@/lib/oms-common';
 import {
   approvePurchaseOrder,
@@ -18,6 +29,14 @@ import {
   type GoodsReceiptLineInput,
   type PurchaseOrderLineInput,
 } from '@/lib/purchasing';
+import {
+  createDamageRecord,
+  createSalesReturn,
+  replenishOrderReservations,
+  writeOffDamageRecord,
+  writeOffSalesReturnDamaged,
+  type SalesReturnLineInput,
+} from '@/lib/returns-damage';
 import { isRole, roleCookie } from '@/lib/roles';
 import {
   cancelSalesOrder,
@@ -86,6 +105,8 @@ function revalidateOrderPaths(orderCode?: string, invoiceCode?: string | null) {
   revalidatePath('/');
   revalidatePath('/don-ban');
   revalidatePath('/don-mua');
+  revalidatePath(damageListUrl);
+  revalidatePath(returnListUrl);
   if (orderCode) revalidatePath(orderUrl(orderCode));
   if (invoiceCode) revalidatePath(`/hoa-don/${encodeURIComponent(invoiceCode)}`);
 }
@@ -95,6 +116,7 @@ function revalidatePurchasingPaths(poCode?: string, receiptCode?: string) {
   revalidatePath(poListUrl);
   revalidatePath('/phieu-nhap');
   revalidatePath('/don-ban');
+  revalidatePath(damageListUrl);
   if (poCode) revalidatePath(poUrl(poCode));
   if (receiptCode) revalidatePath(receiptUrl(receiptCode));
 }
@@ -157,6 +179,63 @@ function parseReceiptLines(formData: FormData): GoodsReceiptLineInput[] {
   for (let i = 0; i < poItemIds.length; i++) {
     const item = parseRow(poItemIds[i] ?? '', unitIds[i] ?? '', rawQtys[i]);
     if (item) items.push(item);
+  }
+  return items;
+}
+
+function parseReturnQty(raw: unknown, label: string): number {
+  const str = String(raw ?? '').trim();
+  if (str === '') return 0;
+  const num = Number(str);
+  if (!Number.isSafeInteger(num) || num < 0) {
+    throw new OmsBusinessError('INVALID_INPUT', `${label} phải là số nguyên không âm.`);
+  }
+  return num;
+}
+
+function parseReturnLines(formData: FormData): SalesReturnLineInput[] {
+  const rawJson = formData.get('linesJson');
+  if (typeof rawJson === 'string' && rawJson.trim()) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw new OmsBusinessError('INVALID_INPUT', 'Dữ liệu dòng hàng trả không hợp lệ.');
+    }
+    if (!Array.isArray(parsed)) {
+      throw new OmsBusinessError('INVALID_INPUT', 'Dữ liệu dòng hàng trả không hợp lệ.');
+    }
+    const items: SalesReturnLineInput[] = [];
+    for (let i = 0; i < parsed.length; i++) {
+      const row = parsed[i] as Record<string, unknown>;
+      const sellableBaseQty = parseReturnQty(row.sellableBaseQty, `Số lượng tốt dòng ${i + 1}`);
+      const damagedBaseQty = parseReturnQty(row.damagedBaseQty, `Số lượng hỏng dòng ${i + 1}`);
+      if (sellableBaseQty === 0 && damagedBaseQty === 0) continue;
+      items.push({
+        shipmentItemId: String(row.shipmentItemId ?? ''),
+        sellableBaseQty,
+        damagedBaseQty,
+        reason: typeof row.reason === 'string' ? row.reason : null,
+      });
+    }
+    return items;
+  }
+
+  const shipmentItemIds = formData.getAll('shipmentItemId').map(String);
+  const sellableRaw = formData.getAll('sellableBaseQty');
+  const damagedRaw = formData.getAll('damagedBaseQty');
+  const reasons = formData.getAll('reason').map(String);
+  const items: SalesReturnLineInput[] = [];
+  for (let i = 0; i < shipmentItemIds.length; i++) {
+    const sellableBaseQty = parseReturnQty(sellableRaw[i], `Số lượng tốt dòng ${i + 1}`);
+    const damagedBaseQty = parseReturnQty(damagedRaw[i], `Số lượng hỏng dòng ${i + 1}`);
+    if (sellableBaseQty === 0 && damagedBaseQty === 0) continue;
+    items.push({
+      shipmentItemId: shipmentItemIds[i] ?? '',
+      sellableBaseQty,
+      damagedBaseQty,
+      reason: reasons[i] ?? null,
+    });
   }
   return items;
 }
@@ -408,6 +487,116 @@ export async function closePurchaseOrderAction(_prev: ActionState, formData: For
     const result = await closePurchaseOrderEarly(db(), role, poId);
     revalidatePurchasingPaths(result.poCode);
     targetUrl = `${poUrl(result.poCode)}?notice=${result.alreadyClosed ? 'already-closed' : 'closed'}`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function createSalesReturnAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const shipmentId = String(formData.get('shipmentId') ?? '').trim();
+  const idempotencyKey = String(formData.get('idempotencyKey') ?? '').trim();
+  const note = String(formData.get('note') ?? '');
+
+  let targetUrl: string | null = null;
+  try {
+    const items = parseReturnLines(formData);
+    const result = await createSalesReturn(db(), role, shipmentId, { idempotencyKey, note, items });
+    revalidateOrderPaths(result.orderCode);
+    revalidatePath(shipmentUrl(result.shipmentCode));
+    revalidatePath(returnUrl(result.returnCode));
+    targetUrl = `${returnUrl(result.returnCode)}?notice=${result.alreadyRecorded ? 'already-returned' : 'created'}`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function writeOffSalesReturnDamagedAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const returnId = String(formData.get('returnId') ?? '').trim();
+  const note = String(formData.get('note') ?? '');
+
+  let targetUrl: string | null = null;
+  try {
+    const result = await writeOffSalesReturnDamaged(db(), role, returnId, note);
+    revalidatePath('/');
+    revalidatePath(damageListUrl);
+    revalidatePath(returnListUrl);
+    revalidatePath(returnUrl(result.returnCode));
+    for (const item of result.settledByProduct) {
+      revalidatePath(skuUrl(item.sku));
+    }
+    targetUrl = `${returnUrl(result.returnCode)}?notice=${result.alreadyWrittenOff ? 'already-settled' : 'settled'}`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function createDamageRecordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const productId = String(formData.get('productId') ?? '').trim();
+  const qtyBase = Number(formData.get('qtyBase'));
+  const reason = String(formData.get('reason') ?? '');
+  const idempotencyKey = String(formData.get('idempotencyKey') ?? '').trim();
+
+  let targetUrl: string | null = null;
+  try {
+    const result = await createDamageRecord(db(), role, { productId, qtyBase, reason, idempotencyKey });
+    revalidatePath('/');
+    revalidatePath('/don-ban');
+    revalidatePath(damageListUrl);
+    revalidatePath(damageUrl(result.damageCode));
+    revalidatePath(skuUrl(result.sku));
+    for (const rel of result.releasedLines) {
+      revalidatePath(orderUrl(rel.orderCode));
+    }
+    targetUrl = `${damageUrl(result.damageCode)}?notice=${result.alreadyRecorded ? 'already-recorded' : 'created'}`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function writeOffDamageRecordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const damageId = String(formData.get('damageId') ?? '').trim();
+  const resolutionNote = String(formData.get('resolutionNote') ?? '');
+
+  let targetUrl: string | null = null;
+  try {
+    const result = await writeOffDamageRecord(db(), role, damageId, resolutionNote);
+    revalidatePath('/');
+    revalidatePath('/don-ban');
+    revalidatePath(damageListUrl);
+    revalidatePath(damageUrl(result.damageCode));
+    revalidatePath(skuUrl(result.sku));
+    targetUrl = `${damageUrl(result.damageCode)}?notice=${result.alreadyWrittenOff ? 'already-written-off' : 'written-off'}`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function replenishOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const orderId = String(formData.get('orderId') ?? '').trim();
+
+  let targetUrl: string | null = null;
+  try {
+    const result = await replenishOrderReservations(db(), role, orderId);
+    revalidateOrderPaths(result.orderCode);
+    for (const line of result.addedByLine) {
+      revalidatePath(skuUrl(line.sku));
+    }
+    const notice = result.alreadySatisfied
+      ? 'already-replenished'
+      : result.remainingShortages.length > 0
+        ? 'replenished-partial'
+        : 'replenished';
+    targetUrl = `${orderUrl(result.orderCode)}?notice=${notice}`;
   } catch (error) {
     return toActionError(error);
   }

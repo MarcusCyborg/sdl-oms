@@ -2,20 +2,22 @@ import Form from 'next/form';
 import Link from 'next/link';
 import { ArrowRight, CircleAlert, CircleCheck, ClipboardList, Plus, Search, Truck } from 'lucide-react';
 import { Empty, PageHead, Panel, ProductMark, ReceiptList, Status } from '@/components/ui';
-import { findProducts, listPendingPurchaseApprovals, listReceipts, listReorderAlerts, listShortageDrafts } from '@/lib/data';
-import { currency, dateTime, needsReorder, poCreateUrl, poUrl, qty, receiptUrl, skuUrl, unitLabel } from '@/lib/format';
+import { findProducts, listPendingExceptionApprovals, listPendingPurchaseApprovals, listReceipts, listReorderAlerts, listReservationBlockedOrders, listShortageDrafts } from '@/lib/data';
+import { currency, damageLabels, damageUrl, dateTime, needsReorder, orderUrl, poCreateUrl, poUrl, qty, receiptUrl, returnUrl, skuUrl, unitLabel } from '@/lib/format';
 import { roles } from '@/lib/roles';
 import { getRole } from '@/lib/session';
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const [role, params] = await Promise.all([getRole(), searchParams]);
   const query = typeof params.q === 'string' ? params.q.trim().slice(0, 100) : '';
-  const [products, receipts, reorderAlerts, shortageDrafts, pendingApprovals] = await Promise.all([
+  const [products, receipts, reorderAlerts, shortageDrafts, pendingApprovals, pendingExceptions, blockedOrders] = await Promise.all([
     findProducts(query),
     listReceipts(3),
     role === 'WAREHOUSE' || role === 'MANAGER' ? listReorderAlerts() : Promise.resolve([]),
     listShortageDrafts(),
     role === 'MANAGER' ? listPendingPurchaseApprovals() : Promise.resolve([]),
+    role === 'MANAGER' ? listPendingExceptionApprovals() : Promise.resolve({ pendingDamageRecords: [], pendingReturnWriteOffs: [] }),
+    role === 'WAREHOUSE' || role === 'MANAGER' ? listReservationBlockedOrders() : Promise.resolve([]),
   ]);
   const mismatches = products.filter(x => x.mismatch).length;
   const matchIcon = mismatches ? <CircleAlert size={22} aria-hidden="true" /> : <CircleCheck size={22} aria-hidden="true" />;
@@ -87,6 +89,54 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
                 <td data-label="Tổng đặt"><strong>{qty(po.ordered_total)}</strong> ({po.line_count} dòng)</td>
                 <td data-label="Ngày lập">{dateTime(po.created_at)}</td>
                 <td className="open-cell"><Link href={poUrl(po.po_code)} className="text-link">Xem &amp; duyệt</Link></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </Panel>
+      )}
+
+      {role === 'MANAGER' && (pendingExceptions.pendingDamageRecords.length > 0 || pendingExceptions.pendingReturnWriteOffs.length > 0) && (
+        <Panel title="Hàng đợi duyệt hủy hàng hỏng" intro="Hồ sơ cách ly trong kho và phiếu trả hoàn hỏng chờ Quản lý tất toán.">
+          <table className="data-table stack-table">
+            <thead><tr><th scope="col">Chứng từ</th><th scope="col">Khu vực</th><th scope="col">SKU / Đơn nguồn</th><th scope="col">Số lượng</th><th scope="col">Ngày lập</th><th scope="col"><span className="sr-only">Xem &amp; duyệt</span></th></tr></thead>
+            <tbody>
+              {pendingExceptions.pendingDamageRecords.map(dmg => (
+                <tr key={dmg.id}>
+                  <th scope="row"><Link href={damageUrl(dmg.damage_code)} className="text-link code">{dmg.damage_code}</Link></th>
+                  <td data-label="Khu vực"><Status variant="warn">{damageLabels[dmg.status] ?? dmg.status}</Status></td>
+                  <td data-label="SKU / Đơn nguồn"><span className="code">{dmg.sku}</span> · {dmg.reason}</td>
+                  <td data-label="Số lượng"><strong>{qty(dmg.qty_base)} {unitLabel(dmg.base_unit)}</strong></td>
+                  <td data-label="Ngày lập">{dateTime(dmg.created_at)}</td>
+                  <td className="open-cell"><Link href={damageUrl(dmg.damage_code)} className="text-link">Xem &amp; duyệt</Link></td>
+                </tr>
+              ))}
+              {pendingExceptions.pendingReturnWriteOffs.map(ret => (
+                <tr key={ret.id}>
+                  <th scope="row"><Link href={returnUrl(ret.return_code)} className="text-link code">{ret.return_code}</Link></th>
+                  <td data-label="Khu vực"><Status variant="warn">Khu hoàn hỏng (D)</Status></td>
+                  <td data-label="SKU / Đơn nguồn">Đơn <span className="code">{ret.order_code}</span> · {ret.customer_name}</td>
+                  <td data-label="Số lượng"><strong>{qty(ret.total_damaged)} đv cơ sở</strong></td>
+                  <td data-label="Ngày lập">{dateTime(ret.created_at)}</td>
+                  <td className="open-cell"><Link href={returnUrl(ret.return_code)} className="text-link">Xem &amp; duyệt</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
+
+      {(warehouse || role === 'MANAGER') && blockedOrders.length > 0 && (
+        <Panel title="Đơn bán bị thiếu giữ — chặn bàn giao" intro="Các dòng đơn đã xác nhận/đang soạn bị nhả giữ do cách ly hàng hỏng, cần giữ bù sau khi có hàng tốt.">
+          <table className="data-table stack-table">
+            <thead><tr><th scope="col">Đơn bán</th><th scope="col">SKU</th><th scope="col">Đã giữ / Cần</th><th scope="col">Còn thiếu</th><th scope="col">Khả dụng (V)</th><th scope="col"><span className="sr-only">Mở đơn</span></th></tr></thead>
+            <tbody>{blockedOrders.map(row => (
+              <tr key={row.sales_order_item_id}>
+                <th scope="row"><Link href={orderUrl(row.order_code)} className="text-link code">{row.order_code}</Link></th>
+                <td data-label="SKU"><Link href={skuUrl(row.sku)} className="text-link code">{row.sku}</Link></td>
+                <td data-label="Đã giữ / Cần">{qty(row.reserved_qty)} / {qty(row.base_qty)} {unitLabel(row.base_unit)}</td>
+                <td data-label="Còn thiếu"><Status variant="warn">Thiếu {qty(row.shortage_qty)} {unitLabel(row.base_unit)}</Status></td>
+                <td data-label="Khả dụng (V)"><strong>{qty(row.available_now)} {unitLabel(row.base_unit)}</strong></td>
+                <td className="open-cell"><Link href={orderUrl(row.order_code)} className="text-link">Mở đơn</Link></td>
               </tr>
             ))}</tbody>
           </table>
