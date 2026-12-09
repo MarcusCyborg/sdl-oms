@@ -17,7 +17,8 @@
     "db:preview:check": "node scripts/check-preview-db.mjs",
     "test:v0": "playwright test tests/v0.spec.ts",
     "test:m4:db": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/test-m4-db.mjs",
-    "test:m4:ui": "playwright test tests/m4.spec.ts --project=edge-desktop"
+    "test:m4:ui": "playwright test --config playwright.m4.config.ts",
+    "test:m4:local": "node scripts/test-m4-local.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "5.3.1",

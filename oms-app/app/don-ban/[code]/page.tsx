@@ -43,7 +43,7 @@ export default async function OrderDetailPage({
   searchParams,
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ notice?: string | string[]; shortage?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[] }>;
 }) {
   const [{ code }, query, role] = await Promise.all([params, searchParams, getRole()]);
   const order = await getSalesOrder(code);
@@ -51,7 +51,6 @@ export default async function OrderDetailPage({
 
   const noticeKey = typeof query.notice === 'string' ? query.notice : undefined;
   const notice = noticeKey ? noticeMap[noticeKey] : undefined;
-  const shortageFlag = query.shortage === '1';
   const canEditDraft = role === 'SALES' && order.status === 'DRAFT';
   const formOptions = canEditDraft ? await getOrderFormOptions() : null;
 
@@ -80,7 +79,7 @@ export default async function OrderDetailPage({
           </div>
         )}
 
-        {(shortageFlag || (order.status === 'DRAFT' && order.skuShortages.length > 0)) && (
+        {order.status === 'DRAFT' && order.skuShortages.length > 0 && (
           <div className="banner banner-warn" role="alert">
             <TriangleAlert size={18} aria-hidden="true" />
             <div>

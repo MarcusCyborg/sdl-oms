@@ -1,4 +1,5 @@
-import { connect, withTransaction } from '../scripts/connect.mjs';
+import { withTransaction } from '../scripts/connect.mjs';
+import { connectTestDb } from '../scripts/test-db-target.mjs';
 import { receiveOpeningStock } from './receive-opening-stock.mjs';
 
 const version = 'm4-test-001';
@@ -69,7 +70,7 @@ const fixtures = [
   },
 ];
 
-const client = await connect();
+const client = await connectTestDb();
 try {
   await withTransaction(client, async () => {
     await client.query('SELECT pg_advisory_xact_lock(55332, 4)');

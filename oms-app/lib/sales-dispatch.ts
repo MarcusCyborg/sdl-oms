@@ -67,6 +67,20 @@ async function withTransaction<T>(pool: Pool, fn: (client: PoolClient) => Promis
   }
 }
 
+const documentSequences = {
+  SO: 'sales_order_code_seq',
+  INV: 'invoice_code_seq',
+  SHP: 'shipment_code_seq',
+} as const;
+
+async function nextDocumentCode(client: PoolClient, prefix: keyof typeof documentSequences) {
+  const { rows: [{ suffix }] } = await client.query<{ suffix: string }>(
+    'SELECT nextval($1::regclass)::text AS suffix',
+    [documentSequences[prefix]],
+  );
+  return `${prefix}-${suffix.padStart(4, '0')}`;
+}
+
 async function resolveActorUserId(client: PoolClient, role: Role): Promise<string> {
   const { rows: [user] } = await client.query<{ id: string }>(
     'SELECT id FROM users WHERE role = $1 ORDER BY email LIMIT 1',
@@ -177,14 +191,12 @@ export async function createDraftOrder(pool: Pool, actorRole: Role, rawInput: Dr
   return withTransaction(pool, async (client) => {
     const salesUserId = await resolveActorUserId(client, 'SALES');
     const { prepared, totalAmount } = await prepareOrderLines(client, input.customerId, input.items);
-    const { rows: [seq] } = await client.query<{ code: string }>(
-      "SELECT 'SO-' || lpad(nextval('sales_order_code_seq')::text, 4, '0') AS code",
-    );
+    const orderCode = await nextDocumentCode(client, 'SO');
     const { rows: [order] } = await client.query<{ id: string; order_code: string }>(
       `INSERT INTO sales_orders (order_code, channel, external_order_ref, customer_id, created_by, status, ship_to_address, bill_to_address, total_amount)
        VALUES ($1, $2, $3, $4, $5, 'DRAFT', $6, $7, $8)
        RETURNING id, order_code`,
-      [seq.code, input.channel, input.externalOrderRef, input.customerId, salesUserId, input.shipToAddress, input.billToAddress, totalAmount],
+      [orderCode, input.channel, input.externalOrderRef, input.customerId, salesUserId, input.shipToAddress, input.billToAddress, totalAmount],
     );
     for (const line of prepared) {
       await client.query(
@@ -334,13 +346,11 @@ export async function confirmSalesOrder(pool: Pool, actorRole: Role, orderId: st
       "UPDATE sales_orders SET status = 'CONFIRMED', confirmed_at = now(), total_amount = $2 WHERE id = $1 RETURNING confirmed_at",
       [order.id, totalAmount],
     );
-    const { rows: [invSeq] } = await client.query<{ code: string }>(
-      "SELECT 'INV-' || lpad(nextval('invoice_code_seq')::text, 4, '0') AS code",
-    );
+    const invoiceCode = await nextDocumentCode(client, 'INV');
     await client.query(
       `INSERT INTO invoices (invoice_code, sales_order_id, status, total_amount, issued_at)
        VALUES ($1, $2, 'ISSUED', $3, $4)`,
-      [invSeq.code, order.id, totalAmount, confirmed.confirmed_at],
+      [invoiceCode, order.id, totalAmount, confirmed.confirmed_at],
     );
 
     for (const line of lines) {
@@ -359,7 +369,7 @@ export async function confirmSalesOrder(pool: Pool, actorRole: Role, orderId: st
       );
     }
 
-    return { ok: true, status: 'CONFIRMED', orderId: order.id, orderCode: order.order_code, invoiceCode: invSeq.code };
+    return { ok: true, status: 'CONFIRMED', orderId: order.id, orderCode: order.order_code, invoiceCode };
   });
 }
 
@@ -506,14 +516,12 @@ export async function dispatchSalesOrder(
     }
 
     const warehouseUserId = await resolveActorUserId(client, 'WAREHOUSE');
-    const { rows: [shpSeq] } = await client.query<{ code: string }>(
-      "SELECT 'SHP-' || lpad(nextval('shipment_code_seq')::text, 4, '0') AS code",
-    );
+    const shipmentCode = await nextDocumentCode(client, 'SHP');
     const { rows: [shipment] } = await client.query<{ id: string; shipment_code: string; dispatched_at: Date }>(
       `INSERT INTO shipments (shipment_code, sales_order_id, dispatched_by, carrier_method, tracking_code)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING id, shipment_code, dispatched_at`,
-      [shpSeq.code, order.id, warehouseUserId, carrierMethod, trackingCode],
+      [shipmentCode, order.id, warehouseUserId, carrierMethod, trackingCode],
     );
 
     for (const line of lines) {
@@ -524,8 +532,8 @@ export async function dispatchSalesOrder(
       );
       await client.query(
         `INSERT INTO stock_movements (product_id, movement_type, qty_delta, balance_bucket, ref_type, sales_order_item_id, ref_id, created_by, created_at)
-         VALUES ($1, 'SHIP_OUT', $2, 'ON_HAND', 'SHIPMENT', NULL, $3, $4, $5)`,
-        [line.product_id, -line.base_qty, shipment.id, warehouseUserId, shipment.dispatched_at],
+         VALUES ($1, 'SHIP_OUT', $2, 'ON_HAND', 'SHIPMENT', $3, $4, $5, $6)`,
+        [line.product_id, -line.base_qty, line.id, shipment.id, warehouseUserId, shipment.dispatched_at],
       );
       await client.query(
         `INSERT INTO stock_movements (product_id, movement_type, qty_delta, balance_bucket, ref_type, sales_order_item_id, ref_id, created_by, created_at)

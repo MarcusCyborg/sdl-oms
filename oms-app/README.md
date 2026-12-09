@@ -1,4 +1,4 @@
-# OMS SDL · Bản local V0
+# OMS SDL · Chạy local
 
 Ứng dụng Next.js App Router, TypeScript và PostgreSQL. V0 cho phép đổi giữa ba giao diện, tra SKU, xem số dư và lần từ nhật ký sang phiếu nhập và đơn mua nguồn. Không có đăng nhập: bộ chọn mô phỏng giao diện làm việc, không cấp quyền truy cập thật.
 
@@ -32,4 +32,20 @@ Nếu `55432` đã được dùng, đặt `$env:OMS_DB_PORT = '55433'` **trướ
 
 Khi app đã chạy, dùng `npm run test:v0` để chạy bằng Microsoft Edge cài trên máy, ở màn hình desktop và màn hình hẹp. Lệnh test chỉ đọc PostgreSQL và dùng phiên trình duyệt mới. `npm run db:verify` kiểm trực tiếp DB: migration, bộ seed, vai trò, phiếu đầu kỳ, biến động và số dư.
 
-Mốc này chưa có thao tác tạo đơn bán, nhập bổ sung, hủy hoặc trả hàng. Xem [biên bản V0](./V0.md) để biết phạm vi và kết quả đã kiểm. [Phương án preview M3 miễn phí](./M3_VERCEL.md) đang chờ duyệt; chưa có URL preview.
+Xem [biên bản V0](./V0.md) và [phương án preview M3 miễn phí](./M3_VERCEL.md) để biết phạm vi các mốc trước.
+
+## Kiểm hồi quy M4 trên PostgreSQL riêng
+
+Chạy trong một bản sao sạch của commit cần kiểm trên Windows x64, có Node.js 22.x và Microsoft Edge:
+
+```powershell
+Set-Location oms-app
+npm ci
+npm run test:m4:local
+```
+
+Lệnh dựng hai cluster PostgreSQL portable trong thư mục tạm, dùng cổng loopback riêng và tạo DB trắng cho V0, M4 qua trình duyệt, M4 qua SQL và hai DB mồi. Nó xác minh cổng, tên DB thực (`current_database()`) và thư mục dữ liệu (`data_directory`) trước khi ghi. Tên, cổng và thư mục kỳ vọng lấy từ bước dựng cluster, độc lập với `DATABASE_URL`. Lệnh không đọc hay ghi lại cấu hình DB demo, không in chuỗi kết nối và dừng/dọn môi trường thử sau lượt chạy.
+
+Runner gọi `db:migrate`, `db:seed`, `db:seed:m4`, `typecheck`, `build`, `db:verify`, `test:v0`, `test:m4:db` và `test:m4:ui`. V0 giữ giá 6.000 đ/chai, ngưỡng 3; chuỗi UI M4 dùng giá 10.000 đ/chai, ngưỡng 7 và chạy S1–S3 trên cùng DB. Playwright khởi động production build bằng URL DB đã xác minh cho đúng lượt thử và không dùng lại web server có sẵn. X1 và X2 chạy trên SKU riêng.
+
+`db:seed:m4`, `test:m4:db` và `test:m4:ui` cần `OMS_TEST_DB_IDENTITY` do bước dựng môi trường cấp; chúng từ chối khi thiếu định danh, host không phải loopback dạng số, hoặc khi đích không khớp. Test UI còn dùng cổng riêng từ runner (`OMS_TEST_WEB_PORT`). Dùng lệnh tổng ở trên thay vì chạy ba lệnh ghi với `.env.local` của demo.

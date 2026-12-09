@@ -1,9 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
-import pg from 'pg';
+import { connectTestDb, testWebUrl } from '../scripts/test-db-target.mjs';
+
+test.beforeAll(async ({}, testInfo) => {
+  expect(testInfo.project.name).toBe('m4-managed-edge');
+  expect(testInfo.project.use.baseURL).toBe(testWebUrl());
+  const client = await connectTestDb();
+  await client.end();
+});
 
 async function getSkuDbState(sku: string) {
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
-  await client.connect();
+  const client = await connectTestDb();
   try {
     const { rows: [row] } = await client.query(
       `SELECT p.id, p.sku, p.reorder_point,
@@ -25,13 +31,19 @@ async function getSkuDbState(sku: string) {
 }
 
 async function getOrderDbState(orderCode: string) {
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
-  await client.connect();
+  const client = await connectTestDb();
   try {
     const { rows: [order] } = await client.query(
       `SELECT o.id, o.order_code, o.channel, o.external_order_ref, o.status, o.total_amount,
          inv.invoice_code, inv.status AS invoice_status, inv.total_amount AS invoice_total,
-         shp.shipment_code, shp.carrier_method
+         shp.shipment_code, shp.carrier_method,
+         (SELECT count(*)::int FROM stock_movements m WHERE m.ref_type = 'SALES_ORDER' AND m.ref_id = o.id) AS order_movements,
+         (SELECT array_agg(m.qty_delta ORDER BY soi.id) FROM sales_order_items soi
+          JOIN stock_movements m ON m.sales_order_item_id = soi.id AND m.balance_bucket = 'RESERVED' AND m.ref_id = o.id
+          WHERE soi.sales_order_id = o.id) AS holds_by_line,
+         (SELECT array_agg(si.shipped_base_qty ORDER BY soi.id) FROM shipment_items si
+          JOIN sales_order_items soi ON soi.id = si.sales_order_item_id AND soi.sales_order_id = o.id
+          WHERE si.shipment_id = shp.id) AS shipped_by_line
        FROM sales_orders o
        LEFT JOIN invoices inv ON inv.sales_order_id = o.id
        LEFT JOIN shipments shp ON shp.sales_order_id = o.id
@@ -60,7 +72,7 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
   await page.goto('/');
   const roleSelect = page.getByLabel('Vai trò demo');
 
-  await test.step('S1: Sales tạo đơn sỉ 4 chai M4-NUOC (10.000 đ/chai), lưu Draft rồi xác nhận', async () => {
+  await test.step('S1: Sales tạo đơn sỉ 4 chai S-NUOC (10.000 đ/chai), lưu Draft rồi xác nhận', async () => {
     await roleSelect.selectOption('SALES');
     await expect(page.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
 
@@ -70,7 +82,7 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
 
     await page.getByLabel('Kênh bán').selectOption('WHOLESALE');
     const unitSelect = page.getByLabel('Sản phẩm & quy cách (dòng 1)');
-    const m4OptionValue = await unitSelect.locator('option', { hasText: 'M4-NUOC · Nước đóng chai M4 — Chai' }).getAttribute('value');
+    const m4OptionValue = await unitSelect.locator('option', { hasText: 'S-NUOC · Nước uống đóng chai — Chai' }).getAttribute('value');
     expect(m4OptionValue).toBeTruthy();
     await unitSelect.selectOption(m4OptionValue!);
     await page.getByLabel('Số lượng (dòng 1)').fill('4');
@@ -86,6 +98,7 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
     const draftDb = await getOrderDbState(wholesaleOrderCode);
     expect(draftDb.status).toBe('DRAFT');
     expect(draftDb.invoice_code).toBeNull();
+    expect(draftDb.order_movements).toBe(0);
 
     // Sai vai trò thử xác nhận từ tab khác: mở tab thứ 2 đổi sang WAREHOUSE, tab 1 bấm xác nhận
     const secondContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
@@ -103,6 +116,7 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
       const stillDraft = await getOrderDbState(wholesaleOrderCode);
       expect(stillDraft.status).toBe('DRAFT');
       expect(stillDraft.invoice_code).toBeNull();
+      expect(stillDraft.order_movements).toBe(0);
     } finally {
       await secondContext.close();
     }
@@ -119,6 +133,7 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
     expect(confirmedDb.invoice_status).toBe('ISSUED');
     expect(Number(confirmedDb.invoice_total)).toBe(40000);
     expect(confirmedDb.shipment_code).toBeNull();
+    expect(confirmedDb.holds_by_line).toEqual([4]);
     wholesaleInvoiceCode = confirmedDb.invoice_code;
 
     // Mở Invoice chỉ đọc
@@ -127,13 +142,13 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
     await expect(page.getByText(/40\.000\s*₫/).first()).toBeVisible();
     await noOverflow(page);
 
-    // Mở SKU M4-NUOC kiểm tra H=10, R=4, V=6 và KHÔNG có cảnh báo ngưỡng (10 >= 7)
-    await page.goto('/sku/M4-NUOC');
+    // H=10, R=4, V=6 và KHÔNG có cảnh báo ngưỡng (10 >= 7)
+    await page.goto('/sku/S-NUOC');
     await expect(page.getByText('Cảnh báo dưới ngưỡng nhập')).toHaveCount(0);
     await expect(page.locator('.metric-band > div').filter({ has: page.getByText('Khả dụng', { exact: true }) }).locator('dd')).toHaveText('6 chai');
     await expect(page.getByRole('link', { name: wholesaleInvoiceCode })).toBeVisible();
 
-    const skuState = await getSkuDbState('M4-NUOC');
+    const skuState = await getSkuDbState('S-NUOC');
     expect(skuState.balance).toMatchObject({ h: 10, r: 4, q: 0, d: 0, available: 6 });
   });
 
@@ -144,7 +159,7 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
     await page.getByLabel('Mã đơn sàn tham chiếu').fill('S-SAN');
 
     const unitSelect = page.getByLabel('Sản phẩm & quy cách (dòng 1)');
-    const m4OptionValue = await unitSelect.locator('option', { hasText: 'M4-NUOC · Nước đóng chai M4 — Chai' }).getAttribute('value');
+    const m4OptionValue = await unitSelect.locator('option', { hasText: 'S-NUOC · Nước uống đóng chai — Chai' }).getAttribute('value');
     await unitSelect.selectOption(m4OptionValue!);
     await page.getByLabel('Số lượng (dòng 1)').fill('7');
 
@@ -157,7 +172,8 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
     const ecomDb = await getOrderDbState(ecomOrderCode);
     expect(ecomDb.status).toBe('DRAFT');
     expect(ecomDb.invoice_code).toBeNull();
-    const skuAfterS2 = await getSkuDbState('M4-NUOC');
+    expect(ecomDb.order_movements).toBe(0);
+    const skuAfterS2 = await getSkuDbState('S-NUOC');
     expect(skuAfterS2.balance).toMatchObject({ h: 10, r: 4, q: 0, d: 0, available: 6 });
 
     // Đổi sang Kho kiểm tra nhìn thấy đơn thiếu 1 và thấy đúng mã đơn sỉ đã xác nhận
@@ -175,6 +191,7 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
 
     await page.getByRole('button', { name: 'Chuyển sang Đang soạn (Packing)' }).click();
     await expect(page).toHaveURL(new RegExp(`/don-ban/${wholesaleOrderCode}\\?notice=packing$`));
+    expect((await getSkuDbState('S-NUOC')).balance).toMatchObject({ h: 10, r: 4, q: 0, d: 0, available: 6 });
 
     // Mở thêm tab 2 ở cùng trạng thái Packing để kiểm tra gửi lặp trên UI
     const secondTab = await page.context().newPage();
@@ -196,10 +213,15 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
     const shippedDb = await getOrderDbState(wholesaleOrderCode);
     expect(shippedDb.status).toBe('SHIPPED');
     expect(shippedDb.shipment_code).toBeTruthy();
+    expect(shippedDb.shipped_by_line).toEqual([4]);
     wholesaleShipmentCode = shippedDb.shipment_code;
 
-    const skuAfterShip = await getSkuDbState('M4-NUOC');
+    const skuAfterShip = await getSkuDbState('S-NUOC');
     expect(skuAfterShip.balance).toMatchObject({ h: 6, r: 0, q: 0, d: 0, available: 6 });
+    expect(skuAfterShip.movements.filter(m => m.movement_type === 'SHIP_OUT')).toEqual(expect.arrayContaining([
+      { movement_type: 'SHIP_OUT', balance_bucket: 'ON_HAND', qty_delta: -4, ref_type: 'SHIPMENT' },
+      { movement_type: 'SHIP_OUT', balance_bucket: 'RESERVED', qty_delta: -4, ref_type: 'SHIPMENT' },
+    ]));
 
     // Mở phiếu xuất, kiểm tra cảnh báo dưới ngưỡng (6 < 7) và đánh dấu giao thành công
     await page.getByRole('link', { name: wholesaleShipmentCode, exact: true }).first().click();
@@ -215,13 +237,14 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
 
     const completedDb = await getOrderDbState(wholesaleOrderCode);
     expect(completedDb.status).toBe('COMPLETED');
-    const skuAfterComplete = await getSkuDbState('M4-NUOC');
+    const skuAfterComplete = await getSkuDbState('S-NUOC');
     expect(skuAfterComplete.balance).toMatchObject({ h: 6, r: 0, q: 0, d: 0, available: 6 });
     expect(skuAfterComplete.movements).toHaveLength(4);
 
-    // Từ phiếu xuất bấm về nhật ký SKU M4-NUOC và kiểm tra lần vết đầy đủ
+    // Từ phiếu xuất bấm về nhật ký SKU rồi kiểm tra liên kết sau khi tải lại.
     await page.getByRole('link', { name: 'Xem nhật ký kho' }).click();
-    await expect(page).toHaveURL(/\/sku\/M4-NUOC#nhat-ky$/);
+    await expect(page).toHaveURL(/\/sku\/S-NUOC#nhat-ky$/);
+    await page.reload();
     await expect(page.getByText('Cảnh báo dưới ngưỡng nhập')).toBeVisible();
     await expect(page.getByRole('link', { name: wholesaleOrderCode, exact: true }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: wholesaleInvoiceCode, exact: true }).first()).toBeVisible();
@@ -237,7 +260,7 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
       `/don-ban/${wholesaleOrderCode}`,
       `/hoa-don/${wholesaleInvoiceCode}`,
       `/phieu-xuat/${wholesaleShipmentCode}`,
-      '/sku/M4-NUOC',
+      '/sku/S-NUOC',
     ]) {
       await page.goto(url);
       await noOverflow(page);
@@ -255,3 +278,46 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
   }));
   expect(errors).toEqual([]);
 });
+
+for (const { sku, confirm } of [{ sku: 'M4-NUOC', confirm: true }, { sku: 'M4-THRESH', confirm: false }]) {
+  test(`M4 cảnh báo theo DB sau tải lại: ${confirm ? 'đã xác nhận' : 'Draft đã đủ hàng'}`, async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Vai trò demo').selectOption('SALES');
+    await page.getByRole('link', { name: 'Tạo đơn bán' }).click();
+    const unit = page.getByLabel('Sản phẩm & quy cách (dòng 1)');
+    await unit.selectOption((await unit.locator('option', { hasText: new RegExp(`^${sku} · .* — Chai`) }).getAttribute('value'))!);
+    await page.getByLabel('Số lượng (dòng 1)').fill('11');
+    await page.getByRole('button', { name: 'Lưu và xác nhận' }).click();
+    await expect(page).toHaveURL(/\/don-ban\/SO-\d+\?shortage=1$/);
+    const originalUrl = page.url();
+    const code = await page.getByRole('heading', { level: 1 }).innerText();
+    const shortage = page.getByRole('alert').filter({ hasText: 'Đơn nháp đang thiếu tồn khả dụng' });
+    await page.reload();
+    await expect(shortage).toContainText(/cần 11 chai, khả dụng 10 → thiếu 1 chai/i);
+
+    const editor = await page.context().newPage();
+    try {
+      await editor.goto(originalUrl);
+      await editor.getByLabel('Số lượng (dòng 1)').fill('10');
+      await editor.getByRole('button', { name: confirm ? 'Lưu và xác nhận' : 'Cập nhật Draft' }).click();
+      await expect(editor).toHaveURL(confirm ? /notice=confirmed$/ : /notice=saved$/);
+      await page.reload();
+      await expect(page).toHaveURL(originalUrl);
+      await expect(shortage).toHaveCount(0);
+      const stored = await getOrderDbState(code);
+      if (confirm) {
+        expect(stored).toMatchObject({ status: 'CONFIRMED', invoice_status: 'ISSUED', holds_by_line: [10] });
+        expect(Number(stored.invoice_total)).toBe(100000);
+        await expect(page.getByRole('link', { name: stored.invoice_code, exact: true }).first()).toBeVisible();
+        await expect(page.getByText('Đã xác nhận', { exact: true }).first()).toBeVisible();
+      } else {
+        expect(stored).toMatchObject({ status: 'DRAFT', invoice_code: null, order_movements: 0 });
+        await expect(page.getByText('Nháp', { exact: true }).first()).toBeVisible();
+        await expect(page.getByText('Chưa cấp invoice (chỉ lập khi xác nhận)')).toBeVisible();
+      }
+      console.log(`PASS cảnh báo sau reload: ${code} ${stored.status}, invoice=${stored.invoice_code ?? 'không có'}`);
+    } finally {
+      await editor.close();
+    }
+  });
+}
