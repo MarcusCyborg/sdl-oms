@@ -9,19 +9,23 @@ import {
   StartPackingButton,
 } from '@/components/order-actions';
 import { OrderForm } from '@/components/order-form';
+import { ReplenishOrderButton } from '@/components/returns-damage-actions';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
 import { getOrderFormOptions, getSalesOrder } from '@/lib/data';
 import {
   bucketLabels,
   channelLabel,
   currency,
+  damageUrl,
   dateTime,
   invoiceLabels,
   invoiceUrl,
   movementLabels,
   needsReorder,
   orderLabels,
+  poCreateUrl,
   qty,
+  returnUrl,
   shipmentUrl,
   signed,
   skuUrl,
@@ -38,11 +42,14 @@ const noticeMap: Record<string, { variant: 'ok' | 'warn'; title: string; text: s
   completed: { variant: 'ok', title: 'Đã đánh dấu giao thành công', text: 'Đơn chuyển sang Hoàn tất (Completed) và không thay đổi số dư tồn kho.' },
   cancelled: { variant: 'warn', title: 'Đã hủy đơn hàng', text: 'Đơn đã được hủy trước bàn giao.' },
   'already-cancelled': { variant: 'warn', title: 'Đơn đã được hủy trước đó', text: 'Hệ thống không nhả giữ lần hai và giữ nguyên lịch sử chứng từ.' },
+  replenished: { variant: 'ok', title: 'Đã giữ bù đủ tồn cho đơn hàng', text: 'Toàn bộ dòng hàng đã đủ lượng giữ và sẵn sàng bàn giao; không cấp invoice mới.' },
+  'replenished-partial': { variant: 'warn', title: 'Đã giữ bù một phần lượng thiếu', text: 'Một phần dòng vẫn còn thiếu giữ do hàng khả dụng chưa đủ; chưa thể bàn giao.' },
+  'already-replenished': { variant: 'warn', title: 'Đơn đã giữ đủ tồn trước đó', text: 'Không giữ vượt nhu cầu từng dòng bán.' },
 };
 
 function orderStatusVariant(status: string): 'ok' | 'warn' | 'danger' | 'neutral' {
   if (status === 'CONFIRMED' || status === 'SHIPPED' || status === 'COMPLETED') return 'ok';
-  if (status === 'PACKING') return 'warn';
+  if (status === 'PACKING' || status === 'RETURNED') return 'warn';
   if (status === 'CANCELLED') return 'danger';
   return 'neutral';
 }
@@ -112,6 +119,38 @@ export default async function OrderDetailPage({
           </div>
         )}
 
+        {order.reservationShortages.length > 0 && (
+          <div className="banner banner-warn" role="alert">
+            <TriangleAlert size={18} aria-hidden="true" />
+            <div>
+              <strong>Đơn đang thiếu giữ — bị chặn bàn giao vận chuyển</strong>
+              <span>Một hoặc nhiều dòng bị nhả giữ do cách ly hàng hỏng trong kho. Invoice gốc vẫn giữ nguyên; chỉ được xuất khi mọi dòng đã giữ bù đủ:</span>
+              <ul className="banner-list">
+                {order.reservationShortages.map(s => {
+                  const unit = unitLabel(s.baseUnit);
+                  return (
+                    <li key={s.lineId}>
+                      <Link href={skuUrl(s.sku)} className="text-link code">{s.sku}</Link> (Dòng <span className="code">{s.lineId}</span>):
+                      {' '}đã giữ {qty(s.reservedQty)}/{qty(s.baseQty)} {unit} → <strong>còn thiếu {qty(s.shortageQty)} {unit}</strong>
+                      {s.causes.length > 0 && (
+                        <>
+                          {' '}· Nguyên nhân:{' '}
+                          {s.causes.map((c, idx) => (
+                            <span key={`${c.damage_code}-${idx}`}>
+                              {idx > 0 ? ', ' : ''}
+                              <Link href={damageUrl(c.damage_code)} className="text-link code">{c.damage_code}</Link> ({c.reason}, nhả {qty(c.released_qty)} {unit})
+                            </span>
+                          ))}
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        )}
+
         {reorderAlerts.length > 0 && (
           <div className="banner banner-warn" role="status">
             <TriangleAlert size={18} aria-hidden="true" />
@@ -170,6 +209,16 @@ export default async function OrderDetailPage({
                 )}
               </dd>
             </div>
+            {order.salesReturn && (
+              <div>
+                <dt>Phiếu trả hàng</dt>
+                <dd>
+                  <Link href={returnUrl(order.salesReturn.return_code)} className="text-link code">{order.salesReturn.return_code}</Link>
+                  {' · '}
+                  <span className="secondary">{dateTime(order.salesReturn.created_at)}</span>
+                </dd>
+              </div>
+            )}
           </dl>
         </Panel>
 
@@ -190,11 +239,15 @@ export default async function OrderDetailPage({
               {order.lines.map(line => {
                 const base = unitLabel(line.base_unit);
                 const lineSubtotal = Number(line.price_per_input_unit) * line.input_qty;
+                const lineShortage = (order.status === 'CONFIRMED' || order.status === 'PACKING')
+                  ? Math.max(0, line.base_qty - line.reserved_line_qty)
+                  : 0;
                 return (
                   <tr key={line.id}>
                     <th scope="row">
                       <Link href={skuUrl(line.sku)} className="text-link code">{line.sku}</Link>
                       <small className="cell-sub">{line.product_name}</small>
+                      <small className="cell-sub code">Dòng: {line.id}</small>
                     </th>
                     <td data-label="Số đặt">{qty(line.input_qty)} {line.unit_name}</td>
                     <td data-label="Quy đổi cơ sở"><strong>{qty(line.base_qty)} {base}</strong></td>
@@ -204,6 +257,9 @@ export default async function OrderDetailPage({
                       <strong className={line.reserved_line_qty > 0 ? 'positive' : 'secondary'}>
                         {qty(line.reserved_line_qty)} {base}
                       </strong>
+                      {lineShortage > 0 && (
+                        <small className="cell-sub warning-text">Thiếu {qty(lineShortage)} {base}</small>
+                      )}
                     </td>
                     {order.status === 'DRAFT' && (
                       <td data-label="Khả dụng SKU">
@@ -244,6 +300,32 @@ export default async function OrderDetailPage({
                 })),
               }}
             />
+          </Panel>
+        )}
+
+        {role === 'WAREHOUSE' && order.reservationShortages.length > 0 && (
+          <Panel
+            title="Giữ bù phần thiếu cho đơn"
+            intro="Sau khi nhập hàng tốt vào kho (V > 0), Kho bấm giữ bù để bổ sung RESERVE / R+ theo từng dòng thiếu."
+          >
+            <div className="panel-body" style={{ display: 'grid', gap: 12 }}>
+              <ReplenishOrderButton orderId={order.id} />
+              {order.reservationShortages.some(s => s.availableNow < s.shortageQty) && (
+                <div className="inline-actions">
+                  {order.reservationShortages
+                    .filter(s => s.availableNow < s.shortageQty)
+                    .map(s => (
+                      <Link
+                        key={s.lineId}
+                        href={`${poCreateUrl}?sku=${encodeURIComponent(s.sku)}&reason=shortage`}
+                        className="text-link"
+                      >
+                        Đề nghị mua bù {s.sku}
+                      </Link>
+                    ))}
+                </div>
+              )}
+            </div>
           </Panel>
         )}
 
@@ -303,9 +385,14 @@ export default async function OrderDetailPage({
                     <td data-label="Chứng từ">
                       {m.ref_type === 'SHIPMENT' ? (
                         <Link href={shipmentUrl(m.ref_code)} className="text-link code">{m.ref_code}</Link>
+                      ) : m.ref_type === 'DAMAGE_RECORD' && m.ref_code ? (
+                        <Link href={damageUrl(m.ref_code)} className="text-link code">{m.ref_code}</Link>
+                      ) : m.ref_type === 'SALES_RETURN' && m.ref_code ? (
+                        <Link href={returnUrl(m.ref_code)} className="text-link code">{m.ref_code}</Link>
                       ) : (
                         <span className="code">{m.ref_code}</span>
                       )}
+                      {m.sales_order_item_id && <small className="cell-sub code">Dòng: {m.sales_order_item_id}</small>}
                     </td>
                     <td data-label="Biến động"><strong className={m.qty_delta > 0 ? 'positive' : ''}>{signed(m.qty_delta)} {unitLabel(m.base_unit)}</strong></td>
                     <td data-label="Ghi nhận">{dateTime(m.created_at)}<small className="cell-sub">{m.actor}</small></td>

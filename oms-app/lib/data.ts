@@ -60,14 +60,38 @@ type Movement = {
   qty_delta: number;
   balance_bucket: keyof typeof bucketLabels;
   ref_type: string;
+  sales_order_item_id: string | null;
   receipt_code: string | null;
   order_code: string | null;
   shipment_code: string | null;
+  damage_code: string | null;
+  return_code: string | null;
   actor: string;
   created_at: Date;
 };
 
 type Unit = { unit_name: string; base_qty_per_unit: number; catalogue_price: string };
+
+export type ProductDamageLink = {
+  damage_code: string;
+  qty_base: number;
+  reason: string;
+  status: string;
+  reported_by_name: string;
+  approved_by_name: string | null;
+  created_at: Date;
+  resolved_at: Date | null;
+};
+
+export type ProductReturnLink = {
+  return_code: string;
+  shipment_code: string;
+  order_code: string;
+  sellable_qty: number;
+  damaged_qty: number;
+  damaged_written_off_at: Date | null;
+  created_at: Date;
+};
 
 export type ProductOrderLink = {
   order_code: string;
@@ -110,14 +134,16 @@ export async function getProduct(sku: string) {
       [product.id],
     );
     const { rows: movements } = await client.query<Movement>(
-      `SELECT m.id, m.movement_type, m.qty_delta, m.balance_bucket, m.ref_type,
-         gr.receipt_code, so.order_code, shp.shipment_code,
+      `SELECT m.id, m.movement_type, m.qty_delta, m.balance_bucket, m.ref_type, m.sales_order_item_id,
+         gr.receipt_code, so.order_code, shp.shipment_code, dmg.damage_code, sr.return_code,
          u.full_name AS actor, m.created_at
        FROM stock_movements m
        JOIN users u ON u.id = m.created_by
        LEFT JOIN goods_receipts gr ON m.ref_type = 'GOODS_RECEIPT' AND gr.id = m.ref_id
        LEFT JOIN sales_orders so ON m.ref_type = 'SALES_ORDER' AND so.id = m.ref_id
        LEFT JOIN shipments shp ON m.ref_type = 'SHIPMENT' AND shp.id = m.ref_id
+       LEFT JOIN damage_records dmg ON m.ref_type = 'DAMAGE_RECORD' AND dmg.id = m.ref_id
+       LEFT JOIN sales_returns sr ON m.ref_type = 'SALES_RETURN' AND sr.id = m.ref_id
        WHERE m.product_id = $1
        ORDER BY m.created_at DESC, m.id`,
       [product.id],
@@ -161,8 +187,36 @@ export async function getProduct(sku: string) {
        ORDER BY po.created_at DESC, po.po_code DESC`,
       [product.id],
     );
+    const { rows: damageLinks } = await client.query<ProductDamageLink>(
+      `SELECT dmg.damage_code, dmg.qty_base, dmg.reason, dmg.status,
+         rep.full_name AS reported_by_name, app.full_name AS approved_by_name,
+         dmg.created_at, dmg.resolved_at
+       FROM damage_records dmg
+       JOIN users rep ON rep.id = dmg.reported_by
+       LEFT JOIN users app ON app.id = dmg.approved_by
+       WHERE dmg.product_id = $1
+       ORDER BY dmg.created_at DESC, dmg.damage_code DESC`,
+      [product.id],
+    );
+    const { rows: returnLinks } = await client.query<ProductReturnLink>(
+      `SELECT sr.return_code, shp.shipment_code, so.order_code,
+         SUM(sri.sellable_base_qty)::integer AS sellable_qty,
+         SUM(sri.damaged_base_qty)::integer AS damaged_qty,
+         sr.damaged_written_off_at, sr.created_at
+       FROM sales_return_items sri
+       JOIN sales_returns sr ON sr.id = sri.sales_return_id
+       JOIN shipments shp ON shp.id = sr.shipment_id
+       JOIN sales_orders so ON so.id = shp.sales_order_id
+       JOIN shipment_items si ON si.id = sri.shipment_item_id
+       JOIN sales_order_items soi ON soi.id = si.sales_order_item_id
+       JOIN product_units pu ON pu.id = soi.product_unit_id
+       WHERE pu.product_id = $1
+       GROUP BY sr.id, shp.shipment_code, so.order_code
+       ORDER BY sr.created_at DESC, sr.return_code DESC`,
+      [product.id],
+    );
     await client.query('COMMIT');
-    return { ...product, units, movements, orderLinks, purchaseLinks };
+    return { ...product, units, movements, orderLinks, purchaseLinks, damageLinks, returnLinks };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -537,20 +591,24 @@ export type OrderSummary = {
   invoice_code: string | null;
   invoice_status: string | null;
   shipment_code: string | null;
+  return_code: string | null;
   has_shortage: boolean;
+  has_reservation_shortage: boolean;
   created_at: Date;
 };
 
 export async function listOrders(role: Role) {
   const { rows } = await db().query<OrderSummary>(
     `SELECT o.id, o.order_code, o.status, c.name AS customer, o.channel, o.external_order_ref, o.total_amount,
-       inv.invoice_code, inv.status AS invoice_status, shp.shipment_code,
+       inv.invoice_code, inv.status AS invoice_status, shp.shipment_code, sr.return_code,
        COALESCE(draft_check.has_shortage, false) AS has_shortage,
+       COALESCE(res_check.has_reservation_shortage, false) AS has_reservation_shortage,
        o.created_at
      FROM sales_orders o
      JOIN customers c ON c.id = o.customer_id
      LEFT JOIN invoices inv ON inv.sales_order_id = o.id
      LEFT JOIN shipments shp ON shp.sales_order_id = o.id
+     LEFT JOIN sales_returns sr ON sr.shipment_id = shp.id
      LEFT JOIN LATERAL (
        SELECT EXISTS (
          SELECT 1
@@ -562,6 +620,18 @@ export async function listOrders(role: Role) {
          HAVING SUM(soi.base_qty) > (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)
        ) AS has_shortage
      ) draft_check ON o.status = 'DRAFT'
+     LEFT JOIN LATERAL (
+       SELECT EXISTS (
+         SELECT 1
+         FROM sales_order_items soi
+         WHERE soi.sales_order_id = o.id
+           AND COALESCE((
+             SELECT SUM(sm.qty_delta)::integer
+             FROM stock_movements sm
+             WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'
+           ), 0) < soi.base_qty
+       ) AS has_reservation_shortage
+     ) res_check ON o.status IN ('CONFIRMED', 'PACKING')
      WHERE NOT $1::boolean OR o.status IN ('CONFIRMED', 'PACKING')
      ORDER BY o.created_at DESC, o.order_code DESC
      LIMIT 50`,
@@ -573,12 +643,14 @@ export async function listOrders(role: Role) {
 export async function listDispatchedOrders() {
   const { rows } = await db().query<OrderSummary>(
     `SELECT o.id, o.order_code, o.status, c.name AS customer, o.channel, o.external_order_ref, o.total_amount,
-       inv.invoice_code, inv.status AS invoice_status, shp.shipment_code, false AS has_shortage, o.created_at
+       inv.invoice_code, inv.status AS invoice_status, shp.shipment_code, sr.return_code,
+       false AS has_shortage, false AS has_reservation_shortage, o.created_at
      FROM sales_orders o
      JOIN customers c ON c.id = o.customer_id
      LEFT JOIN invoices inv ON inv.sales_order_id = o.id
      LEFT JOIN shipments shp ON shp.sales_order_id = o.id
-     WHERE o.status IN ('SHIPPED', 'COMPLETED')
+     LEFT JOIN sales_returns sr ON sr.shipment_id = shp.id
+     WHERE o.status IN ('SHIPPED', 'COMPLETED', 'RETURNED')
      ORDER BY o.created_at DESC, o.order_code DESC
      LIMIT 30`,
   );
@@ -790,6 +862,36 @@ export async function getSalesOrder(code: string) {
       [order.id],
     );
 
+    const { rows: [salesReturn] } = shipment
+      ? await client.query<{
+          id: string;
+          return_code: string;
+          created_at: Date;
+          damaged_written_off_at: Date | null;
+        }>(
+          'SELECT id, return_code, created_at, damaged_written_off_at FROM sales_returns WHERE shipment_id = $1',
+          [shipment.id],
+        )
+      : { rows: [] as Array<{ id: string; return_code: string; created_at: Date; damaged_written_off_at: Date | null }> };
+
+    const { rows: releaseCauses } = await client.query<{
+      sales_order_item_id: string;
+      damage_code: string;
+      reason: string;
+      released_qty: number;
+      created_at: Date;
+    }>(
+      `SELECT m.sales_order_item_id, dmg.damage_code, dmg.reason, (-m.qty_delta)::integer AS released_qty, m.created_at
+       FROM stock_movements m
+       JOIN damage_records dmg ON dmg.id = m.ref_id
+       JOIN sales_order_items soi ON soi.id = m.sales_order_item_id
+       WHERE soi.sales_order_id = $1
+         AND m.ref_type = 'DAMAGE_RECORD'
+         AND m.movement_type = 'RELEASE'
+       ORDER BY m.created_at DESC, m.id DESC`,
+      [order.id],
+    );
+
     const { rows: movements } = await client.query<{
       id: string;
       sku: string;
@@ -799,19 +901,33 @@ export async function getSalesOrder(code: string) {
       balance_bucket: keyof typeof bucketLabels;
       ref_type: string;
       ref_code: string;
+      sales_order_item_id: string | null;
       actor: string;
       created_at: Date;
     }>(
       `SELECT m.id, p.sku, p.base_unit, m.movement_type, m.qty_delta, m.balance_bucket, m.ref_type,
-         CASE WHEN m.ref_type = 'SALES_ORDER' THEN $2 ELSE $3 END AS ref_code,
+         CASE m.ref_type
+           WHEN 'SALES_ORDER' THEN $2
+           WHEN 'SHIPMENT' THEN $3
+           WHEN 'DAMAGE_RECORD' THEN COALESCE(dmg.damage_code, '')
+           WHEN 'SALES_RETURN' THEN COALESCE(sr.return_code, '')
+           ELSE ''
+         END AS ref_code,
+         m.sales_order_item_id,
          u.full_name AS actor, m.created_at
        FROM stock_movements m
        JOIN products p ON p.id = m.product_id
        JOIN users u ON u.id = m.created_by
+       LEFT JOIN damage_records dmg ON m.ref_type = 'DAMAGE_RECORD' AND dmg.id = m.ref_id
+       LEFT JOIN sales_returns sr ON m.ref_type = 'SALES_RETURN' AND sr.id = m.ref_id
        WHERE (m.ref_type = 'SALES_ORDER' AND m.ref_id = $1)
           OR ($4::uuid IS NOT NULL AND m.ref_type = 'SHIPMENT' AND m.ref_id = $4)
+          OR (m.ref_type = 'DAMAGE_RECORD' AND m.sales_order_item_id IN (
+            SELECT id FROM sales_order_items WHERE sales_order_id = $1
+          ))
+          OR ($5::uuid IS NOT NULL AND m.ref_type = 'SALES_RETURN' AND m.ref_id = $5)
        ORDER BY m.created_at DESC, m.id`,
-      [order.id, order.order_code, shipment?.shipment_code ?? '', shipment?.id ?? null],
+      [order.id, order.order_code, shipment?.shipment_code ?? '', shipment?.id ?? null, salesReturn?.id ?? null],
     );
 
     await client.query('COMMIT');
@@ -831,12 +947,31 @@ export async function getSalesOrder(code: string) {
       }
     }
 
+    const reservationShortages =
+      order.status === 'CONFIRMED' || order.status === 'PACKING'
+        ? lines
+            .filter(l => l.reserved_line_qty < l.base_qty)
+            .map(l => ({
+              lineId: l.id,
+              sku: l.sku,
+              productName: l.product_name,
+              baseUnit: l.base_unit,
+              baseQty: l.base_qty,
+              reservedQty: l.reserved_line_qty,
+              shortageQty: l.base_qty - l.reserved_line_qty,
+              availableNow: l.available_now,
+              causes: releaseCauses.filter(c => c.sales_order_item_id === l.id),
+            }))
+        : [];
+
     return {
       ...order,
       lines,
       skuShortages,
+      reservationShortages,
       invoice: invoice ?? null,
       shipment: shipment ?? null,
+      salesReturn: salesReturn ?? null,
       movements,
     };
   } catch (error) {
@@ -983,12 +1118,479 @@ export async function getShipment(code: string) {
       [shipment.id],
     );
 
+    const { rows: [salesReturn] } = await client.query<{
+      id: string;
+      return_code: string;
+      created_at: Date;
+      processed_by_name: string;
+      damaged_written_off_at: Date | null;
+      total_sellable: number;
+      total_damaged: number;
+    }>(
+      `SELECT sr.id, sr.return_code, sr.created_at, u.full_name AS processed_by_name,
+         sr.damaged_written_off_at,
+         COALESCE(SUM(sri.sellable_base_qty), 0)::integer AS total_sellable,
+         COALESCE(SUM(sri.damaged_base_qty), 0)::integer AS total_damaged
+       FROM sales_returns sr
+       JOIN users u ON u.id = sr.processed_by
+       LEFT JOIN sales_return_items sri ON sri.sales_return_id = sr.id
+       WHERE sr.shipment_id = $1
+       GROUP BY sr.id, u.full_name`,
+      [shipment.id],
+    );
+
     await client.query('COMMIT');
-    return { ...shipment, lines, movements };
+    return { ...shipment, lines, movements, salesReturn: salesReturn ?? null };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
   }
+}
+
+export type DamageFormOption = {
+  id: string;
+  sku: string;
+  name: string;
+  base_unit: string;
+  on_hand: number;
+  reserved: number;
+  quarantine: number;
+  available: number;
+  max_quarantine: number;
+};
+
+export async function getDamageFormOptions() {
+  const { rows } = await db().query<DamageFormOption>(
+    `SELECT p.id, p.sku, p.name, p.base_unit,
+       b.on_hand_qty AS on_hand,
+       b.reserved_qty AS reserved,
+       b.quarantine_qty AS quarantine,
+       (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)::integer AS available,
+       (b.on_hand_qty - b.quarantine_qty)::integer AS max_quarantine
+     FROM products p
+     JOIN inventory_balances b ON b.product_id = p.id
+     WHERE p.is_active = true
+     ORDER BY p.sku`,
+  );
+  return rows;
+}
+
+export type DamageRecordSummary = {
+  id: string;
+  damage_code: string;
+  sku: string;
+  product_name: string;
+  base_unit: string;
+  qty_base: number;
+  reason: string;
+  status: string;
+  reported_by_name: string;
+  approved_by_name: string | null;
+  created_at: Date;
+  resolved_at: Date | null;
+  affected_orders: number;
+};
+
+export async function listDamageRecords() {
+  const { rows } = await db().query<DamageRecordSummary>(
+    `SELECT dmg.id, dmg.damage_code, p.sku, p.name AS product_name, p.base_unit,
+       dmg.qty_base, dmg.reason, dmg.status,
+       rep.full_name AS reported_by_name, app.full_name AS approved_by_name,
+       dmg.created_at, dmg.resolved_at,
+       (SELECT count(DISTINCT soi.sales_order_id)::integer
+        FROM stock_movements m
+        JOIN sales_order_items soi ON soi.id = m.sales_order_item_id
+        WHERE m.ref_type = 'DAMAGE_RECORD' AND m.ref_id = dmg.id AND m.movement_type = 'RELEASE') AS affected_orders
+     FROM damage_records dmg
+     JOIN products p ON p.id = dmg.product_id
+     JOIN users rep ON rep.id = dmg.reported_by
+     LEFT JOIN users app ON app.id = dmg.approved_by
+     ORDER BY dmg.created_at DESC, dmg.damage_code DESC
+     LIMIT 100`,
+  );
+  return rows;
+}
+
+export async function getDamageRecord(code: string) {
+  const client = await db().connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const { rows: [record] } = await client.query<{
+      id: string;
+      damage_code: string;
+      product_id: string;
+      sku: string;
+      product_name: string;
+      base_unit: string;
+      qty_base: number;
+      reason: string;
+      status: string;
+      resolution_note: string | null;
+      reported_by_name: string;
+      approved_by_name: string | null;
+      created_at: Date;
+      resolved_at: Date | null;
+      on_hand: number;
+      reserved: number;
+      quarantine: number;
+      returned_damaged: number;
+      available: number;
+    }>(
+      `SELECT dmg.id, dmg.damage_code, dmg.product_id, p.sku, p.name AS product_name, p.base_unit,
+         dmg.qty_base, dmg.reason, dmg.status, dmg.resolution_note,
+         rep.full_name AS reported_by_name, app.full_name AS approved_by_name,
+         dmg.created_at, dmg.resolved_at,
+         b.on_hand_qty AS on_hand, b.reserved_qty AS reserved,
+         b.quarantine_qty AS quarantine, b.returned_damaged_qty AS returned_damaged,
+         (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)::integer AS available
+       FROM damage_records dmg
+       JOIN products p ON p.id = dmg.product_id
+       JOIN inventory_balances b ON b.product_id = p.id
+       JOIN users rep ON rep.id = dmg.reported_by
+       LEFT JOIN users app ON app.id = dmg.approved_by
+       WHERE lower(dmg.damage_code) = lower($1)`,
+      [code],
+    );
+    if (!record) {
+      await client.query('COMMIT');
+      return null;
+    }
+
+    const { rows: affectedLines } = await client.query<{
+      sales_order_item_id: string;
+      order_code: string;
+      order_status: string;
+      customer_name: string;
+      ordered_base_qty: number;
+      released_by_damage: number;
+      current_reserved_qty: number;
+      shortage_now: number | null;
+    }>(
+      `SELECT soi.id AS sales_order_item_id, so.order_code, so.status AS order_status,
+         c.name AS customer_name, soi.base_qty AS ordered_base_qty,
+         SUM(-m.qty_delta)::integer AS released_by_damage,
+         COALESCE((
+           SELECT SUM(sm.qty_delta)::integer
+           FROM stock_movements sm
+           WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'
+         ), 0) AS current_reserved_qty,
+         CASE WHEN so.status IN ('CONFIRMED', 'PACKING') THEN GREATEST(soi.base_qty - COALESCE((
+           SELECT SUM(sm.qty_delta)::integer
+           FROM stock_movements sm
+           WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'
+         ), 0), 0)::integer END AS shortage_now
+       FROM stock_movements m
+       JOIN sales_order_items soi ON soi.id = m.sales_order_item_id
+       JOIN sales_orders so ON so.id = soi.sales_order_id
+       JOIN customers c ON c.id = so.customer_id
+       WHERE m.ref_type = 'DAMAGE_RECORD' AND m.ref_id = $1 AND m.movement_type = 'RELEASE'
+       GROUP BY soi.id, so.order_code, so.status, c.name, soi.base_qty
+       ORDER BY so.order_code, soi.id`,
+      [record.id],
+    );
+
+    const { rows: movements } = await client.query<{
+      id: string;
+      movement_type: string;
+      qty_delta: number;
+      balance_bucket: keyof typeof bucketLabels;
+      sales_order_item_id: string | null;
+      order_code: string | null;
+      actor: string;
+      created_at: Date;
+    }>(
+      `SELECT m.id, m.movement_type, m.qty_delta, m.balance_bucket, m.sales_order_item_id,
+         so.order_code, u.full_name AS actor, m.created_at
+       FROM stock_movements m
+       JOIN users u ON u.id = m.created_by
+       LEFT JOIN sales_order_items soi ON soi.id = m.sales_order_item_id
+       LEFT JOIN sales_orders so ON so.id = soi.sales_order_id
+       WHERE m.ref_type = 'DAMAGE_RECORD' AND m.ref_id = $1
+       ORDER BY m.created_at ASC, m.id ASC`,
+      [record.id],
+    );
+
+    await client.query('COMMIT');
+    return { ...record, affectedLines, movements };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export type SalesReturnSummary = {
+  id: string;
+  return_code: string;
+  shipment_code: string;
+  order_code: string;
+  customer_name: string;
+  processed_by_name: string;
+  created_at: Date;
+  total_sellable: number;
+  total_damaged: number;
+  damaged_written_off_at: Date | null;
+  damaged_written_off_by_name: string | null;
+};
+
+export async function listSalesReturns() {
+  const { rows } = await db().query<SalesReturnSummary>(
+    `SELECT sr.id, sr.return_code, shp.shipment_code, so.order_code, c.name AS customer_name,
+       proc_u.full_name AS processed_by_name, sr.created_at,
+       COALESCE(SUM(sri.sellable_base_qty), 0)::integer AS total_sellable,
+       COALESCE(SUM(sri.damaged_base_qty), 0)::integer AS total_damaged,
+       sr.damaged_written_off_at,
+       wo_u.full_name AS damaged_written_off_by_name
+     FROM sales_returns sr
+     JOIN shipments shp ON shp.id = sr.shipment_id
+     JOIN sales_orders so ON so.id = shp.sales_order_id
+     JOIN customers c ON c.id = so.customer_id
+     JOIN users proc_u ON proc_u.id = sr.processed_by
+     LEFT JOIN users wo_u ON wo_u.id = sr.damaged_written_off_by
+     LEFT JOIN sales_return_items sri ON sri.sales_return_id = sr.id
+     GROUP BY sr.id, shp.shipment_code, so.order_code, c.name, proc_u.full_name, wo_u.full_name
+     ORDER BY sr.created_at DESC, sr.return_code DESC
+     LIMIT 100`,
+  );
+  return rows;
+}
+
+export async function getSalesReturn(code: string) {
+  const client = await db().connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const { rows: [header] } = await client.query<{
+      id: string;
+      return_code: string;
+      status: string;
+      note: string | null;
+      created_at: Date;
+      processed_by_name: string;
+      shipment_id: string;
+      shipment_code: string;
+      sales_order_id: string;
+      order_code: string;
+      order_status: string;
+      channel: string;
+      external_order_ref: string | null;
+      customer_name: string;
+      invoice_code: string | null;
+      invoice_status: string | null;
+      invoice_total: string | null;
+      damaged_written_off_at: Date | null;
+      damaged_written_off_by_name: string | null;
+      damaged_write_off_note: string | null;
+    }>(
+      `SELECT sr.id, sr.return_code, sr.status, sr.note, sr.created_at,
+         proc_u.full_name AS processed_by_name,
+         shp.id AS shipment_id, shp.shipment_code,
+         so.id AS sales_order_id, so.order_code, so.status AS order_status,
+         so.channel, so.external_order_ref, c.name AS customer_name,
+         inv.invoice_code, inv.status AS invoice_status, inv.total_amount AS invoice_total,
+         sr.damaged_written_off_at, wo_u.full_name AS damaged_written_off_by_name,
+         sr.damaged_write_off_note
+       FROM sales_returns sr
+       JOIN users proc_u ON proc_u.id = sr.processed_by
+       LEFT JOIN users wo_u ON wo_u.id = sr.damaged_written_off_by
+       JOIN shipments shp ON shp.id = sr.shipment_id
+       JOIN sales_orders so ON so.id = shp.sales_order_id
+       JOIN customers c ON c.id = so.customer_id
+       LEFT JOIN invoices inv ON inv.sales_order_id = so.id
+       WHERE lower(sr.return_code) = lower($1)`,
+      [code],
+    );
+    if (!header) {
+      await client.query('COMMIT');
+      return null;
+    }
+
+    const { rows: lines } = await client.query<{
+      id: string;
+      shipment_item_id: string;
+      sales_order_item_id: string;
+      sku: string;
+      product_name: string;
+      base_unit: string;
+      shipped_base_qty: number;
+      sellable_base_qty: number;
+      damaged_base_qty: number;
+      reason: string | null;
+    }>(
+      `SELECT sri.id, sri.shipment_item_id, si.sales_order_item_id,
+         p.sku, p.name AS product_name, p.base_unit, si.shipped_base_qty,
+         sri.sellable_base_qty, sri.damaged_base_qty, sri.reason
+       FROM sales_return_items sri
+       JOIN shipment_items si ON si.id = sri.shipment_item_id
+       JOIN sales_order_items soi ON soi.id = si.sales_order_item_id
+       JOIN product_units pu ON pu.id = soi.product_unit_id
+       JOIN products p ON p.id = pu.product_id
+       WHERE sri.sales_return_id = $1
+       ORDER BY p.sku, sri.id`,
+      [header.id],
+    );
+
+    const { rows: damagedSummaryBySku } = await client.query<{
+      product_id: string;
+      sku: string;
+      product_name: string;
+      base_unit: string;
+      damaged_on_return: number;
+      written_off_on_return: number;
+      remaining_on_return: number;
+      sku_returned_damaged_now: number;
+      sku_on_hand_now: number;
+      sku_available_now: number;
+    }>(
+      `SELECT p.id AS product_id, p.sku, p.name AS product_name, p.base_unit,
+         SUM(sri.damaged_base_qty)::integer AS damaged_on_return,
+         COALESCE((
+           SELECT SUM(-m.qty_delta)::integer
+           FROM stock_movements m
+           WHERE m.ref_type = 'SALES_RETURN' AND m.ref_id = $1
+             AND m.product_id = p.id AND m.movement_type = 'WRITE_OFF'
+             AND m.balance_bucket = 'RETURNED_DAMAGED'
+         ), 0) AS written_off_on_return,
+         GREATEST(SUM(sri.damaged_base_qty)::integer - COALESCE((
+           SELECT SUM(-m.qty_delta)::integer
+           FROM stock_movements m
+           WHERE m.ref_type = 'SALES_RETURN' AND m.ref_id = $1
+             AND m.product_id = p.id AND m.movement_type = 'WRITE_OFF'
+             AND m.balance_bucket = 'RETURNED_DAMAGED'
+         ), 0), 0)::integer AS remaining_on_return,
+         b.returned_damaged_qty AS sku_returned_damaged_now,
+         b.on_hand_qty AS sku_on_hand_now,
+         (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)::integer AS sku_available_now
+       FROM sales_return_items sri
+       JOIN shipment_items si ON si.id = sri.shipment_item_id
+       JOIN sales_order_items soi ON soi.id = si.sales_order_item_id
+       JOIN product_units pu ON pu.id = soi.product_unit_id
+       JOIN products p ON p.id = pu.product_id
+       JOIN inventory_balances b ON b.product_id = p.id
+       WHERE sri.sales_return_id = $1 AND sri.damaged_base_qty > 0
+       GROUP BY p.id, p.sku, p.name, p.base_unit, b.returned_damaged_qty, b.on_hand_qty, b.quarantine_qty, b.reserved_qty
+       ORDER BY p.sku`,
+      [header.id],
+    );
+
+    const { rows: movements } = await client.query<{
+      id: string;
+      sku: string;
+      base_unit: string;
+      movement_type: string;
+      qty_delta: number;
+      balance_bucket: keyof typeof bucketLabels;
+      actor: string;
+      created_at: Date;
+    }>(
+      `SELECT m.id, p.sku, p.base_unit, m.movement_type, m.qty_delta, m.balance_bucket,
+         u.full_name AS actor, m.created_at
+       FROM stock_movements m
+       JOIN products p ON p.id = m.product_id
+       JOIN users u ON u.id = m.created_by
+       WHERE m.ref_type = 'SALES_RETURN' AND m.ref_id = $1
+       ORDER BY m.created_at ASC, m.id ASC`,
+      [header.id],
+    );
+
+    await client.query('COMMIT');
+    return { ...header, lines, damagedSummaryBySku, movements };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export type BlockedOrderLineRow = {
+  order_code: string;
+  order_status: string;
+  sales_order_item_id: string;
+  sku: string;
+  product_name: string;
+  base_unit: string;
+  base_qty: number;
+  reserved_qty: number;
+  shortage_qty: number;
+  available_now: number;
+  damage_codes: string[];
+};
+
+export async function listReservationBlockedOrders() {
+  const { rows } = await db().query<BlockedOrderLineRow>(
+    `SELECT so.order_code, so.status AS order_status, soi.id AS sales_order_item_id,
+       p.sku, p.name AS product_name, p.base_unit, soi.base_qty,
+       COALESCE(res.qty, 0)::integer AS reserved_qty,
+       (soi.base_qty - COALESCE(res.qty, 0))::integer AS shortage_qty,
+       (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)::integer AS available_now,
+       COALESCE(dmg_links.codes, '{}') AS damage_codes
+     FROM sales_order_items soi
+     JOIN sales_orders so ON so.id = soi.sales_order_id
+     JOIN product_units pu ON pu.id = soi.product_unit_id
+     JOIN products p ON p.id = pu.product_id
+     JOIN inventory_balances b ON b.product_id = p.id
+     LEFT JOIN LATERAL (
+       SELECT COALESCE(SUM(sm.qty_delta), 0)::integer AS qty
+       FROM stock_movements sm
+       WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'
+     ) res ON true
+     LEFT JOIN LATERAL (
+       SELECT array_agg(DISTINCT dmg.damage_code ORDER BY dmg.damage_code) AS codes
+       FROM stock_movements sm
+       JOIN damage_records dmg ON dmg.id = sm.ref_id
+       WHERE sm.sales_order_item_id = soi.id AND sm.ref_type = 'DAMAGE_RECORD' AND sm.movement_type = 'RELEASE'
+     ) dmg_links ON true
+     WHERE so.status IN ('CONFIRMED', 'PACKING')
+       AND COALESCE(res.qty, 0) < soi.base_qty
+     ORDER BY so.confirmed_at ASC NULLS LAST, so.order_code ASC, p.sku ASC`,
+  );
+  return rows;
+}
+
+export type PendingExceptionQueue = {
+  pendingDamageRecords: DamageRecordSummary[];
+  pendingReturnWriteOffs: SalesReturnSummary[];
+};
+
+export async function listPendingExceptionApprovals(): Promise<PendingExceptionQueue> {
+  const [{ rows: pendingDamageRecords }, { rows: pendingReturnWriteOffs }] = await Promise.all([
+    db().query<DamageRecordSummary>(
+      `SELECT dmg.id, dmg.damage_code, p.sku, p.name AS product_name, p.base_unit,
+         dmg.qty_base, dmg.reason, dmg.status,
+         rep.full_name AS reported_by_name, app.full_name AS approved_by_name,
+         dmg.created_at, dmg.resolved_at,
+         (SELECT count(DISTINCT soi.sales_order_id)::integer
+          FROM stock_movements m
+          JOIN sales_order_items soi ON soi.id = m.sales_order_item_id
+          WHERE m.ref_type = 'DAMAGE_RECORD' AND m.ref_id = dmg.id AND m.movement_type = 'RELEASE') AS affected_orders
+       FROM damage_records dmg
+       JOIN products p ON p.id = dmg.product_id
+       JOIN users rep ON rep.id = dmg.reported_by
+       LEFT JOIN users app ON app.id = dmg.approved_by
+       WHERE dmg.status = 'QUARANTINED'
+       ORDER BY dmg.created_at ASC, dmg.damage_code ASC`,
+    ),
+    db().query<SalesReturnSummary>(
+      `SELECT sr.id, sr.return_code, shp.shipment_code, so.order_code, c.name AS customer_name,
+         proc_u.full_name AS processed_by_name, sr.created_at,
+         COALESCE(SUM(sri.sellable_base_qty), 0)::integer AS total_sellable,
+         COALESCE(SUM(sri.damaged_base_qty), 0)::integer AS total_damaged,
+         sr.damaged_written_off_at,
+         NULL::text AS damaged_written_off_by_name
+       FROM sales_returns sr
+       JOIN shipments shp ON shp.id = sr.shipment_id
+       JOIN sales_orders so ON so.id = shp.sales_order_id
+       JOIN customers c ON c.id = so.customer_id
+       JOIN users proc_u ON proc_u.id = sr.processed_by
+       JOIN sales_return_items sri ON sri.sales_return_id = sr.id
+       WHERE sr.damaged_written_off_at IS NULL
+       GROUP BY sr.id, shp.shipment_code, so.order_code, c.name, proc_u.full_name
+       HAVING COALESCE(SUM(sri.damaged_base_qty), 0) > 0
+       ORDER BY sr.created_at ASC, sr.return_code ASC`,
+    ),
+  ]);
+  return { pendingDamageRecords, pendingReturnWriteOffs };
 }

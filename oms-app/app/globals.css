@@ -162,6 +162,7 @@ svg { display: inline-block; flex: none; vertical-align: middle; }
 .line-card { display: grid; grid-template-columns: minmax(0, 2fr) 105px 145px auto; gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--line-weak); border-radius: 10px; background: #fafcfb; }
 .po-line-card { display: grid; grid-template-columns: minmax(0, 2.2fr) 130px auto; gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--line-weak); border-radius: 10px; background: #fafcfb; }
 .receipt-line-card { display: grid; grid-template-columns: minmax(0, 1.5fr) 180px 140px; gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--line-weak); border-radius: 10px; background: #fafcfb; }
+.return-line-card { display: grid; grid-template-columns: minmax(0, 1.6fr) 130px 130px minmax(0, 1.2fr); gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--line-weak); border-radius: 10px; background: #fafcfb; }
 .line-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--muted); }
 .actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
 .summary-total { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
@@ -190,7 +191,7 @@ svg { display: inline-block; flex: none; vertical-align: middle; }
   .nav-link { justify-content: center; flex: 1; min-height: 42px; }
   .main { padding: 24px 16px 38px; }
   .page-head { margin-bottom: 19px; }
-  .form-grid, .line-card, .po-line-card, .receipt-line-card { grid-template-columns: 1fr; }
+  .form-grid, .line-card, .po-line-card, .receipt-line-card, .return-line-card { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 620px) {

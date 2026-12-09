@@ -33,7 +33,19 @@ const documentSequences = {
   SHP: 'shipment_code_seq',
   PO: 'purchase_order_code_seq',
   GR: 'goods_receipt_code_seq',
+  DMG: 'damage_record_code_seq',
+  RET: 'sales_return_code_seq',
 } as const;
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function assertUuid(value: string | undefined | null, label: string): string {
+  const trimmed = value?.trim() ?? '';
+  if (!uuidPattern.test(trimmed)) {
+    throw new OmsBusinessError('INVALID_INPUT', `${label} không hợp lệ.`);
+  }
+  return trimmed;
+}
 
 export async function nextDocumentCode(client: PoolClient, prefix: keyof typeof documentSequences) {
   const { rows: [{ suffix }] } = await client.query<{ suffix: string }>(

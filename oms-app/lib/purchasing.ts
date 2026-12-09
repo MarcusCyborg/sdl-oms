@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import { OmsBusinessError, nextDocumentCode, resolveActorUserId, withTransaction } from './oms-common.ts';
+import { OmsBusinessError, assertUuid, nextDocumentCode, resolveActorUserId, withTransaction } from './oms-common.ts';
 import { unitLabel } from './format.ts';
 import type { Role } from './roles';
 
@@ -41,16 +41,6 @@ export type ReceiveGoodsResult = {
   receiptId: string;
   receiptCode: string;
 };
-
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function assertUuid(value: string | undefined | null, label: string): string {
-  const trimmed = value?.trim() ?? '';
-  if (!uuidPattern.test(trimmed)) {
-    throw new OmsBusinessError('INVALID_INPUT', `${label} không hợp lệ.`);
-  }
-  return trimmed;
-}
 
 function normalizePurchaseOrderInput(input: PurchaseOrderInput) {
   const supplierId = assertUuid(input.supplierId, 'Nhà cung cấp');

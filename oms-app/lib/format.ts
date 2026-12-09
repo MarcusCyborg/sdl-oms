@@ -15,6 +15,11 @@ export const poCreateUrl = '/don-mua/tao';
 export const orderUrl = (code: string) => `/don-ban/${encodeURIComponent(code)}`;
 export const invoiceUrl = (code: string) => `/hoa-don/${encodeURIComponent(code)}`;
 export const shipmentUrl = (code: string) => `/phieu-xuat/${encodeURIComponent(code)}`;
+export const damageListUrl = '/hang-hong';
+export const damageCreateUrl = '/hang-hong/tao';
+export const damageUrl = (code: string) => `/hang-hong/${encodeURIComponent(code)}`;
+export const returnListUrl = '/phieu-tra';
+export const returnUrl = (code: string) => `/phieu-tra/${encodeURIComponent(code)}`;
 export const channelLabel = (channel: string) => (channel === 'WHOLESALE' ? 'Bán sỉ' : 'Đơn sàn');
 export const needsReorder = (onHand: number, quarantine: number, reorderPoint: number) => onHand - quarantine < reorderPoint;
 
@@ -36,6 +41,14 @@ export function poStatusVariant(status: string, approvedBy?: string | null, sent
   return 'neutral';
 }
 export const invoiceLabels: Record<string, string> = { ISSUED: 'Đã phát hành', VOID: 'Đã hủy (Void)' };
+export const damageLabels: Record<string, string> = {
+  QUARANTINED: 'Đang cách ly',
+  WRITTEN_OFF: 'Đã duyệt hủy',
+  RELEASED: 'Đã giải phóng',
+};
+export const returnLabels: Record<string, string> = {
+  PROCESSED: 'Đã ghi nhận trả',
+};
 export const movementLabels: Record<string, string> = {
   STOCK_IN: 'Nhập kho',
   RESERVE: 'Giữ hàng',

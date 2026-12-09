@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ClipboardList, Layers3, PackagePlus, PackageSearch, ReceiptText, Warehouse } from 'lucide-react';
+import { AlertTriangle, ClipboardList, Layers3, PackagePlus, PackageSearch, ReceiptText, Warehouse } from 'lucide-react';
 import { roles, type Role } from '@/lib/roles';
 
 export function Navigation({ role }: { role: Role }) {
@@ -13,6 +13,7 @@ export function Navigation({ role }: { role: Role }) {
     { href: '/don-mua', label: 'Đơn mua', active: /^\/don-mua(\/|$)/.test(path), icon: PackagePlus },
     { href: '/phieu-nhap', label: 'Phiếu nhập', active: /^\/phieu-nhap(\/|$)/.test(path), icon: ReceiptText },
     { href: '/don-ban', label: role === 'WAREHOUSE' ? 'Hàng chờ soạn' : 'Đơn bán', active: /^\/(don-ban|hoa-don|phieu-xuat)(\/|$)/.test(path), icon: ClipboardList },
+    { href: '/hang-hong', label: 'Hàng hỏng & trả', active: /^\/(hang-hong|phieu-tra)(\/|$)/.test(path), icon: AlertTriangle },
   ];
   if (role === 'SALES') {
     [links[1], links[3]] = [links[3], links[1]];
