@@ -27,7 +27,7 @@ export function PageHead({
   </header>;
 }
 
-export function Status({ children, variant = 'ok' }: { children: ReactNode; variant?: 'ok' | 'warn' | 'neutral' }) {
+export function Status({ children, variant = 'ok' }: { children: ReactNode; variant?: 'ok' | 'warn' | 'danger' | 'neutral' }) {
   return <span className={`status ${variant}`}><span className="status-dot" aria-hidden="true" />{children}</span>;
 }
 

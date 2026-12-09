@@ -2,20 +2,22 @@ import Form from 'next/form';
 import Link from 'next/link';
 import { ArrowRight, CircleAlert, CircleCheck, ClipboardList, Plus, Search, Truck } from 'lucide-react';
 import { Empty, PageHead, Panel, ProductMark, ReceiptList, Status } from '@/components/ui';
-import { findProducts, listReceipts, listReorderAlerts, listShortageDrafts } from '@/lib/data';
-import { currency, needsReorder, qty, receiptUrl, skuUrl, unitLabel } from '@/lib/format';
+import { findProducts, listPurchaseOrders, listReceipts, listReorderAlerts, listShortageDrafts } from '@/lib/data';
+import { currency, dateTime, needsReorder, poCreateUrl, poUrl, qty, receiptUrl, skuUrl, unitLabel } from '@/lib/format';
 import { roles } from '@/lib/roles';
 import { getRole } from '@/lib/session';
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const [role, params] = await Promise.all([getRole(), searchParams]);
   const query = typeof params.q === 'string' ? params.q.trim().slice(0, 100) : '';
-  const [products, receipts, reorderAlerts, shortageDrafts] = await Promise.all([
+  const [products, receipts, reorderAlerts, shortageDrafts, purchaseOrders] = await Promise.all([
     findProducts(query),
     listReceipts(3),
     role === 'WAREHOUSE' || role === 'MANAGER' ? listReorderAlerts() : Promise.resolve([]),
     listShortageDrafts(),
+    role === 'MANAGER' ? listPurchaseOrders() : Promise.resolve([]),
   ]);
+  const pendingApprovals = purchaseOrders.filter(po => po.status === 'PENDING_APPROVAL' && !po.approved_by);
   const mismatches = products.filter(x => x.mismatch).length;
   const matchIcon = mismatches ? <CircleAlert size={22} aria-hidden="true" /> : <CircleCheck size={22} aria-hidden="true" />;
   const warehouse = role === 'WAREHOUSE';
@@ -25,7 +27,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
     <PageHead
       title={roles[role].title}
       description={roles[role].intro}
-      action={sales ? <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link> : undefined}
+      action={
+        sales ? (
+          <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link>
+        ) : warehouse ? (
+          <Link href={poCreateUrl} className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đề nghị mua</Link>
+        ) : undefined
+      }
     />
     <div className="home-stack">
       <Panel title={sales ? 'Sản phẩm đang bán' : 'Số dư theo SKU'} intro={sales ? 'Đơn giá và lượng có thể bán theo từng mã.' : 'Chọn một SKU để xem bốn loại số dư và nhật ký.'}
@@ -68,10 +76,28 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
         </Empty>}
       </Panel>
 
+      {role === 'MANAGER' && pendingApprovals.length > 0 && (
+        <Panel title="Hàng đợi duyệt đề nghị mua (PO)" intro="Đơn mua Kho đã trình, chờ Quản lý duyệt hoặc trả sửa.">
+          <table className="data-table stack-table">
+            <thead><tr><th scope="col">Mã PO</th><th scope="col">Nhà cung cấp</th><th scope="col">Lý do mua</th><th scope="col">Tổng đặt</th><th scope="col">Ngày lập</th><th scope="col"><span className="sr-only">Duyệt</span></th></tr></thead>
+            <tbody>{pendingApprovals.map(po => (
+              <tr key={po.id}>
+                <th scope="row"><Link href={poUrl(po.po_code)} className="text-link code">{po.po_code}</Link></th>
+                <td data-label="Nhà cung cấp">{po.supplier_name}</td>
+                <td data-label="Lý do mua">{po.reason ?? <span className="secondary">—</span>}</td>
+                <td data-label="Tổng đặt"><strong>{qty(po.ordered_total)}</strong> ({po.line_count} dòng)</td>
+                <td data-label="Ngày lập">{dateTime(po.created_at)}</td>
+                <td className="open-cell"><Link href={poUrl(po.po_code)} className="text-link">Xem &amp; duyệt</Link></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </Panel>
+      )}
+
       {(warehouse || role === 'MANAGER') && reorderAlerts.length > 0 && (
         <Panel title="Cảnh báo dưới ngưỡng nhập" intro="Xét theo tồn thực tế có thể dùng trong kho (H − Q < ngưỡng SKU).">
           <table className="data-table stack-table">
-            <thead><tr><th scope="col">Sản phẩm / SKU</th><th scope="col">H − Q</th><th scope="col">Ngưỡng</th><th scope="col">Đang về</th><th scope="col">Trạng thái</th></tr></thead>
+            <thead><tr><th scope="col">Sản phẩm / SKU</th><th scope="col">H − Q</th><th scope="col">Ngưỡng</th><th scope="col">Đang về</th><th scope="col">Trạng thái</th>{warehouse && <th scope="col"><span className="sr-only">Đề nghị mua</span></th>}</tr></thead>
             <tbody>{reorderAlerts.map(item => {
               const unit = unitLabel(item.base_unit);
               const net = item.on_hand - item.quarantine;
@@ -81,6 +107,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
                 <td data-label="Ngưỡng">{qty(item.reorder_point)} {unit}</td>
                 <td data-label="Đang về">{qty(item.incoming)} {unit}</td>
                 <td data-label="Trạng thái"><Status variant="warn">Cần đặt thêm</Status></td>
+                {warehouse && (
+                  <td className="open-cell">
+                    <Link href={`${poCreateUrl}?sku=${encodeURIComponent(item.sku)}&reason=reorder`} className="text-link">Đề nghị mua bù</Link>
+                  </td>
+                )}
               </tr>;
             })}</tbody>
           </table>

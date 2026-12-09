@@ -24,7 +24,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ code: 
       <PageHead
         title={invoice.invoice_code}
         description={`Hóa đơn bán hàng (chỉ đọc) · Đơn ${invoice.order_code}`}
-        tag={<Status variant={invoice.status === 'ISSUED' ? 'ok' : 'neutral'}>{invoiceLabels[invoice.status] ?? invoice.status}</Status>}
+        tag={<Status variant={invoice.status === 'ISSUED' ? 'ok' : 'danger'}>{invoiceLabels[invoice.status] ?? invoice.status}</Status>}
         back={{ href: orderUrl(invoice.order_code), label: `Đơn ${invoice.order_code}` }}
       />
       <div className="detail-stack">
@@ -37,6 +37,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ code: 
             <div><dt>Địa chỉ xuất hóa đơn</dt><dd>{invoice.bill_to_address}</dd></div>
             <div><dt>Địa chỉ giao hàng</dt><dd>{invoice.ship_to_address}</dd></div>
             <div><dt>Thời điểm phát hành</dt><dd>{dateTime(invoice.issued_at)}</dd></div>
+            {invoice.voided_at && (
+              <div><dt>Thời điểm hủy (Void)</dt><dd>{dateTime(invoice.voided_at)}</dd></div>
+            )}
             <div><dt>Tổng tiền</dt><dd><strong>{currency(invoice.total_amount)}</strong></dd></div>
             {invoice.shipment_code && (
               <div><dt>Phiếu xuất liên quan</dt><dd><Link href={shipmentUrl(invoice.shipment_code)} className="text-link code">{invoice.shipment_code}</Link></dd></div>

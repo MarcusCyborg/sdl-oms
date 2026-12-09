@@ -1,7 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CheckCircle2, Info, TriangleAlert } from 'lucide-react';
-import { CompleteOrderButton, ConfirmOrderButton, DispatchOrderForm, StartPackingButton } from '@/components/order-actions';
+import {
+  CancelOrderButton,
+  CompleteOrderButton,
+  ConfirmOrderButton,
+  DispatchOrderForm,
+  StartPackingButton,
+} from '@/components/order-actions';
 import { OrderForm } from '@/components/order-form';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
 import { getOrderFormOptions, getSalesOrder } from '@/lib/data';
@@ -30,11 +36,14 @@ const noticeMap: Record<string, { variant: 'ok' | 'warn'; title: string; text: s
   dispatched: { variant: 'ok', title: 'Đã bàn giao vận chuyển', text: 'Đã lập phiếu xuất kho và ghi giảm đồng thời tồn vật lý (H) và lượng giữ (R).' },
   'already-dispatched': { variant: 'warn', title: 'Đơn đã được bàn giao trước đó', text: 'Hệ thống giữ nguyên phiếu xuất hiện có và không trừ tồn lần hai.' },
   completed: { variant: 'ok', title: 'Đã đánh dấu giao thành công', text: 'Đơn chuyển sang Hoàn tất (Completed) và không thay đổi số dư tồn kho.' },
+  cancelled: { variant: 'warn', title: 'Đã hủy đơn hàng', text: 'Đơn chuyển sang Đã hủy; lượng đang giữ (nếu có) đã nhả về khả dụng và invoice gốc chuyển sang Void.' },
+  'already-cancelled': { variant: 'warn', title: 'Đơn đã được hủy trước đó', text: 'Hệ thống không nhả giữ lần hai và giữ nguyên lịch sử chứng từ.' },
 };
 
-function orderStatusVariant(status: string): 'ok' | 'warn' | 'neutral' {
+function orderStatusVariant(status: string): 'ok' | 'warn' | 'danger' | 'neutral' {
   if (status === 'CONFIRMED' || status === 'SHIPPED' || status === 'COMPLETED') return 'ok';
   if (status === 'PACKING') return 'warn';
+  if (status === 'CANCELLED') return 'danger';
   return 'neutral';
 }
 
@@ -130,7 +139,7 @@ export default async function OrderDetailPage({
                   <>
                     <Link href={invoiceUrl(order.invoice.invoice_code)} className="text-link code">{order.invoice.invoice_code}</Link>
                     {' · '}
-                    <Status variant={order.invoice.status === 'ISSUED' ? 'ok' : 'neutral'}>{invoiceLabels[order.invoice.status] ?? order.invoice.status}</Status>
+                    <Status variant={order.invoice.status === 'ISSUED' ? 'ok' : 'danger'}>{invoiceLabels[order.invoice.status] ?? order.invoice.status}</Status>
                     {' · '}
                     <strong>{currency(order.invoice.total_amount)}</strong>
                   </>
@@ -251,6 +260,14 @@ export default async function OrderDetailPage({
           <Panel title="Xác nhận giao thành công" intro="Chuyển trạng thái Hoàn tất (Completed) và giữ nguyên số dư tồn kho.">
             <div className="panel-body">
               <CompleteOrderButton orderId={order.id} />
+            </div>
+          </Panel>
+        )}
+
+        {role === 'SALES' && ['DRAFT', 'CONFIRMED', 'PACKING'].includes(order.status) && (
+          <Panel title="Hủy đơn trước xuất" intro="Hủy đơn khi khách hủy hoặc dừng giao trước khi Kho bàn giao vận chuyển.">
+            <div className="panel-body">
+              <CancelOrderButton orderId={order.id} status={order.status} />
             </div>
           </Panel>
         )}

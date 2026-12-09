@@ -1,8 +1,14 @@
 'use client';
 
-import { CheckCircle2, PackageCheck, Send, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, PackageCheck, Send, TriangleAlert, XCircle } from 'lucide-react';
 import { useActionState } from 'react';
-import { completeOrderAction, confirmOrderAction, dispatchOrderAction, startPackingAction } from '@/app/actions';
+import {
+  cancelOrderAction,
+  completeOrderAction,
+  confirmOrderAction,
+  dispatchOrderAction,
+  startPackingAction,
+} from '@/app/actions';
 import { qty, unitLabel } from '@/lib/format';
 
 export function ConfirmOrderButton({ orderId }: { orderId: string }) {
@@ -116,6 +122,33 @@ export function CompleteOrderButton({ orderId, shipmentCode }: { orderId: string
         <button type="submit" className="btn btn-primary" disabled={pending}>
           <CheckCircle2 size={16} aria-hidden="true" />
           {pending ? 'Đang cập nhật...' : 'Đánh dấu giao thành công'}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+export function CancelOrderButton({ orderId, status }: { orderId: string; status: string }) {
+  const [state, action, pending] = useActionState(cancelOrderAction, null);
+  const willRelease = status === 'CONFIRMED' || status === 'PACKING';
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      {state && !state.ok && (
+        <div className="banner banner-error" role="alert">
+          <TriangleAlert size={18} aria-hidden="true" />
+          <div><strong>Không thể hủy đơn</strong><span>{state.message}</span></div>
+        </div>
+      )}
+      <p className="secondary" style={{ fontSize: 13 }}>
+        {willRelease
+          ? 'Hủy đơn trước bàn giao sẽ nhả đúng phần đang giữ (R), giữ nguyên tồn vật lý (H) và chuyển invoice gốc sang Void (giữ nguyên mã).'
+          : 'Hủy đơn nháp chỉ đổi trạng thái sang Đã hủy, không sinh invoice hoặc biến động kho.'}
+      </p>
+      <form action={action}>
+        <input type="hidden" name="orderId" value={orderId} />
+        <button type="submit" className="btn btn-ghost" disabled={pending}>
+          <XCircle size={16} aria-hidden="true" />
+          {pending ? 'Đang hủy đơn...' : 'Hủy đơn hàng'}
         </button>
       </form>
     </div>

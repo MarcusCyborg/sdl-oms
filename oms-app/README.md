@@ -49,3 +49,18 @@ Lệnh dựng hai cluster PostgreSQL portable trong thư mục tạm, dùng cổ
 Runner gọi `db:migrate`, `db:seed`, `db:seed:m4`, `typecheck`, `build`, `db:verify`, `test:v0`, `test:m4:db` và `test:m4:ui`. V0 giữ giá 6.000 đ/chai, ngưỡng 3; chuỗi UI M4 dùng giá 10.000 đ/chai, ngưỡng 7 và chạy S1–S3 trên cùng DB. Playwright khởi động production build bằng URL DB đã xác minh cho đúng lượt thử và không dùng lại web server có sẵn. X1 và X2 chạy trên SKU riêng.
 
 `db:seed:m4`, `test:m4:db` và `test:m4:ui` cần `OMS_TEST_DB_IDENTITY` do bước dựng môi trường cấp; chúng từ chối khi thiếu định danh, host không phải loopback dạng số, hoặc khi đích không khớp. Test UI còn dùng cổng riêng từ runner (`OMS_TEST_WEB_PORT`). Dùng lệnh tổng ở trên thay vì chạy ba lệnh ghi với `.env.local` của demo.
+
+## Kiểm hồi quy và nghiệm thu M5 trên PostgreSQL riêng
+
+Chạy từ `oms-app` trên Windows x64 (sau `npm ci`, có Node.js 22.x và Microsoft Edge):
+
+```powershell
+Set-Location oms-app
+npm run test:m5:local
+```
+
+Một lệnh `npm run test:m5:local` thực hiện tuần tự trên các cluster PostgreSQL portable biệt lập trong thư mục tạm:
+- Kiểm tra bảo vệ DB thử cho `db:seed:m4`, `db:seed:m5`, `test:m4:db`, `test:m5:db`, `test:m4:ui`, `test:m5:ui` trên hai DB mồi.
+- Chạy `db:migrate`, `db:seed`, `typecheck`, `build`, `db:verify` và hồi quy `test:v0` (giữ `S-NUOC` giá 6.000 đ, ngưỡng 3).
+- Chạy tích hợp PostgreSQL `test:m4:db` (X1, X2, M4) và `test:m5:db` (C1, tranh khóa hủy/bàn giao, hủy trùng, P1–P3, nhận nhầm dòng PO, sai SKU đơn vị, quá lượng, gửi lại cùng phiếu nhận, rollback, đối chiếu sổ kho 0/0/0/0).
+- Chạy E2E trên production build (`test:m5:ui` qua Edge) với chuỗi liên tục **S1 → S2 → S3 → S4 → S5 trên cùng DB** (`S-NUOC` 10.000 đ, ngưỡng 7), **C1**, **P1 → P3**, truy vết SKU → phiếu nhập → PO và hiển thị màn hình hẹp 390×844, rồi đối chiếu chênh lệch từng bucket H/R/Q/D = 0.

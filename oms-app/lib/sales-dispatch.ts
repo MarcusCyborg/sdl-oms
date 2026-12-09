@@ -1,16 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
+import { OmsBusinessError, nextDocumentCode, resolveActorUserId, withTransaction } from './oms-common.ts';
 import type { Role } from './roles';
 
-export class OmsBusinessError extends Error {
-  code: string;
-  details?: unknown;
-  constructor(code: string, message: string, details?: unknown) {
-    super(message);
-    this.name = 'OmsBusinessError';
-    this.code = code;
-    this.details = details;
-  }
-}
+export { OmsBusinessError };
 
 export type OrderChannel = 'WHOLESALE' | 'ECOMMERCE';
 
@@ -52,43 +44,16 @@ export type DispatchResult = {
   reorderAlerts: Array<{ productId: string; sku: string; name: string; onHandMinusQuarantine: number; reorderPoint: number }>;
 };
 
-async function withTransaction<T>(pool: Pool, fn: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await fn(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-const documentSequences = {
-  SO: 'sales_order_code_seq',
-  INV: 'invoice_code_seq',
-  SHP: 'shipment_code_seq',
-} as const;
-
-async function nextDocumentCode(client: PoolClient, prefix: keyof typeof documentSequences) {
-  const { rows: [{ suffix }] } = await client.query<{ suffix: string }>(
-    'SELECT nextval($1::regclass)::text AS suffix',
-    [documentSequences[prefix]],
-  );
-  return `${prefix}-${suffix.padStart(4, '0')}`;
-}
-
-async function resolveActorUserId(client: PoolClient, role: Role): Promise<string> {
-  const { rows: [user] } = await client.query<{ id: string }>(
-    'SELECT id FROM users WHERE role = $1 ORDER BY email LIMIT 1',
-    [role],
-  );
-  if (!user) throw new OmsBusinessError('INVALID_INPUT', `Không tìm thấy tài khoản đại diện cho vai trò ${role}.`);
-  return user.id;
-}
+export type CancelOrderResult = {
+  ok: true;
+  alreadyCancelled: boolean;
+  orderId: string;
+  orderCode: string;
+  previousStatus: string;
+  invoiceCode: string | null;
+  invoiceStatus: string | null;
+  releasedByProduct: Array<{ productId: string; sku: string; releasedQty: number }>;
+};
 
 function normalizeDraftInput(input: DraftOrderInput) {
   if (input.channel !== 'WHOLESALE' && input.channel !== 'ECOMMERCE') {
@@ -605,5 +570,155 @@ export async function completeSalesOrder(pool: Pool, actorRole: Role, orderId: s
 
     await client.query("UPDATE sales_orders SET status = 'COMPLETED' WHERE id = $1", [order.id]);
     return { ok: true, alreadyCompleted: false, orderId: order.id, orderCode: order.order_code };
+  });
+}
+
+export async function cancelSalesOrder(pool: Pool, actorRole: Role, orderId: string): Promise<CancelOrderResult> {
+  if (actorRole !== 'SALES') {
+    throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Sales Staff mới được hủy đơn bán.');
+  }
+  if (!orderId?.trim()) {
+    throw new OmsBusinessError('INVALID_INPUT', 'Thiếu mã định danh đơn hàng.');
+  }
+
+  return withTransaction(pool, async (client) => {
+    const { rows: [order] } = await client.query<{ id: string; order_code: string; status: string }>(
+      'SELECT id, order_code, status FROM sales_orders WHERE id = $1 FOR UPDATE',
+      [orderId],
+    );
+    if (!order) throw new OmsBusinessError('NOT_FOUND', 'Không tìm thấy đơn bán.');
+
+    const { rows: [invoice] } = await client.query<{ id: string; invoice_code: string; status: string }>(
+      'SELECT id, invoice_code, status FROM invoices WHERE sales_order_id = $1 FOR UPDATE',
+      [order.id],
+    );
+
+    if (order.status === 'CANCELLED') {
+      return {
+        ok: true,
+        alreadyCancelled: true,
+        orderId: order.id,
+        orderCode: order.order_code,
+        previousStatus: 'CANCELLED',
+        invoiceCode: invoice?.invoice_code ?? null,
+        invoiceStatus: invoice?.status ?? null,
+        releasedByProduct: [],
+      };
+    }
+
+    const { rows: [existingShipment] } = await client.query<{ id: string }>(
+      'SELECT id FROM shipments WHERE sales_order_id = $1',
+      [order.id],
+    );
+    if (existingShipment || !['DRAFT', 'CONFIRMED', 'PACKING'].includes(order.status)) {
+      throw new OmsBusinessError(
+        'INVALID_STATUS',
+        'Đơn đã bàn giao vận chuyển hoặc hoàn tất không thể hủy trước xuất.',
+      );
+    }
+
+    if (order.status === 'DRAFT') {
+      await client.query("UPDATE sales_orders SET status = 'CANCELLED' WHERE id = $1", [order.id]);
+      return {
+        ok: true,
+        alreadyCancelled: false,
+        orderId: order.id,
+        orderCode: order.order_code,
+        previousStatus: 'DRAFT',
+        invoiceCode: null,
+        invoiceStatus: null,
+        releasedByProduct: [],
+      };
+    }
+
+    // Lock order lines and inventory balances in the exact same product_id order as confirm & dispatch
+    const { rows: lines } = await client.query<{
+      id: string;
+      product_id: string;
+      sku: string;
+      reserved_line_qty: number;
+    }>(
+      `SELECT soi.id, pu.product_id, p.sku,
+         COALESCE((SELECT SUM(sm.qty_delta)::integer FROM stock_movements sm
+           WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'), 0) AS reserved_line_qty
+       FROM sales_order_items soi
+       JOIN product_units pu ON pu.id = soi.product_unit_id
+       JOIN products p ON p.id = pu.product_id
+       WHERE soi.sales_order_id = $1
+       ORDER BY pu.product_id ASC, soi.id ASC`,
+      [order.id],
+    );
+
+    const productIds = [...new Set(lines.map(l => l.product_id))].sort();
+    const balanceMap = new Map<string, { reserved_qty: number }>();
+    if (productIds.length > 0) {
+      const { rows: balances } = await client.query<{ product_id: string; reserved_qty: number }>(
+        `SELECT product_id, reserved_qty
+         FROM inventory_balances
+         WHERE product_id = ANY($1::uuid[])
+         ORDER BY product_id ASC
+         FOR UPDATE`,
+        [productIds],
+      );
+      for (const b of balances) balanceMap.set(b.product_id, b);
+    }
+
+    const salesUserId = await resolveActorUserId(client, 'SALES');
+    const { rows: [{ cancelled_at: cancelledAt }] } = await client.query<{ cancelled_at: Date }>('SELECT now() AS cancelled_at');
+
+    const releaseByProduct = new Map<string, { sku: string; qty: number }>();
+    for (const line of lines) {
+      if (line.reserved_line_qty < 0) {
+        throw new OmsBusinessError('INVALID_LEDGER_STATE', `Lượng giữ của dòng ${line.sku} không hợp lệ.`);
+      }
+      if (line.reserved_line_qty === 0) continue;
+      await client.query(
+        `INSERT INTO stock_movements (product_id, movement_type, qty_delta, balance_bucket, ref_type, sales_order_item_id, ref_id, created_by, created_at)
+         VALUES ($1, 'RELEASE', $2, 'RESERVED', 'SALES_ORDER', $3, $4, $5, $6)`,
+        [line.product_id, -line.reserved_line_qty, line.id, order.id, salesUserId, cancelledAt],
+      );
+      const prev = releaseByProduct.get(line.product_id);
+      if (prev) prev.qty += line.reserved_line_qty;
+      else releaseByProduct.set(line.product_id, { sku: line.sku, qty: line.reserved_line_qty });
+    }
+
+    const releasedSummary: CancelOrderResult['releasedByProduct'] = [];
+    for (const productId of productIds) {
+      const rel = releaseByProduct.get(productId);
+      if (!rel || rel.qty === 0) continue;
+      const balance = balanceMap.get(productId);
+      if (!balance || balance.reserved_qty < rel.qty) {
+        throw new OmsBusinessError('INSUFFICIENT_RESERVATION', `Số dư đang giữ của ${rel.sku} không đủ để nhả giữ.`);
+      }
+      await client.query(
+        'UPDATE inventory_balances SET reserved_qty = reserved_qty - $2, updated_at = $3 WHERE product_id = $1',
+        [productId, rel.qty, cancelledAt],
+      );
+      releasedSummary.push({ productId, sku: rel.sku, releasedQty: rel.qty });
+    }
+
+    let finalInvoiceCode: string | null = invoice?.invoice_code ?? null;
+    let finalInvoiceStatus: string | null = invoice?.status ?? null;
+    if (invoice && invoice.status === 'ISSUED') {
+      const { rows: [voided] } = await client.query<{ invoice_code: string; status: string }>(
+        "UPDATE invoices SET status = 'VOID', voided_at = $2 WHERE id = $1 RETURNING invoice_code, status",
+        [invoice.id, cancelledAt],
+      );
+      finalInvoiceCode = voided.invoice_code;
+      finalInvoiceStatus = voided.status;
+    }
+
+    await client.query("UPDATE sales_orders SET status = 'CANCELLED' WHERE id = $1", [order.id]);
+
+    return {
+      ok: true,
+      alreadyCancelled: false,
+      orderId: order.id,
+      orderCode: order.order_code,
+      previousStatus: order.status,
+      invoiceCode: finalInvoiceCode,
+      invoiceStatus: finalInvoiceStatus,
+      releasedByProduct: releasedSummary,
+    };
   });
 }

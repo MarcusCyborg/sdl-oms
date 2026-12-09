@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ClipboardList, Layers3, PackageSearch, ReceiptText, Warehouse } from 'lucide-react';
+import { ClipboardList, Layers3, PackagePlus, PackageSearch, ReceiptText, Warehouse } from 'lucide-react';
 import { roles, type Role } from '@/lib/roles';
 
 export function Navigation({ role }: { role: Role }) {
@@ -10,10 +10,13 @@ export function Navigation({ role }: { role: Role }) {
   if (!path) return null;
   const links = [
     { href: '/', label: roles[role].nav, active: path === '/' || path.startsWith('/sku/'), icon: role === 'MANAGER' ? Layers3 : role === 'SALES' ? PackageSearch : Warehouse },
-    { href: '/phieu-nhap', label: 'Phiếu nhập', active: /^\/(phieu-nhap|don-mua)(\/|$)/.test(path), icon: ReceiptText },
+    { href: '/don-mua', label: 'Đơn mua', active: /^\/don-mua(\/|$)/.test(path), icon: PackagePlus },
+    { href: '/phieu-nhap', label: 'Phiếu nhập', active: /^\/phieu-nhap(\/|$)/.test(path), icon: ReceiptText },
     { href: '/don-ban', label: role === 'WAREHOUSE' ? 'Hàng chờ soạn' : 'Đơn bán', active: /^\/(don-ban|hoa-don|phieu-xuat)(\/|$)/.test(path), icon: ClipboardList },
   ];
-  if (role === 'SALES') [links[1], links[2]] = [links[2], links[1]];
+  if (role === 'SALES') {
+    [links[1], links[3]] = [links[3], links[1]];
+  }
   return <nav className="sidebar-nav" aria-label="Màn hình làm việc">
     <div className="nav-label">Nghiệp vụ</div>
     {links.map(({ icon: Icon, href, label, active }) => <Link className="nav-link" key={href} href={href} aria-current={active ? 'page' : undefined}>

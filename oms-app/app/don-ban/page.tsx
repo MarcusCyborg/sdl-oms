@@ -2,12 +2,13 @@ import Link from 'next/link';
 import { ArrowRight, Plus } from 'lucide-react';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
 import { listDispatchedOrders, listOrders, listShortageDrafts } from '@/lib/data';
-import { channelLabel, currency, dateTime, invoiceUrl, orderLabels, orderUrl, qty, shipmentUrl, unitLabel } from '@/lib/format';
+import { channelLabel, currency, dateTime, invoiceUrl, orderLabels, orderUrl, poCreateUrl, qty, shipmentUrl, unitLabel } from '@/lib/format';
 import { getRole } from '@/lib/session';
 
-function statusVariant(status: string): 'ok' | 'warn' | 'neutral' {
+function statusVariant(status: string): 'ok' | 'warn' | 'danger' | 'neutral' {
   if (status === 'CONFIRMED' || status === 'SHIPPED' || status === 'COMPLETED') return 'ok';
   if (status === 'PACKING') return 'warn';
+  if (status === 'CANCELLED') return 'danger';
   return 'neutral';
 }
 
@@ -57,7 +58,14 @@ export default async function OrdersPage() {
                   </th>
                   <td data-label="Khách hàng">{order.customer}</td>
                   <td data-label="Kênh">{channelLabel(order.channel)}</td>
-                  <td data-label="Trạng thái"><Status variant={statusVariant(order.status)}>{orderLabels[order.status] ?? order.status}</Status></td>
+                  <td data-label="Trạng thái">
+                    <Status variant={statusVariant(order.status)}>{orderLabels[order.status] ?? order.status}</Status>
+                    {order.status === 'DRAFT' && (
+                      <small className={order.has_shortage ? 'cell-sub warning-text' : 'cell-sub positive'}>
+                        {order.has_shortage ? 'Thiếu tồn khả dụng' : 'Đủ tồn · sẵn sàng xác nhận'}
+                      </small>
+                    )}
+                  </td>
                   <td data-label="Tổng tiền"><strong>{currency(order.total_amount)}</strong></td>
                   <td data-label="Chứng từ">
                     <div className="inline-actions">
@@ -85,6 +93,8 @@ export default async function OrdersPage() {
                 <th scope="col">Nhu cầu</th>
                 <th scope="col">Khả dụng</th>
                 <th scope="col">Thiếu</th>
+                <th scope="col">Đang về</th>
+                {warehouse && <th scope="col"><span className="sr-only">Mua bù</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -101,6 +111,17 @@ export default async function OrdersPage() {
                     <td data-label="Nhu cầu">{qty(row.demanded)} {unit}</td>
                     <td data-label="Khả dụng">{qty(row.available)} {unit}</td>
                     <td data-label="Thiếu"><Status variant="warn">Thiếu {qty(row.shortage)} {unit}</Status></td>
+                    <td data-label="Đang về">{qty(row.incoming)} {unit}</td>
+                    {warehouse && (
+                      <td className="open-cell">
+                        <Link
+                          href={`${poCreateUrl}?sku=${encodeURIComponent(row.sku)}&order=${encodeURIComponent(row.order_code)}&reason=shortage`}
+                          className="text-link"
+                        >
+                          Đề nghị mua bù
+                        </Link>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
