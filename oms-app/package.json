@@ -38,7 +38,9 @@
     "test:m6:local": "node scripts/test-m6-local.mjs",
     "test:reports:db": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/test-reports-db.mjs",
     "test:reports:ui": "playwright test --config playwright.reports.config.ts",
-    "test:reports:local": "node scripts/test-reports-local.mjs"
+    "test:reports:local": "node scripts/test-reports-local.mjs",
+    "test:exports:ui": "playwright test --config playwright.exports.config.ts",
+    "test:exports:local": "node scripts/test-exports-local.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "5.3.1",

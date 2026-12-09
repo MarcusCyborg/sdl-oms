@@ -1,7 +1,7 @@
 import Form from 'next/form';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Plus, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { Download, Plus, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { SectionTabsContainer, type TabItem } from '@/components/section-tabs';
 import { Empty, PageHead, Panel, ProductMark, Status } from '@/components/ui';
 import { getProduct } from '@/lib/data';
@@ -79,6 +79,12 @@ export default async function ProductPage({
     journalFilterDescParts.push(`bucket ${bucketLabels[filter.bucket]} (${filter.bucket})`);
   }
 
+  const skuExportParams = new URLSearchParams({ sku: product.sku });
+  if (filter.from) skuExportParams.set('from', filter.from);
+  if (filter.to) skuExportParams.set('to', filter.to);
+  if (filter.bucket) skuExportParams.set('bucket', filter.bucket);
+  const skuExportHref = `/ton-kho/xuat?${skuExportParams.toString()}`;
+
   const journalNode = (
     <div id="nhat-ky">
       <Panel
@@ -87,6 +93,14 @@ export default async function ProductPage({
           hasJournalFilter
             ? `Đang lọc nhật ký (${journalFilterDescParts.join(' · ')}, giờ VN). Bảng Đối chiếu sổ kho bên trên vẫn tính trên toàn lịch sử.`
             : 'Lần từ mỗi biến động đến chứng từ đã ghi nhận.'
+        }
+        action={
+          role === 'WAREHOUSE' || role === 'MANAGER' ? (
+            <a href={skuExportHref} download className="btn btn-secondary">
+              <Download size={16} aria-hidden="true" />
+              Xuất Excel (.xlsx)
+            </a>
+          ) : undefined
         }
       >
         <Form action={`${skuUrl(product.sku)}#nhat-ky`} className="filter-toolbar journal-filter-bar">

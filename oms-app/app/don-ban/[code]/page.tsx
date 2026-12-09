@@ -197,6 +197,12 @@ export default async function OrderDetailPage({
                     <Status variant={order.invoice.status === 'ISSUED' ? 'ok' : 'danger'}>{invoiceLabels[order.invoice.status] ?? order.invoice.status}</Status>
                     {' · '}
                     <strong>{currency(order.invoice.total_amount)}</strong>
+                    {role !== 'WAREHOUSE' && (
+                      <span className="inline-doc-links">
+                        <Link href={`${invoiceUrl(order.invoice.invoice_code)}?preview=1`} className="text-link">In / PDF</Link>
+                        <a href={`${invoiceUrl(order.invoice.invoice_code)}/xuat`} download className="text-link">Excel</a>
+                      </span>
+                    )}
                   </>
                 ) : (
                   <span className="secondary">Chưa cấp invoice (chỉ lập khi xác nhận)</span>
@@ -212,6 +218,10 @@ export default async function OrderDetailPage({
                     {' · '}
                     <span>{order.shipment.carrier_method}</span>
                     {order.shipment.tracking_code && <span className="code secondary"> ({order.shipment.tracking_code})</span>}
+                    <span className="inline-doc-links">
+                      <Link href={`${shipmentUrl(order.shipment.shipment_code)}?preview=1`} className="text-link">In phiếu</Link>
+                      <a href={`${shipmentUrl(order.shipment.shipment_code)}/xuat`} download className="text-link">Excel</a>
+                    </span>
                   </>
                 ) : (
                   <span className="secondary">Chưa có phiếu xuất</span>

@@ -494,10 +494,16 @@ export default async function ReportsPage({
           title={`Bảng đối soát Nhập–Xuất–Tồn (${qty(ledger.total)} SKU)`}
           intro="Chỉ tính tồn vật lý (ON_HAND). Bấm mã SKU để mở nhật ký kho đã lọc đúng kỳ và bucket ON_HAND."
           action={
-            <a href={`/bao-cao/xuat?${csvParams.toString()}`} className="btn btn-primary">
-              <Download size={16} aria-hidden="true" />
-              Xuất CSV
-            </a>
+            <div className="inline-actions">
+              <a href={`/bao-cao/xuat?${csvParams.toString()}`} download className="btn btn-secondary">
+                <Download size={16} aria-hidden="true" />
+                Xuất CSV
+              </a>
+              <a href={`/bao-cao/xuat?format=xlsx&${csvParams.toString()}`} download className="btn btn-primary">
+                <Download size={16} aria-hidden="true" />
+                Xuất Excel (.xlsx)
+              </a>
+            </div>
           }
         >
           <Form action="/bao-cao" className="filter-toolbar ledger-filter-form">

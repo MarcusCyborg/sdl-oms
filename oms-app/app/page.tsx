@@ -1,6 +1,6 @@
 import Form from 'next/form';
 import Link from 'next/link';
-import { ArrowRight, BarChart3, CircleAlert, CircleCheck, ClipboardList, Plus, Search, Truck } from 'lucide-react';
+import { ArrowRight, BarChart3, CircleAlert, CircleCheck, ClipboardList, Download, Plus, Search, Truck } from 'lucide-react';
 import { ManagerPeriodFilters } from '@/components/dashboard/manager-period-filters';
 import { OverviewKpiStrip, type KpiCardItem } from '@/components/overview-kpi-strip';
 import { OrdersTrendChart } from '@/components/reports/orders-trend-chart';
@@ -338,6 +338,13 @@ export default async function Home({
     ];
   }
 
+  const warehouseExportParams = new URLSearchParams();
+  if (query) warehouseExportParams.set('q', query);
+  if (mismatchOnly) warehouseExportParams.set('mismatch', '1');
+  const warehouseExportHref = warehouseExportParams.toString()
+    ? `/ton-kho/xuat?${warehouseExportParams.toString()}`
+    : '/ton-kho/xuat';
+
   const skuPanelNode = (
     <div id="sku-table" className="anchor-target">
       <Panel
@@ -350,13 +357,21 @@ export default async function Home({
               : 'Chọn một SKU để xem bốn loại số dư và nhật ký.'
         }
         action={
-          <Form action="/" className="search" role="search">
-            <label className="sr-only" htmlFor="sku-query">Tìm SKU hoặc tên sản phẩm, thương hiệu</label>
-            {mismatchOnly && <input type="hidden" name="mismatch" value="1" />}
-            <Search size={17} aria-hidden="true" />
-            <input key={query} id="sku-query" name="q" defaultValue={query} placeholder="Tìm SKU hoặc tên sản phẩm, thương hiệu" maxLength={100} />
-            <button type="submit">Tìm</button>
-          </Form>
+          <div className="panel-head-actions">
+            <Form action="/" className="search" role="search">
+              <label className="sr-only" htmlFor="sku-query">Tìm SKU hoặc tên sản phẩm, thương hiệu</label>
+              {mismatchOnly && <input type="hidden" name="mismatch" value="1" />}
+              <Search size={17} aria-hidden="true" />
+              <input key={query} id="sku-query" name="q" defaultValue={query} placeholder="Tìm SKU hoặc tên sản phẩm, thương hiệu" maxLength={100} />
+              <button type="submit">Tìm</button>
+            </Form>
+            {(warehouse || manager) && (
+              <a href={warehouseExportHref} download className="btn btn-secondary">
+                <Download size={16} aria-hidden="true" />
+                Xuất Excel kho (.xlsx)
+              </a>
+            )}
+          </div>
         }
       >
         {products.length ? (

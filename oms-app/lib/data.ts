@@ -364,19 +364,20 @@ export async function listReceipts(limit: number) {
   return rows;
 }
 
-type ReceiptLine = { id: string; product_id: string; sku: string; name: string; base_unit: string; unit_name: string; input_qty: number; received_base_qty: number };
+type ReceiptLine = { id: string; product_id: string; sku: string; name: string; base_unit: string; unit_name: string; base_qty_per_unit_snapshot: number; input_qty: number; received_base_qty: number };
 export async function getReceipt(code: string) {
   const client = await db().connect();
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    const { rows: [header] } = await client.query<Receipt & { id: string; actor: string; note: string | null; po_status: string; po_approved_by: string | null; po_sent_at: Date | null }>(
+    const { rows: [header] } = await client.query<Receipt & { id: string; actor: string; note: string | null; po_status: string; po_approved_by: string | null; po_approved_by_name: string | null; po_sent_at: Date | null }>(
       `SELECT gr.id, gr.receipt_code, gr.received_at, gr.note,
-         po.po_code, po.status AS po_status, po.approved_by AS po_approved_by, po.sent_at AS po_sent_at,
+         po.po_code, po.status AS po_status, po.approved_by AS po_approved_by, app_u.full_name AS po_approved_by_name, po.sent_at AS po_sent_at,
          s.name AS supplier, u.full_name AS actor
        FROM goods_receipts gr
        JOIN purchase_orders po ON po.id = gr.purchase_order_id
        JOIN suppliers s ON s.id = po.supplier_id
        JOIN users u ON u.id = gr.received_by
+       LEFT JOIN users app_u ON app_u.id = po.approved_by
        WHERE lower(gr.receipt_code) = lower($1)`,
       [code],
     );
@@ -385,7 +386,7 @@ export async function getReceipt(code: string) {
       return null;
     }
     const { rows: lines } = await client.query<ReceiptLine>(
-      `SELECT item.id, p.id AS product_id, p.sku, p.name, p.base_unit, pu.unit_name, item.input_qty, item.received_base_qty
+      `SELECT item.id, p.id AS product_id, p.sku, p.name, p.base_unit, pu.unit_name, item.base_qty_per_unit_snapshot, item.input_qty, item.received_base_qty
        FROM goods_receipt_items item
        JOIN product_units pu ON pu.id = item.received_unit_id
        JOIN products p ON p.id = pu.product_id
@@ -1076,16 +1077,19 @@ export async function getInvoice(code: string) {
     sales_order_id: string;
     order_code: string;
     order_status: string;
+    order_created_at: Date;
     channel: string;
     external_order_ref: string | null;
     customer_name: string;
+    customer_phone: string | null;
     ship_to_address: string;
     bill_to_address: string;
     shipment_code: string | null;
   }>(
     `SELECT inv.id, inv.invoice_code, inv.status, inv.total_amount, inv.issued_at, inv.voided_at,
-       so.id AS sales_order_id, so.order_code, so.status AS order_status, so.channel, so.external_order_ref,
-       c.name AS customer_name, so.ship_to_address, so.bill_to_address, shp.shipment_code
+       so.id AS sales_order_id, so.order_code, so.status AS order_status, so.created_at AS order_created_at,
+       so.channel, so.external_order_ref,
+       c.name AS customer_name, c.phone AS customer_phone, so.ship_to_address, so.bill_to_address, shp.shipment_code
      FROM invoices inv
      JOIN sales_orders so ON so.id = inv.sales_order_id
      JOIN customers c ON c.id = so.customer_id
@@ -1133,18 +1137,25 @@ export async function getShipment(code: string) {
       sales_order_id: string;
       order_code: string;
       order_status: string;
+      order_created_at: Date;
+      order_confirmed_at: Date | null;
+      order_created_by_name: string;
       channel: string;
       external_order_ref: string | null;
       customer_name: string;
       ship_to_address: string;
+      bill_to_address: string;
       invoice_code: string | null;
     }>(
       `SELECT s.id, s.shipment_code, s.carrier_method, s.tracking_code, s.dispatched_at, u.full_name AS dispatched_by_name,
-         so.id AS sales_order_id, so.order_code, so.status AS order_status, so.channel, so.external_order_ref,
-         c.name AS customer_name, so.ship_to_address, inv.invoice_code
+         so.id AS sales_order_id, so.order_code, so.status AS order_status, so.created_at AS order_created_at,
+         so.confirmed_at AS order_confirmed_at, cr_u.full_name AS order_created_by_name,
+         so.channel, so.external_order_ref,
+         c.name AS customer_name, so.ship_to_address, so.bill_to_address, inv.invoice_code
        FROM shipments s
        JOIN users u ON u.id = s.dispatched_by
        JOIN sales_orders so ON so.id = s.sales_order_id
+       JOIN users cr_u ON cr_u.id = so.created_by
        JOIN customers c ON c.id = so.customer_id
        LEFT JOIN invoices inv ON inv.sales_order_id = so.id
        WHERE lower(s.shipment_code) = lower($1)`,
@@ -1162,6 +1173,7 @@ export async function getShipment(code: string) {
       product_name: string;
       base_unit: string;
       unit_name: string;
+      base_qty_per_unit_snapshot: number;
       input_qty: number;
       shipped_base_qty: number;
       on_hand_now: number;
@@ -1169,7 +1181,7 @@ export async function getShipment(code: string) {
       reorder_point: number;
     }>(
       `SELECT si.id, si.sales_order_item_id, p.sku, p.name AS product_name, p.base_unit,
-         pu.unit_name, soi.input_qty, si.shipped_base_qty,
+         pu.unit_name, soi.base_qty_per_unit_snapshot, soi.input_qty, si.shipped_base_qty,
          b.on_hand_qty AS on_hand_now, b.quarantine_qty AS quarantine_now, p.reorder_point
        FROM shipment_items si
        JOIN sales_order_items soi ON soi.id = si.sales_order_item_id
