@@ -2,7 +2,7 @@ import Form from 'next/form';
 import Link from 'next/link';
 import { ArrowRight, CircleAlert, CircleCheck, ClipboardList, Plus, Search, Truck } from 'lucide-react';
 import { Empty, PageHead, Panel, ProductMark, ReceiptList, Status } from '@/components/ui';
-import { findProducts, listPurchaseOrders, listReceipts, listReorderAlerts, listShortageDrafts } from '@/lib/data';
+import { findProducts, listPendingPurchaseApprovals, listReceipts, listReorderAlerts, listShortageDrafts } from '@/lib/data';
 import { currency, dateTime, needsReorder, poCreateUrl, poUrl, qty, receiptUrl, skuUrl, unitLabel } from '@/lib/format';
 import { roles } from '@/lib/roles';
 import { getRole } from '@/lib/session';
@@ -10,14 +10,13 @@ import { getRole } from '@/lib/session';
 export default async function Home({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const [role, params] = await Promise.all([getRole(), searchParams]);
   const query = typeof params.q === 'string' ? params.q.trim().slice(0, 100) : '';
-  const [products, receipts, reorderAlerts, shortageDrafts, purchaseOrders] = await Promise.all([
+  const [products, receipts, reorderAlerts, shortageDrafts, pendingApprovals] = await Promise.all([
     findProducts(query),
     listReceipts(3),
     role === 'WAREHOUSE' || role === 'MANAGER' ? listReorderAlerts() : Promise.resolve([]),
     listShortageDrafts(),
-    role === 'MANAGER' ? listPurchaseOrders() : Promise.resolve([]),
+    role === 'MANAGER' ? listPendingPurchaseApprovals() : Promise.resolve([]),
   ]);
-  const pendingApprovals = purchaseOrders.filter(po => po.status === 'PENDING_APPROVAL' && !po.approved_by);
   const mismatches = products.filter(x => x.mismatch).length;
   const matchIcon = mismatches ? <CircleAlert size={22} aria-hidden="true" /> : <CircleCheck size={22} aria-hidden="true" />;
   const warehouse = role === 'WAREHOUSE';

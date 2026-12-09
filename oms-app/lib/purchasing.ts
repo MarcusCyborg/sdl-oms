@@ -26,6 +26,12 @@ export type GoodsReceiptInput = {
   items: GoodsReceiptLineInput[];
 };
 
+function receiptLineKeys(lines: GoodsReceiptLineInput[]) {
+  return lines.map(({ poItemId, receivedUnitId, inputQty }) =>
+    JSON.stringify([poItemId.toLowerCase(), receivedUnitId.toLowerCase(), inputQty]),
+  ).sort();
+}
+
 export type ReceiveGoodsResult = {
   ok: true;
   alreadyRecorded: boolean;
@@ -351,8 +357,8 @@ export async function receiveGoodsReceipt(
     throw new OmsBusinessError('INVALID_INPUT', 'Vui lòng nhập số lượng thực nhận cho ít nhất một dòng hàng.');
   }
   const lines = rawInput.items.map((item, idx) => {
-    const poItemId = assertUuid(item.poItemId, `Dòng PO thứ ${idx + 1}`);
-    const receivedUnitId = assertUuid(item.receivedUnitId, `Đơn vị nhận dòng ${idx + 1}`);
+    const poItemId = assertUuid(item.poItemId, `Dòng PO thứ ${idx + 1}`).toLowerCase();
+    const receivedUnitId = assertUuid(item.receivedUnitId, `Đơn vị nhận dòng ${idx + 1}`).toLowerCase();
     const inputQty = Number(item.inputQty);
     if (!Number.isSafeInteger(inputQty) || inputQty <= 0) {
       throw new OmsBusinessError('INVALID_INPUT', `Số thực nhận ở dòng ${idx + 1} phải là số nguyên dương.`);
@@ -378,13 +384,28 @@ export async function receiveGoodsReceipt(
         id: string;
         receipt_code: string;
         purchase_order_id: string;
+        note: string | null;
       }>(
-        'SELECT id, receipt_code, purchase_order_id FROM goods_receipts WHERE idempotency_key = $1',
+        'SELECT id, receipt_code, purchase_order_id, note FROM goods_receipts WHERE idempotency_key = $1',
         [idempotencyKey],
       );
       if (existing) {
         if (existing.purchase_order_id !== po.id) {
           throw new OmsBusinessError('INVALID_INPUT', 'Mã lần nhận đã gắn với đơn mua khác.');
+        }
+        const { rows: recordedLines } = await client.query<GoodsReceiptLineInput>(
+          `SELECT po_item_id AS "poItemId", received_unit_id AS "receivedUnitId", input_qty AS "inputQty"
+           FROM goods_receipt_items WHERE goods_receipt_id = $1`,
+          [existing.id],
+        );
+        const recordedKeys = receiptLineKeys(recordedLines);
+        const submittedKeys = receiptLineKeys(lines);
+        if (existing.note !== note || recordedKeys.length !== submittedKeys.length ||
+            recordedKeys.some((key, i) => key !== submittedKeys[i])) {
+          throw new OmsBusinessError(
+            'RECEIPT_REPLAY_CONFLICT',
+            `Mã lần nhận đã dùng cho phiếu ${existing.receipt_code} với nội dung khác. Tải lại đơn mua trước khi ghi đợt mới.`,
+          );
         }
         return {
           ok: true,

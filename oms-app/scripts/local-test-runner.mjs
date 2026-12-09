@@ -91,8 +91,8 @@ export function createIsolatedRunner(prefix) {
     }
   }
 
-  function npm(script, env, rejection) {
-    const child = spawnSync(process.execPath, [process.env.npm_execpath, 'run', script], {
+  function npm(script, env, rejection, args = []) {
+    const child = spawnSync(process.execPath, [process.env.npm_execpath, 'run', script, ...args], {
       env, windowsHide: true, stdio: rejection ? 'pipe' : 'inherit', encoding: 'utf8', timeout: 180000,
     });
     if (rejection) {

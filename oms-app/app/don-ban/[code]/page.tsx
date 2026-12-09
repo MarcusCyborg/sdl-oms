@@ -36,7 +36,7 @@ const noticeMap: Record<string, { variant: 'ok' | 'warn'; title: string; text: s
   dispatched: { variant: 'ok', title: 'Đã bàn giao vận chuyển', text: 'Đã lập phiếu xuất kho và ghi giảm đồng thời tồn vật lý (H) và lượng giữ (R).' },
   'already-dispatched': { variant: 'warn', title: 'Đơn đã được bàn giao trước đó', text: 'Hệ thống giữ nguyên phiếu xuất hiện có và không trừ tồn lần hai.' },
   completed: { variant: 'ok', title: 'Đã đánh dấu giao thành công', text: 'Đơn chuyển sang Hoàn tất (Completed) và không thay đổi số dư tồn kho.' },
-  cancelled: { variant: 'warn', title: 'Đã hủy đơn hàng', text: 'Đơn chuyển sang Đã hủy; lượng đang giữ (nếu có) đã nhả về khả dụng và invoice gốc chuyển sang Void.' },
+  cancelled: { variant: 'warn', title: 'Đã hủy đơn hàng', text: 'Đơn đã được hủy trước bàn giao.' },
   'already-cancelled': { variant: 'warn', title: 'Đơn đã được hủy trước đó', text: 'Hệ thống không nhả giữ lần hai và giữ nguyên lịch sử chứng từ.' },
 };
 
@@ -59,7 +59,14 @@ export default async function OrderDetailPage({
   if (!order) notFound();
 
   const noticeKey = typeof query.notice === 'string' ? query.notice : undefined;
-  const notice = noticeKey ? noticeMap[noticeKey] : undefined;
+  const notice = noticeKey === 'cancelled'
+    ? order.status === 'CANCELLED' ? {
+      ...noticeMap.cancelled,
+      text: order.invoice?.status === 'VOID'
+        ? 'Lượng còn giữ đã được nhả về khả dụng; invoice gốc đã chuyển sang Void.'
+        : 'Đơn chưa phát hành invoice.',
+    } : undefined
+    : noticeKey ? noticeMap[noticeKey] : undefined;
   const canEditDraft = role === 'SALES' && order.status === 'DRAFT';
   const formOptions = canEditDraft ? await getOrderFormOptions() : null;
 

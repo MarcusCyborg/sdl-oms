@@ -317,6 +317,22 @@ export async function listPurchaseOrders() {
   return rows;
 }
 
+export async function listPendingPurchaseApprovals() {
+  const { rows } = await db().query<Pick<PurchaseOrderSummary,
+    'id' | 'po_code' | 'supplier_name' | 'reason' | 'created_at' | 'line_count' | 'ordered_total'
+  >>(
+    `SELECT po.id, po.po_code, s.name AS supplier_name, po.reason, po.created_at,
+       count(poi.id)::integer AS line_count, COALESCE(SUM(poi.ordered_base_qty), 0)::integer AS ordered_total
+     FROM purchase_orders po
+     JOIN suppliers s ON s.id = po.supplier_id
+     LEFT JOIN purchase_order_items poi ON poi.purchase_order_id = po.id
+     WHERE po.status = 'PENDING_APPROVAL' AND po.approved_by IS NULL AND po.sent_at IS NULL
+     GROUP BY po.id, s.name
+     ORDER BY po.created_at ASC, po.po_code ASC`,
+  );
+  return rows;
+}
+
 export type SupplierOption = { id: string; name: string; contact_info: string | null };
 export type PurchaseUnitOption = {
   id: string;

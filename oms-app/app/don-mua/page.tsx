@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Plus } from 'lucide-react';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
-import { listPurchaseOrders, listReorderAlerts, listShortageDrafts } from '@/lib/data';
+import { listPendingPurchaseApprovals, listPurchaseOrders, listReorderAlerts, listShortageDrafts } from '@/lib/data';
 import {
   dateTime,
   orderUrl,
@@ -19,13 +19,12 @@ export default async function PurchaseOrdersPage() {
   const role = await getRole();
   const warehouse = role === 'WAREHOUSE';
   const manager = role === 'MANAGER';
-  const [purchaseOrders, reorderAlerts, shortageDrafts] = await Promise.all([
+  const [purchaseOrders, reorderAlerts, shortageDrafts, pendingApprovals] = await Promise.all([
     listPurchaseOrders(),
     warehouse ? listReorderAlerts() : Promise.resolve([]),
     warehouse ? listShortageDrafts() : Promise.resolve([]),
+    manager ? listPendingPurchaseApprovals() : Promise.resolve([]),
   ]);
-
-  const pendingApprovals = purchaseOrders.filter(po => po.status === 'PENDING_APPROVAL' && !po.approved_by);
 
   return (
     <>

@@ -61,6 +61,12 @@ async function rejectedWithoutChange(operation, code) {
   assert.deepEqual(await writtenState(), before);
 }
 
+async function openPO(poId) {
+  await submitPurchaseOrder(poolA, 'WAREHOUSE', poId);
+  await approvePurchaseOrder(poolA, 'MANAGER', poId);
+  await sendPurchaseOrder(poolA, 'WAREHOUSE', poId);
+}
+
 async function getSkuUnits(sku) {
   const { rows } = await poolA.query(
     `SELECT pu.id, pu.product_id, pu.unit_name, pu.base_qty_per_unit, pu.catalogue_price
@@ -94,23 +100,21 @@ async function getBalanceAndIncoming(sku) {
   return row;
 }
 
-async function raceCancelVsDispatch(orderId) {
+async function raceOnRow(table, id, operationA, operationB) {
+  assert.ok(['sales_orders', 'purchase_orders'].includes(table));
   const gate = await connectTestDb();
   let watcher;
   let attempts = [];
   try {
     watcher = await connectTestDb();
     await gate.query('BEGIN');
-    const { rowCount } = await gate.query('SELECT id FROM sales_orders WHERE id = $1 FOR UPDATE', [orderId]);
+    const { rowCount } = await gate.query(`SELECT id FROM ${table} WHERE id = $1 FOR UPDATE`, [id]);
     assert.equal(rowCount, 1);
     const [{ rows: [a] }, { rows: [b] }] = await Promise.all([
       poolA.query('SELECT pg_backend_pid() AS pid'),
       poolB.query('SELECT pg_backend_pid() AS pid'),
     ]);
-    attempts = [
-      cancelSalesOrder(poolA, 'SALES', orderId),
-      dispatchSalesOrder(poolB, 'WAREHOUSE', orderId, { carrierMethod: 'Xe tải tranh khóa M5' }),
-    ];
+    attempts = [operationA(), operationB()];
     const settled = Promise.allSettled(attempts);
     const deadline = Date.now() + 5000;
     let blocked;
@@ -119,16 +123,17 @@ async function raceCancelVsDispatch(orderId) {
         `SELECT pid, wait_event, pg_blocking_pids(pid) AS blockers
          FROM pg_stat_activity
          WHERE pid = ANY($1::int[]) AND wait_event_type = 'Lock'
-           AND query LIKE '%FROM sales_orders%' AND query LIKE '%FOR UPDATE%'
+           AND query LIKE $2 AND query LIKE '%FOR UPDATE%'
            AND cardinality(pg_blocking_pids(pid)) > 0
          ORDER BY pid`,
-        [[a.pid, b.pid]],
+        [[a.pid, b.pid], `%FROM ${table}%`],
       ));
       if (blocked.length === 2) break;
       await delay(25);
     } while (Date.now() < deadline);
-    assert.equal(blocked.length, 2, 'Cần thấy cả cancel và dispatch cùng chờ khóa sales_orders');
+    assert.equal(blocked.length, 2, `Cần thấy hai lệnh cùng chờ khóa ${table}`);
     assert.ok(blocked.some(row => row.blockers.includes(gate.processID)));
+    console.log(`Lock waits ${table}: ${JSON.stringify(blocked)}`);
     await gate.query('ROLLBACK');
     return await settled;
   } finally {
@@ -235,7 +240,10 @@ try {
     await confirmSalesOrder(poolA, 'SALES', raceOrder.orderId);
     await startPackingOrder(poolA, 'WAREHOUSE', raceOrder.orderId);
 
-    const [cancelOutcome, dispatchOutcome] = await raceCancelVsDispatch(raceOrder.orderId);
+    const [cancelOutcome, dispatchOutcome] = await raceOnRow('sales_orders', raceOrder.orderId,
+      () => cancelSalesOrder(poolA, 'SALES', raceOrder.orderId),
+      () => dispatchSalesOrder(poolB, 'WAREHOUSE', raceOrder.orderId, { carrierMethod: 'Xe tải tranh khóa M5' }),
+    );
     const fulfilledCount = [cancelOutcome, dispatchOutcome].filter(r => r.status === 'fulfilled').length;
     const rejectedCount = [cancelOutcome, dispatchOutcome].filter(r => r.status === 'rejected').length;
     assert.equal(fulfilledCount, 1, 'Chỉ một lệnh hủy hoặc bàn giao được thành công');
@@ -245,8 +253,22 @@ try {
 
     // Nếu cancel thắng trên raceOrder, tạo thêm một đơn đã xuất thực sự để chắc chắn đơn đã xuất không thể hủy
     const raceBal = await getBalanceAndIncoming('C-RACE');
+    const { rows: [raceDocs] } = await poolA.query(
+      `SELECT o.status, i.status AS invoice_status, i.invoice_code, s.shipment_code
+       FROM sales_orders o JOIN invoices i ON i.sales_order_id = o.id
+       LEFT JOIN shipments s ON s.sales_order_id = o.id WHERE o.id = $1`, [raceOrder.orderId],
+    );
+    const { rows: raceMoves } = await poolA.query(
+      `SELECT m.movement_type, m.balance_bucket, m.qty_delta FROM stock_movements m
+       JOIN sales_order_items soi ON soi.id = m.sales_order_item_id
+       WHERE soi.sales_order_id = $1 ORDER BY m.movement_type, m.balance_bucket`, [raceOrder.orderId],
+    );
     if (cancelOutcome.status === 'fulfilled') {
       assert.deepEqual(raceBal, { h: 5, r: 0, q: 0, d: 0, available: 5, incoming: 0 });
+      assert.equal(raceDocs.status, 'CANCELLED');
+      assert.equal(raceDocs.invoice_status, 'VOID');
+      assert.equal(raceDocs.shipment_code, null);
+      assert.deepEqual(raceMoves.map(Object.values), [['RELEASE', 'RESERVED', -3], ['RESERVE', 'RESERVED', 3]]);
       const shippedOrder = await createDraftOrder(poolA, 'SALES', {
         channel: 'WHOLESALE',
         customerId: customer.id,
@@ -260,9 +282,13 @@ try {
       await rejectedWithoutChange(() => cancelSalesOrder(poolA, 'SALES', shippedOrder.orderId), 'INVALID_STATUS');
     } else {
       assert.deepEqual(raceBal, { h: 2, r: 0, q: 0, d: 0, available: 2, incoming: 0 });
+      assert.equal(raceDocs.status, 'SHIPPED');
+      assert.equal(raceDocs.invoice_status, 'ISSUED');
+      assert.equal(raceDocs.shipment_code, dispatchOutcome.value.shipmentCode);
+      assert.deepEqual(raceMoves.map(Object.values), [['RESERVE', 'RESERVED', 3], ['SHIP_OUT', 'ON_HAND', -3], ['SHIP_OUT', 'RESERVED', -3]]);
       await rejectedWithoutChange(() => cancelSalesOrder(poolA, 'SALES', raceOrder.orderId), 'INVALID_STATUS');
     }
-    console.log('PASS Cancel vs Dispatch lock race & post-dispatch cancel rejection.');
+    console.log(`PASS Cancel vs Dispatch ${raceOrder.orderCode}: ${JSON.stringify(raceDocs)}; post-dispatch cancel rejected.`);
   }
 
   // 3. P1 -> P2 -> P3 + Kiểm tra nhận nhầm dòng PO, sai SKU đơn vị, quá lượng, sai vai trò/trạng thái, idempotency và rollback
@@ -440,6 +466,7 @@ try {
     const [dupA, dupB] = await Promise.all([
       receiveGoodsReceipt(poolA, 'WAREHOUSE', po1.poId, {
         idempotencyKey: 'm5-p2-batch-1',
+        note: 'Đợt 1',
         items: [
           { poItemId: lineA.id, receivedUnitId: unitAThung.id, inputQty: 1 },
           { poItemId: lineB.id, receivedUnitId: unitB.id, inputQty: 3 },
@@ -447,6 +474,7 @@ try {
       }),
       receiveGoodsReceipt(poolB, 'WAREHOUSE', po1.poId, {
         idempotencyKey: 'm5-p2-batch-1',
+        note: 'Đợt 1',
         items: [
           { poItemId: lineA.id, receivedUnitId: unitAThung.id, inputQty: 1 },
           { poItemId: lineB.id, receivedUnitId: unitB.id, inputQty: 3 },
@@ -526,7 +554,121 @@ try {
     console.log(`PASS P1-P3 SQL: ${po1.poCode}, 2 phiếu (${batch1.receiptCode}, ${batch2.receiptCode}), đóng sớm incoming=0, H=12/5.`);
   }
 
-  // 4. Đối chiếu chênh lệch từng bucket H/R/Q/D = 0 trên toàn bộ SKU
+  // M5-01: một khóa chỉ nhận lại đúng nội dung đã lưu, kể cả khi PO đóng.
+  {
+    const [unitA] = await getSkuUnits('P-A');
+    const [unitB] = await getSkuUnits('P-B');
+    const po = await createPurchaseOrder(poolA, 'WAREHOUSE', {
+      supplierId: supplier.id,
+      items: [{ productUnitId: unitA.id, inputQty: 4 }, { productUnitId: unitB.id, inputQty: 4 }],
+    });
+    await openPO(po.poId);
+    const { rows: lines } = await poolA.query(
+      'SELECT id, product_unit_id FROM purchase_order_items WHERE purchase_order_id = $1', [po.poId],
+    );
+    const a = { poItemId: lines.find(l => l.product_unit_id === unitA.id).id, receivedUnitId: unitA.id, inputQty: 2 };
+    const b = { poItemId: lines.find(l => l.product_unit_id === unitB.id).id, receivedUnitId: unitB.id, inputQty: 4 };
+    const invalid = { ...a, receivedUnitId: unitB.id };
+    const firstInput = { idempotencyKey: 'm5-replay-first', items: [a] };
+    const receive = input => receiveGoodsReceipt(poolA, 'WAREHOUSE', po.poId, input);
+    const first = await receive(firstInput);
+    await rejectedWithoutChange(() => receive({ ...firstInput, items: [b] }), 'RECEIPT_REPLAY_CONFLICT');
+    await rejectedWithoutChange(() => receive({ ...firstInput, note: 'Nội dung khác' }), 'RECEIPT_REPLAY_CONFLICT');
+    await rejectedWithoutChange(() => receive({ ...firstInput, items: [b, invalid] }), 'RECEIPT_REPLAY_CONFLICT');
+    await rejectedWithoutChange(() => receive({ idempotencyKey: 'm5-replay-invalid', items: [b, invalid] }), 'SKU_MISMATCH');
+    const sameQuantity = await receive({ ...firstInput, idempotencyKey: 'm5-replay-new-batch' });
+    assert.notEqual(sameQuantity.receiptCode, first.receiptCode);
+    assert.equal(sameQuantity.alreadyRecorded, false);
+    const finalInput = { idempotencyKey: 'm5-replay-final', items: [{ ...b, inputQty: 1 }, { ...b, inputQty: 3 }] };
+    const final = await receive(finalInput);
+    assert.equal(final.poStatus, 'CLOSED');
+    const snapshot = await writtenState();
+    const replay = await receive({ ...finalInput, items: [...finalInput.items].reverse() });
+    assert.equal(replay.alreadyRecorded, true);
+    assert.equal(replay.receiptId, final.receiptId);
+    assert.equal(replay.receiptCode, final.receiptCode);
+    assert.equal((await receive(firstInput)).receiptId, first.receiptId);
+    assert.deepEqual(await writtenState(), snapshot);
+    console.log(`PASS M5-01 ${po.poCode}: ${first.receiptCode}, ${sameQuantity.receiptCode}, ${final.receiptCode}; replay sau đóng giữ nguyên 11 bảng.`);
+  }
+
+  // Hai đợt nhận riêng, mỗi đợt hợp lệ nhưng tổng vượt phần còn lại.
+  {
+    const [unit] = await getSkuUnits('P-OTHER');
+    const po = await createPurchaseOrder(poolA, 'WAREHOUSE', {
+      supplierId: supplier.id, items: [{ productUnitId: unit.id, inputQty: 5 }],
+    });
+    const { rows: [line] } = await poolA.query('SELECT id FROM purchase_order_items WHERE purchase_order_id = $1', [po.poId]);
+    const receive = (pool, inputQty) => receiveGoodsReceipt(pool, 'WAREHOUSE', po.poId, {
+      idempotencyKey: `m5-race-${inputQty}`, items: [{ poItemId: line.id, receivedUnitId: unit.id, inputQty }],
+    });
+    await rejectedWithoutChange(() => receive(poolA, 3), 'INVALID_STATUS');
+    await openPO(po.poId);
+    const before = await writtenState();
+    const [a, b] = await raceOnRow('purchase_orders', po.poId, () => receive(poolA, 3), () => receive(poolB, 4));
+    const winner = a.status === 'fulfilled' ? a : b;
+    const loser = a.status === 'fulfilled' ? b : a;
+    assert.equal(winner.status, 'fulfilled');
+    assert.equal(loser.status, 'rejected');
+    assert.equal(loser.reason.code, 'OVER_RECEIPT');
+    const qty = a.status === 'fulfilled' ? 3 : 4;
+    const after = await writtenState();
+    const newRows = table => after[table].filter(row => !before[table].some(old => old.id === row.id));
+    assert.deepEqual(newRows('goods_receipts').map(r => [r.id, r.purchase_order_id]), [[winner.value.receiptId, po.poId]]);
+    assert.deepEqual(newRows('goods_receipt_items').map(r => [r.goods_receipt_id, r.po_item_id, r.received_base_qty]),
+      [[winner.value.receiptId, line.id, qty]]);
+    assert.deepEqual(newRows('stock_movements').map(r => [r.ref_id, r.product_id, r.balance_bucket, r.qty_delta]),
+      [[winner.value.receiptId, unit.product_id, 'ON_HAND', qty]]);
+    console.log(`PASS receipt race ${po.poCode}: ${winner.value.receiptCode} +${qty}, đợt thua không để lại dòng ghi.`);
+  }
+
+  // Nhả theo phần giữ thực của từng dòng; lỗi sau khi đã ghi phải rollback hết.
+  {
+    const [unit] = await getSkuUnits('C-A');
+    const order = await createDraftOrder(poolA, 'SALES', {
+      channel: 'WHOLESALE', customerId: customer.id, shipToAddress: 'C1 giữ thực', billToAddress: 'C1 giữ thực',
+      items: [2, 3].map(inputQty => ({ productUnitId: unit.id, inputQty })),
+    });
+    const confirmed = await confirmSalesOrder(poolA, 'SALES', order.orderId);
+    assert.equal(confirmed.ok, true);
+    const client = await connectTestDb();
+    try {
+      await client.query('BEGIN');
+      const fixture = await client.query(
+        `INSERT INTO stock_movements (product_id, movement_type, qty_delta, balance_bucket, ref_type, sales_order_item_id, ref_id, created_by)
+         SELECT m.product_id, 'RELEASE', -2, 'RESERVED', 'SALES_ORDER', m.sales_order_item_id, m.ref_id, m.created_by
+         FROM stock_movements m JOIN sales_order_items soi ON soi.id = m.sales_order_item_id
+         WHERE soi.sales_order_id = $1 AND soi.base_qty = 3 AND m.movement_type = 'RESERVE'`, [order.orderId],
+      );
+      assert.equal(fixture.rowCount, 1);
+      await client.query('UPDATE inventory_balances SET reserved_qty = reserved_qty - 2 WHERE product_id = $1', [unit.product_id]);
+      await client.query('COMMIT');
+    } finally {
+      await client.end();
+    }
+    await assertJournalMatches(poolA);
+    await poolA.query(`CREATE FUNCTION m5_fail_void() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'M5 test injected invoice void failure'; END; $$;
+      CREATE TRIGGER m5_fail_void BEFORE UPDATE ON invoices FOR EACH ROW EXECUTE FUNCTION m5_fail_void()`);
+    try {
+      await rejectedWithoutChange(() => cancelSalesOrder(poolA, 'SALES', order.orderId), 'P0001');
+    } finally {
+      await poolA.query('DROP TRIGGER m5_fail_void ON invoices; DROP FUNCTION m5_fail_void()');
+    }
+    const before = await writtenState();
+    const cancelled = await cancelSalesOrder(poolA, 'SALES', order.orderId);
+    assert.equal(cancelled.invoiceCode, confirmed.invoiceCode);
+    assert.equal(cancelled.invoiceStatus, 'VOID');
+    const after = await writtenState();
+    const actual = after.stock_movements.filter(m => !before.stock_movements.some(old => old.id === m.id));
+    const saleLines = before.sales_order_items.filter(l => l.sales_order_id === order.orderId).sort((a, b) => a.base_qty - b.base_qty);
+    assert.deepEqual(saleLines.map(l => actual.find(m => m.sales_order_item_id === l.id)?.qty_delta), [-2, -1]);
+    assert.equal(actual.length, 2);
+    assert.deepEqual(await getBalanceAndIncoming('C-A'), { h: 6, r: 0, q: 0, d: 0, available: 6, incoming: 0 });
+    console.log(`PASS late cancel rollback and per-line release ${order.orderCode}/${confirmed.invoiceCode}: -2/-1.`);
+  }
+
+  // Đối chiếu chênh lệch từng bucket H/R/Q/D = 0 trên toàn bộ SKU.
   await assertJournalMatches(poolA);
 } finally {
   await poolA.end();

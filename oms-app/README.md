@@ -61,6 +61,7 @@ npm run test:m5:local
 
 Một lệnh `npm run test:m5:local` thực hiện tuần tự trên các cluster PostgreSQL portable biệt lập trong thư mục tạm:
 - Kiểm tra bảo vệ DB thử cho `db:seed:m4`, `db:seed:m5`, `test:m4:db`, `test:m5:db`, `test:m4:ui`, `test:m5:ui` trên hai DB mồi.
-- Chạy `db:migrate`, `db:seed`, `typecheck`, `build`, `db:verify` và hồi quy `test:v0` (giữ `S-NUOC` giá 6.000 đ, ngưỡng 3).
-- Chạy tích hợp PostgreSQL `test:m4:db` (X1, X2, M4) và `test:m5:db` (C1, tranh khóa hủy/bàn giao, hủy trùng, P1–P3, nhận nhầm dòng PO, sai SKU đơn vị, quá lượng, gửi lại cùng phiếu nhận, rollback, đối chiếu sổ kho 0/0/0/0).
-- Chạy E2E trên production build (`test:m5:ui` qua Edge) với chuỗi liên tục **S1 → S2 → S3 → S4 → S5 trên cùng DB** (`S-NUOC` 10.000 đ, ngưỡng 7), **C1**, **P1 → P3**, truy vết SKU → phiếu nhập → PO và hiển thị màn hình hẹp 390×844, rồi đối chiếu chênh lệch từng bucket H/R/Q/D = 0.
+- Chạy `db:migrate` từ DB trắng và từ DB ở M4 có chứng từ cũ. Kiểm 004 giữ nguyên dữ liệu cũ, bỏ qua mã mở đầu kỳ, cấp mã mới không trùng và không lùi sequence qua mốc 9.999. Dừng web trước khi chạy migration local.
+- Chạy `db:seed`, `typecheck`, `build`, `db:verify` và hồi quy `test:v0` (giữ `S-NUOC` giá 6.000 đ, ngưỡng 3).
+- Chạy `test:m4:db` và `test:m5:db` để kiểm chứng từ, tranh khóa hủy/bàn giao và hai đợt nhận, yêu cầu sai, phát lại phiếu nhận và rollback.
+- Chạy `test:m4:ui` và `test:m5:ui` trên production build qua Edge, mỗi bộ có DB riêng. Chuỗi **S1 → S5** của M5 giữ nguyên DB (`S-NUOC` 10.000 đ, ngưỡng 7). Bộ M5 còn kiểm **C1**, **P1 → P3**, hàng chờ duyệt có 100 Draft mới hơn, và chạy lại P1–P3 với lần nhận thứ hai chậm 1,5 giây trên DB riêng. Đối chiếu sổ theo từng SKU và từng bucket H/R/Q/D.

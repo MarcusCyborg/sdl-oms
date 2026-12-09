@@ -82,7 +82,21 @@ async function getPoDbState(poCode: string) {
        ORDER BY p.sku`,
       [po.id],
     );
-    return { ...po, lines };
+    const { rows: receiptLines } = await client.query(
+      `SELECT gr.receipt_code, p.sku, item.received_base_qty,
+         poi.purchase_order_id = gr.purchase_order_id AS correct_po_line,
+         received_unit.product_id = ordered_unit.product_id AS correct_sku
+       FROM goods_receipts gr
+       JOIN goods_receipt_items item ON item.goods_receipt_id = gr.id
+       JOIN purchase_order_items poi ON poi.id = item.po_item_id
+       JOIN product_units ordered_unit ON ordered_unit.id = poi.product_unit_id
+       JOIN product_units received_unit ON received_unit.id = item.received_unit_id
+       JOIN products p ON p.id = ordered_unit.product_id
+       WHERE gr.purchase_order_id = $1
+       ORDER BY gr.received_at, gr.receipt_code, p.sku`,
+      [po.id],
+    );
+    return { ...po, lines, receiptLines };
   } finally {
     await client.end();
   }
@@ -293,6 +307,7 @@ test('M5 C1: Hủy đơn Packing (H=6, R=3 -> R=0, invoice Void) và hủy riên
   const cOrderCode = (await page.getByRole('heading', { level: 1 }).innerText()).trim();
   const afterConfirm = await getOrderDbState(cOrderCode);
   const cInvoiceCode = afterConfirm.invoice_code;
+  expect(afterConfirm.invoice_status).toBe('ISSUED');
   expect((await getSkuDbState('C-A')).balance).toMatchObject({ h: 6, r: 3, available: 3 });
 
   await roleSelect.selectOption('WAREHOUSE');
@@ -301,6 +316,23 @@ test('M5 C1: Hủy đơn Packing (H=6, R=3 -> R=0, invoice Void) và hủy riên
   await expect(page).toHaveURL(new RegExp(`/don-ban/${cOrderCode}\\?notice=packing$`));
 
   await roleSelect.selectOption('SALES');
+  await page.reload();
+  const switchTab = await page.context().newPage();
+  try {
+    await switchTab.goto('/');
+    await switchTab.getByLabel('Vai trò demo').selectOption('WAREHOUSE');
+    await expect(switchTab.getByRole('heading', { name: 'Tồn kho vật lý', exact: true })).toBeVisible();
+    const [orderBefore, skuBefore] = await Promise.all([getOrderDbState(cOrderCode), getSkuDbState('C-A')]);
+    await page.getByRole('button', { name: 'Hủy đơn hàng' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Không thể hủy đơn' }))
+      .toContainText('Chỉ vai trò Sales Staff mới được hủy đơn bán.');
+    expect(await getOrderDbState(cOrderCode)).toEqual(orderBefore);
+    expect(await getSkuDbState('C-A')).toEqual(skuBefore);
+    await switchTab.getByLabel('Vai trò demo').selectOption('SALES');
+    await expect(switchTab.getByRole('link', { name: 'Tạo đơn bán' })).toBeVisible();
+  } finally {
+    await switchTab.close();
+  }
   await page.reload();
   await page.getByRole('button', { name: 'Hủy đơn hàng' }).click();
   await expect(page).toHaveURL(new RegExp(`/don-ban/${cOrderCode}\\?notice=cancelled$`));
@@ -318,6 +350,8 @@ test('M5 C1: Hủy đơn Packing (H=6, R=3 -> R=0, invoice Void) và hủy riên
   });
   expect((await getSkuDbState('C-A')).balance).toMatchObject({ h: 6, r: 0, q: 0, d: 0, available: 6 });
 
+  await page.reload();
+  await expect(page.getByText(/invoice gốc đã chuyển sang Void/)).toBeVisible();
   await page.getByRole('link', { name: cInvoiceCode, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/hoa-don/${cInvoiceCode}$`));
   await expect(page.getByText('Thời điểm hủy (Void)')).toBeVisible();
@@ -335,7 +369,30 @@ test('M5 C1: Hủy đơn Packing (H=6, R=3 -> R=0, invoice Void) và hủy riên
 
   const draftCancelled = await getOrderDbState(draftCode);
   expect(draftCancelled).toMatchObject({ status: 'CANCELLED', invoice_code: null, order_movements: 0 });
-  console.log(JSON.stringify({ test: 'C1', cOrderCode, cInvoiceCode, draftCode }));
+  await page.reload();
+  await expect(page.getByText('Đơn chưa phát hành invoice.')).toBeVisible();
+  await expect(page.getByText(/invoice gốc đã chuyển sang Void/)).toHaveCount(0);
+
+  // Hủy thẳng từ Confirmed, độc lập với ca Packing.
+  await page.goto('/don-ban/tao');
+  const unitConfirmed = page.getByLabel('Sản phẩm & quy cách (dòng 1)');
+  await unitConfirmed.selectOption((await unitConfirmed.locator('option', { hasText: /^C-A · .* — Chai/ }).getAttribute('value'))!);
+  await page.getByLabel('Số lượng (dòng 1)').fill('3');
+  await page.getByRole('button', { name: 'Lưu và xác nhận' }).click();
+  await expect(page).toHaveURL(/notice=confirmed$/);
+  const confirmedCode = await page.getByRole('heading', { level: 1 }).innerText();
+  const confirmed = await getOrderDbState(confirmedCode);
+  expect(confirmed).toMatchObject({ status: 'CONFIRMED', invoice_status: 'ISSUED' });
+  await page.getByRole('button', { name: 'Hủy đơn hàng' }).click();
+  await expect(page).toHaveURL(/notice=cancelled$/);
+  await page.reload();
+  expect(await getOrderDbState(confirmedCode)).toMatchObject({
+    status: 'CANCELLED', invoice_code: confirmed.invoice_code, invoice_status: 'VOID',
+    reserved_deltas_by_line: [3, -3], shipment_code: null,
+  });
+  await page.getByRole('link', { name: confirmed.invoice_code, exact: true }).click();
+  await expect(page.getByText('Thời điểm hủy (Void)')).toBeVisible();
+  console.log(JSON.stringify({ test: 'C1', cOrderCode, cInvoiceCode, draftCode, confirmedCode, confirmedInvoice: confirmed.invoice_code }));
 });
 
 test('M5 P1-P3: PO nhiều SKU (A 2 thùng x 10, B 9 gói), trả sửa, nhận 2 đợt và đóng sớm', async ({ page }) => {
@@ -384,6 +441,7 @@ test('M5 P1-P3: PO nhiều SKU (A 2 thùng x 10, B 9 gói), trả sửa, nhận 
   await roleSelect.selectOption('WAREHOUSE');
   await page.reload();
   await page.getByRole('button', { name: 'Xác nhận đã gửi NCC' }).click();
+  await expect(page).toHaveURL(/notice=sent$/);
   expect((await getSkuDbState('P-A')).balance).toMatchObject({ h: 0, available: 0, incoming: 20 });
   expect((await getSkuDbState('P-B')).balance).toMatchObject({ h: 0, available: 0, incoming: 9 });
 
@@ -393,6 +451,8 @@ test('M5 P1-P3: PO nhiều SKU (A 2 thùng x 10, B 9 gói), trả sửa, nhận 
   await page.getByRole('button', { name: 'Ghi nhận phiếu nhập' }).click();
   await expect(page).toHaveURL(new RegExp(`/don-mua/${poCode}\\?notice=received&receipt=GR-\\d+$`));
   await expect(page.getByText('Đã nhận một phần', { exact: true }).first()).toBeVisible();
+  const receiptNotice = /\/don-mua\/PO-\d+\?notice=received&receipt=GR-\d+$/;
+  const firstReceipt = new URL(page.url()).searchParams.get('receipt');
   expect((await getSkuDbState('P-A')).balance).toMatchObject({ h: 10, incoming: 10 });
   expect((await getSkuDbState('P-B')).balance).toMatchObject({ h: 3, incoming: 6 });
 
@@ -402,11 +462,18 @@ test('M5 P1-P3: PO nhiều SKU (A 2 thùng x 10, B 9 gói), trả sửa, nhận 
   await page.getByLabel('Số thực nhận (P-A)').fill('2');
   await page.getByLabel('Số thực nhận (P-B)').fill('2');
   await page.getByRole('button', { name: 'Ghi nhận phiếu nhập' }).click();
-  await expect(page).toHaveURL(new RegExp(`/don-mua/${poCode}\\?notice=received&receipt=GR-\\d+$`));
+  await expect(page).toHaveURL(url => receiptNotice.test(url.href) && url.searchParams.get('receipt') !== firstReceipt);
+  const secondReceipt = new URL(page.url()).searchParams.get('receipt');
 
   const poAfterP2 = await getPoDbState(poCode);
   expect(poAfterP2.status).toBe('PARTIALLY_RECEIVED');
-  expect(poAfterP2.receipts).toHaveLength(2);
+  expect(poAfterP2.receipts).toEqual([firstReceipt, secondReceipt]);
+  expect(poAfterP2.receiptLines).toEqual([
+    { receipt_code: firstReceipt, sku: 'P-A', received_base_qty: 10, correct_po_line: true, correct_sku: true },
+    { receipt_code: firstReceipt, sku: 'P-B', received_base_qty: 3, correct_po_line: true, correct_sku: true },
+    { receipt_code: secondReceipt, sku: 'P-A', received_base_qty: 2, correct_po_line: true, correct_sku: true },
+    { receipt_code: secondReceipt, sku: 'P-B', received_base_qty: 2, correct_po_line: true, correct_sku: true },
+  ]);
   expect(poAfterP2.lines).toEqual([
     { sku: 'P-A', ordered: 20, received: 12 },
     { sku: 'P-B', ordered: 9, received: 5 },
@@ -429,8 +496,63 @@ test('M5 P1-P3: PO nhiều SKU (A 2 thùng x 10, B 9 gói), trả sửa, nhận 
 
   const poAfterP3 = await getPoDbState(poCode);
   expect(poAfterP3.status).toBe('CLOSED');
-  expect(poAfterP3.receipts).toHaveLength(2);
+  expect(poAfterP3.receipts).toEqual(poAfterP2.receipts);
+  expect(poAfterP3.receiptLines).toEqual(poAfterP2.receiptLines);
   expect((await getSkuDbState('P-A')).balance).toMatchObject({ h: 12, incoming: 0 });
   expect((await getSkuDbState('P-B')).balance).toMatchObject({ h: 5, incoming: 0 });
   console.log(JSON.stringify({ test: 'P1-P3', poCode, receipts: poAfterP3.receipts }));
+});
+
+test('M5-02: Manager tìm được PO chờ duyệt sau 100 Draft mới hơn', async ({ page }) => {
+  await page.goto('/');
+  const role = page.getByLabel('Vai trò demo');
+  await role.selectOption('WAREHOUSE');
+  await expect(page.getByRole('heading', { name: 'Tồn kho vật lý', exact: true })).toBeVisible();
+  await page.goto('/don-mua/tao?sku=P-OTHER');
+  await page.getByRole('button', { name: 'Lưu và trình duyệt' }).click();
+  await expect(page).toHaveURL(/\/don-mua\/PO-\d+\?notice=submitted$/);
+  const code = await page.getByRole('heading', { level: 1 }).innerText();
+  const pending = await getPoDbState(code);
+  expect(pending).toMatchObject({ status: 'PENDING_APPROVAL', approved_by: null, sent_at: null });
+
+  const db = await connectTestDb();
+  try {
+    const { rowCount } = await db.query(
+      `WITH drafts AS (
+         INSERT INTO purchase_orders (po_code, supplier_id, created_by, status, created_at)
+         SELECT 'PO-QUEUE-DRAFT-' || n, po.supplier_id, po.created_by, 'DRAFT', po.created_at + interval '1 second'
+         FROM purchase_orders po CROSS JOIN generate_series(1, 100) n WHERE po.id = $1
+         RETURNING id
+       )
+       INSERT INTO purchase_order_items
+         (purchase_order_id, product_unit_id, base_qty_per_unit_snapshot, input_qty, ordered_base_qty)
+       SELECT drafts.id, line.product_unit_id, line.base_qty_per_unit_snapshot, line.input_qty, line.ordered_base_qty
+       FROM drafts CROSS JOIN purchase_order_items line WHERE line.purchase_order_id = $1`,
+      [pending.id],
+    );
+    expect(rowCount).toBe(100);
+  } finally {
+    await db.end();
+  }
+
+  await role.selectOption('MANAGER');
+  await expect(page.getByRole('button', { name: 'Duyệt PO' })).toBeVisible();
+  const queue = () => page.locator('section').filter({ has: page.getByRole('heading', { name: /^Hàng đợi duyệt đề nghị mua/ }) });
+  for (const path of ['/', '/don-mua']) {
+    await page.goto(path);
+    await queue().getByRole('link', { name: code, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(code);
+    await expect(page.getByRole('button', { name: 'Duyệt PO' })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Duyệt PO' }).click();
+  await expect(page).toHaveURL(/notice=approved$/);
+  expect(await getPoDbState(code)).toMatchObject({
+    status: 'PENDING_APPROVAL', approved_by: expect.any(String), sent_at: null, receipts: null,
+  });
+  expect((await getSkuDbState('P-OTHER')).balance).toMatchObject({ h: 0, available: 0, incoming: 0 });
+  for (const path of ['/', '/don-mua']) {
+    await page.goto(path);
+    await expect(queue().getByRole('link', { name: code, exact: true })).toHaveCount(0);
+  }
+  console.log(JSON.stringify({ test: 'M5-02', code, newerDrafts: 100 }));
 });
