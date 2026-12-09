@@ -4,11 +4,26 @@ import type { ReactNode } from 'react';
 import { dateTime, receiptUrl } from '@/lib/format';
 import type { Receipt } from '@/lib/data';
 
-export function PageHead({ title, description, back, tag }: { title: string; description: string; back?: { href: string; label: string }; tag?: ReactNode }) {
+export function PageHead({
+  title,
+  description,
+  back,
+  tag,
+  action,
+}: {
+  title: string;
+  description: string;
+  back?: { href: string; label: string };
+  tag?: ReactNode;
+  action?: ReactNode;
+}) {
   return <header className="page-head">
-    {back && <Link className="back-link" href={back.href}><ArrowLeft size={16} aria-hidden="true" />{back.label}</Link>}
-    <div className="title-row"><h1>{title}</h1>{tag}</div>
-    <p>{description}</p>
+    <div className="page-head-main">
+      {back && <Link className="back-link" href={back.href}><ArrowLeft size={16} aria-hidden="true" />{back.label}</Link>}
+      <div className="title-row"><h1>{title}</h1>{tag}</div>
+      <p>{description}</p>
+    </div>
+    {action}
   </header>;
 }
 
