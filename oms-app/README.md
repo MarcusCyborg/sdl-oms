@@ -32,4 +32,4 @@ Nếu `55432` đã được dùng, đặt `$env:OMS_DB_PORT = '55433'` **trướ
 
 Khi app đã chạy, dùng `npm run test:v0` để chạy bằng Microsoft Edge cài trên máy, ở màn hình desktop và màn hình hẹp. Lệnh test chỉ đọc PostgreSQL và dùng phiên trình duyệt mới. `npm run db:verify` kiểm trực tiếp DB: migration, bộ seed, vai trò, phiếu đầu kỳ, biến động và số dư.
 
-Mốc này chưa có thao tác tạo đơn bán, nhập bổ sung, hủy hoặc trả hàng. Không có deployment preview. Xem [biên bản V0](./V0.md) để biết phạm vi và kết quả đã kiểm.
+Mốc này chưa có thao tác tạo đơn bán, nhập bổ sung, hủy hoặc trả hàng. Xem [biên bản V0](./V0.md) để biết phạm vi và kết quả đã kiểm. [Phương án preview M3 trên Render](./M3_RENDER.md) đang chờ duyệt; chưa có URL preview.

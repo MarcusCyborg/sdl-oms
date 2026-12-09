@@ -7,12 +7,14 @@
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
+    "start:render": "next start --hostname 0.0.0.0",
     "typecheck": "next typegen && tsc --noEmit",
     "db:start": "node scripts/portable-db.mjs start",
     "db:stop": "node scripts/portable-db.mjs stop",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "db:seed": "node --env-file-if-exists=.env.local scripts/seed.mjs",
     "db:verify": "node --env-file-if-exists=.env.local scripts/verify.mjs",
+    "db:preview:check": "node scripts/check-preview-db.mjs",
     "test:v0": "playwright test"
   },
   "dependencies": {
