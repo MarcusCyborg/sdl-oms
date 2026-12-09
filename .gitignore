@@ -1,4 +1,5 @@
 # Workspace-only material
+/09_Prompt_chot_V0_va_chuan_bi_preview.md
 /08_Prompt_trien_khai_OMS_local.md
 /07_Ke_hoach_trien_khai_OMS.md
 /bao-cao-tham-khao-thiet-ke-wms.md
@@ -18,10 +19,17 @@ node_modules/
 .next/
 out/
 coverage/
+.cache/
+.turbo/
+.swc/
+tmp/
+temp/
 .env
 .env.*
 !.env.example
 *.log
+*.tmp
+*.temp
 *.tsbuildinfo
 .pgdata/
 pgdata/
