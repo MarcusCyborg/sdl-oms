@@ -309,7 +309,7 @@ export default async function Home({
                     <tr key={product.sku}>
                       <th scope="row">
                         <div className="product-cell">
-                          <ProductMark />
+                          <ProductMark sku={product.sku} alt={product.name} size="md" />
                           <div>
                             <Link className="product-link" href={skuUrl(product.sku)}>{product.name}</Link>
                             <div className="code secondary">{product.sku}{product.brand && ` · ${product.brand}`}{!product.is_active && ' · Ngừng bán'}{lowStock ? ' · Cần nhập thêm' : ''}</div>
@@ -470,8 +470,13 @@ export default async function Home({
               return (
                 <tr key={item.sku}>
                   <th scope="row">
-                    <Link href={skuUrl(item.sku)} className="text-link code">{item.sku}</Link>
-                    <small className="cell-sub">{item.name}</small>
+                    <div className="product-cell product-cell-compact">
+                      <ProductMark sku={item.sku} alt={item.name} size="sm" />
+                      <div>
+                        <Link href={skuUrl(item.sku)} className="text-link code">{item.sku}</Link>
+                        <small className="cell-sub">{item.name}</small>
+                      </div>
+                    </div>
                   </th>
                   <td data-label="H − Q"><strong>{qty(net)} {unit}</strong></td>
                   <td data-label="Ngưỡng">{qty(item.reorder_point)} {unit}</td>

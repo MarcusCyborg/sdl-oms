@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Box, ClipboardList, PackageOpen, SearchX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { dateTime, receiptUrl } from '@/lib/format';
+import { getProductImage } from '@/lib/product-images';
 import type { Receipt } from '@/lib/data';
 
 export function PageHead({
@@ -9,19 +10,33 @@ export function PageHead({
   description,
   back,
   tag,
+  media,
   action,
 }: {
   title: string;
   description: string;
   back?: { href: string; label: string };
   tag?: ReactNode;
+  media?: ReactNode;
   action?: ReactNode;
 }) {
   return <header className="page-head">
     <div className="page-head-main">
       {back && <Link className="back-link" href={back.href}><ArrowLeft size={16} aria-hidden="true" />{back.label}</Link>}
-      <div className="title-row"><h1>{title}</h1>{tag}</div>
-      <p>{description}</p>
+      {media ? (
+        <div className="page-head-body">
+          {media}
+          <div className="page-head-copy">
+            <div className="title-row"><h1>{title}</h1>{tag}</div>
+            <p>{description}</p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="title-row"><h1>{title}</h1>{tag}</div>
+          <p>{description}</p>
+        </>
+      )}
     </div>
     {action}
   </header>;
@@ -40,7 +55,41 @@ export function Empty({ title, text, kind = 'inventory', children }: { title: st
   return <div className="empty"><span className="entity-icon"><Icon size={23} aria-hidden="true" /></span><h3>{title}</h3><p>{text}</p>{children}</div>;
 }
 
-export function ProductMark() { return <span className="entity-icon"><Box size={19} strokeWidth={1.7} aria-hidden="true" /></span>; }
+const PRODUCT_MARK_PX = { sm: 36, md: 48, lg: 84 } as const;
+
+export function ProductMark({
+  sku,
+  alt,
+  size = 'md',
+}: {
+  sku?: string;
+  alt?: string;
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const src = sku ? getProductImage(sku) : null;
+  if (src) {
+    const px = PRODUCT_MARK_PX[size];
+    return (
+      <span className={`product-thumb product-thumb-${size}`}>
+        <img
+          src={src}
+          alt={alt ?? sku ?? ''}
+          width={px}
+          height={px}
+          loading={size === 'lg' ? 'eager' : 'lazy'}
+          decoding="async"
+        />
+      </span>
+    );
+  }
+  const iconSize = size === 'sm' ? 16 : size === 'lg' ? 28 : 19;
+  const sizeClass = size === 'sm' ? ' entity-icon-sm' : size === 'lg' ? ' entity-icon-lg' : '';
+  return (
+    <span className={`entity-icon${sizeClass}`}>
+      <Box size={iconSize} strokeWidth={1.7} aria-hidden="true" />
+    </span>
+  );
+}
 
 export function ReceiptList({ receipts }: { receipts: Receipt[] }) {
   return receipts.length === 0 ? <Empty title="Chưa có phiếu nhập" text="Phiếu đã ghi nhận sẽ xuất hiện tại đây để tra theo đơn mua và SKU." /> :

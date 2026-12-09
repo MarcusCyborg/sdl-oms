@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Plus, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { SectionTabsContainer, type TabItem } from '@/components/section-tabs';
-import { Empty, PageHead, Panel, Status } from '@/components/ui';
+import { Empty, PageHead, Panel, ProductMark, Status } from '@/components/ui';
 import { getProduct } from '@/lib/data';
 import {
   bucketLabels,
@@ -302,6 +302,7 @@ export default async function ProductPage({
       title={product.name}
       description={`Đơn vị cơ sở: ${product.unit_name ?? unit}${product.brand ? ` · ${product.brand}` : ''}`}
       tag={<span className="sku-tag code">{product.sku}</span>}
+      media={<ProductMark sku={product.sku} alt={product.name} size="lg" />}
       back={{ href: '/', label: roles[role].nav }}
       action={
         role === 'WAREHOUSE' ? (

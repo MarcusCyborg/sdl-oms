@@ -6,7 +6,7 @@ import { DrilldownPanel } from '@/components/reports/drilldown-panel';
 import { ExecutiveCharts } from '@/components/reports/executive-charts';
 import { ReportFilters } from '@/components/reports/report-filters';
 import { buildReportHref, type ReportUrlState } from '@/components/reports/url';
-import { Empty, PageHead, Panel, Status } from '@/components/ui';
+import { Empty, PageHead, Panel, ProductMark, Status } from '@/components/ui';
 import { currency, qty, skuUrl, unitLabel } from '@/lib/format';
 import {
   formatVnDateTime,
@@ -577,11 +577,16 @@ export default async function ReportsPage({
                     return (
                       <tr key={row.id}>
                         <th scope="row">
-                          <Link href={skuHref} className="text-link code">{row.sku}</Link>
-                          <small className="cell-sub">
-                            {row.name}
-                            {!row.is_active && <span className="status neutral inline-status-tag">Ngừng bán</span>}
-                          </small>
+                          <div className="product-cell product-cell-compact">
+                            <ProductMark sku={row.sku} alt={row.name} size="sm" />
+                            <div>
+                              <Link href={skuHref} className="text-link code">{row.sku}</Link>
+                              <small className="cell-sub">
+                                {row.name}
+                                {!row.is_active && <span className="status neutral inline-status-tag">Ngừng bán</span>}
+                              </small>
+                            </div>
+                          </div>
                         </th>
                         <td data-label="ĐVT">{u}</td>
                         <td data-label="H đầu kỳ"><strong>{qty(row.opening_h)}</strong></td>
