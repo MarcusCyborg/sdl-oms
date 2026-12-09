@@ -288,8 +288,8 @@ async function verifyRestoredDatabaseInTx(
     }
   }
 
-  const { rows: skuRows } = await client.query<{ sku: string }>('SELECT sku FROM public.products ORDER BY sku');
-  const actualSkus = skuRows.map(r => r.sku);
+  const { rows: skuRows } = await client.query<{ sku: string }>('SELECT sku FROM public.products ORDER BY sku COLLATE "C"');
+  const actualSkus = skuRows.map(r => r.sku).sort();
   if (
     actualSkus.length !== EXPECTED_SKUS.length ||
     actualSkus.some((sku, idx) => sku !== EXPECTED_SKUS[idx])
