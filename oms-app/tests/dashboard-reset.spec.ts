@@ -104,7 +104,7 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
         const p = await ctx.newPage();
         await p.goto('/');
         await p.getByLabel('Vai trò demo').selectOption(r);
-        await expect(p.getByRole('link', { name: 'Công cụ demo' })).toHaveCount(0);
+        await expect(p.getByRole('button', { name: 'Reset demo' })).toHaveCount(0);
         await p.goto('/cong-cu-demo');
         await expect(p.getByText('Không có quyền truy cập Công cụ demo')).toBeVisible();
         await expect(p.getByRole('button', { name: 'Khôi phục demo' })).toHaveCount(0);
@@ -154,21 +154,18 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
     await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('0');
     await expect(page.locator('#queue-pending-po')).toHaveCount(0);
 
-    // Vào Công cụ demo -> mở modal -> bấm Giữ nguyên -> mở lại -> bấm Khôi phục demo
-    await page.getByRole('link', { name: 'Công cụ demo' }).click();
-    await expect(page).toHaveURL(/\/cong-cu-demo$/);
-    await page.getByRole('button', { name: 'Khôi phục demo' }).click();
+    // Bấm Reset demo trực tiếp ở sidebar -> mở modal -> bấm Giữ nguyên -> mở lại -> bấm Khôi phục demo
+    await page.getByRole('button', { name: 'Reset demo' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Khôi phục bộ mẫu 12 tuần? Thao tác thử của tất cả người dùng bản demo sẽ mất.');
     await dialog.getByRole('button', { name: 'Giữ nguyên' }).click();
     await expect(dialog).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Khôi phục demo' }).click();
+    await page.getByRole('button', { name: 'Reset demo' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Khôi phục demo' }).click();
     await expect(page.getByText('Khôi phục bộ mẫu demo thành công')).toBeVisible({ timeout: 20000 });
 
-    // Về Dashboard -> đúng PO-0009 & PO-0010 quay lại và duyệt được lần nữa!
-    await page.goto('/');
+    // Đang đứng sẵn ở Dashboard và tự refresh -> đúng PO-0009 & PO-0010 quay lại và duyệt được lần nữa!
     await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('2');
     await expect(page.locator('#queue-pending-po tbody tr th a.code')).toHaveText(['PO-0009', 'PO-0010']);
 
@@ -188,14 +185,13 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
     await page.getByRole('button', { name: 'Lưu và xác nhận' }).click();
     await expect(page).toHaveURL(/\/don-ban\/SO-0039\?notice=confirmed$/);
 
-    // Reset lần 2 ở vai Manager -> SO-0039 biến mất, vẫn 38/73, tạo đơn mới không trùng mã
+    // Reset lần 2 trực tiếp từ sidebar ở vai Manager -> SO-0039 biến mất, về /, vẫn 38/73, tạo đơn mới không trùng mã
     await page.getByLabel('Vai trò demo').selectOption('MANAGER');
-    await page.goto('/cong-cu-demo');
-    await page.getByRole('button', { name: 'Khôi phục demo' }).click();
+    await page.getByRole('button', { name: 'Reset demo' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Khôi phục demo' }).click();
     await expect(page.getByText('Khôi phục bộ mẫu demo thành công')).toBeVisible({ timeout: 20000 });
 
-    await page.goto('/');
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('[data-kpi-id="dash-so-total"]')).toContainText('38');
     await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('2');
 

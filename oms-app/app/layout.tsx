@@ -6,8 +6,10 @@ import { Navigation } from '@/components/navigation';
 import { NotificationBell } from '@/components/notification-bell';
 import { RoleSelect } from '@/components/role-select';
 import { RouteProgress } from '@/components/route-progress';
+import { SidebarResetButton } from '@/components/sidebar-reset-button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { getRoleNotifications } from '@/lib/data';
+import { getDemoResetConfig } from '@/lib/demo-reset/config';
 import { getDatasetEpoch } from '@/lib/demo-reset/state';
 import { getRole } from '@/lib/session';
 import '@fontsource/be-vietnam-pro/latin-400.css';
@@ -26,6 +28,7 @@ const themeInitScript = `(function(){try{var t=localStorage.getItem('oms-theme')
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const role = await getRole();
+  const demoResetEnabled = role === 'MANAGER' && getDemoResetConfig().enabled;
   const [notifications, datasetEpoch] = await Promise.all([
     getRoleNotifications(role),
     getDatasetEpoch(),
@@ -54,11 +57,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <aside className="sidebar">
           <Navigation role={role} badges={notifications.byRoute} />
           <div className="sidebar-foot">
-            <span />
             {role === 'MANAGER' ? (
-              <Link href="/cong-cu-demo" className="sidebar-foot-link">Công cụ demo</Link>
+              <SidebarResetButton enabled={demoResetEnabled} />
             ) : (
-              'Dữ liệu demo'
+              <>
+                <span />
+                Dữ liệu demo
+              </>
             )}
           </div>
         </aside>
