@@ -1,16 +1,19 @@
 'use client';
 
 import { ChevronDown, CircleUserRound } from 'lucide-react';
-import { useOptimistic, useTransition } from 'react';
+import { useEffect, useOptimistic, useTransition } from 'react';
 import { switchRole } from '@/app/actions';
 import { isRole, roles, type Role } from '@/lib/roles';
 
 export function RoleSelect({ role }: { role: Role }) {
   const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useOptimistic(role);
+  useEffect(() => {
+    document.documentElement.dataset.role = selected;
+  }, [selected]);
   return <form action={switchRole}><div className="role-field" aria-busy={pending}>
-    <label htmlFor="demo-role">Vai trò demo</label>
-    <div className="role-control">
+    <label className="sr-only" htmlFor="demo-role">Vai trò demo</label>
+    <div className="role-control" data-role={selected}>
       <CircleUserRound size={16} aria-hidden="true" />
       <select id="demo-role" name="role" value={selected} onChange={event => {
         const next = event.currentTarget.value;

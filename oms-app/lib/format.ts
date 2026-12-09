@@ -5,7 +5,7 @@ const timestamp = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeSt
 export const currency = (amount: number | string) => money.format(Number(amount));
 export const qty = (amount: number) => number.format(amount);
 export const signed = (amount: number) => (amount > 0 ? '+' : '') + qty(amount);
-export const dateTime = (date: Date) => timestamp.format(date);
+export const dateTime = (date: Date | string) => timestamp.format(typeof date === 'string' ? new Date(date) : date);
 export const unitLabel = (unit: string) => ({ BOTTLE: 'chai', PACK: 'gói', UNIT: 'đơn vị' }[unit] ?? unit);
 export const skuUrl = (sku: string) => `/sku/${encodeURIComponent(sku)}`;
 export const receiptUrl = (code: string) => `/phieu-nhap/${encodeURIComponent(code)}`;
