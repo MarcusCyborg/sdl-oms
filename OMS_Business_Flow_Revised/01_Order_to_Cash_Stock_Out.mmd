@@ -1,0 +1,14 @@
+flowchart TD
+    A["Khách sỉ: tra catalogue, báo giá"] --> C["Sales tạo đơn nháp: mặt hàng, số lượng, địa chỉ giao và xuất hóa đơn"]
+    B["Đơn từ sàn TMĐT"] --> C
+    C --> D{"Khi Sales xác nhận: đủ tồn khả dụng cho toàn đơn?"}
+    D -- "Không" --> E["Giữ Draft, báo số lượng thiếu cho Sales và Kho"]
+    E -- "Sau khi nhập thêm hoặc sửa số lượng, Sales thử lại" --> D
+    D -- "Có" --> F["Confirmed: giữ hàng và lập invoice"]
+    F --> G["Packing: Kho soạn và đóng gói"]
+    G --> H["Bàn giao vận chuyển: lập phiếu xuất, giảm On-hand và Reserved cùng số lượng; chuyển Shipped"]
+    H --> I["Giao thành công: Completed, không đổi tồn"]
+    H --> J{"Tồn bán được trước khi trừ phần giữ có dưới ngưỡng nhập?"}
+    J -- "Có" --> K["Báo Kho đặt hàng bổ sung (Flow 02)"]
+    J -- "Không" --> L["Chưa cần nhập"]
+    H -- "Khách trả hàng" --> R["Kho nhận và phân loại hàng hoàn (Flow 02)"]

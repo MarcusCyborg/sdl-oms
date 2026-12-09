@@ -1,0 +1,12 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#f0f6ff', 'primaryTextColor': '#0f172a', 'primaryBorderColor': '#2563eb', 'lineColor': '#475569', 'fontFamily': 'Arial' }}}%%
+flowchart TD
+    A["Khách sỉ: tra catalogue, báo giá"] --> C["Kiểm tra đủ hàng và xác nhận đơn"]
+    B["Nhận đơn từ sàn TMĐT"] --> C
+    C --> D["Hệ thống tự lập hóa đơn"]
+    C --> E["Kho soạn và xuất hàng theo đơn"]
+    E --> F["Cập nhật tồn kho"]
+    F --> G{"Hàng dưới mức tối thiểu?"}
+    G -- "Không" --> H(["Chưa cần nhập"])
+    G -- "Có" --> I["Kho kiểm tra số lượng đang về,<br/>chỉ đặt thêm phần còn thiếu"]
+    I --> J["Nhận hàng, ghi phiếu nhập"]
+    J --> F

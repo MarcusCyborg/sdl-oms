@@ -1,0 +1,270 @@
+---
+config:
+  layout: elk
+  theme: base
+  themeVariables:
+    primaryColor: "#ffffff"
+    primaryTextColor: "#192b3c"
+    primaryBorderColor: "#a7b4c0"
+    lineColor: "#576a7c"
+  flowchart:
+    curve: linear
+---
+erDiagram
+    %% ===== 1. MASTER DATA AND ACCESS CONTROL =====
+    users {
+        uuid id PK
+        varchar full_name
+        varchar email UK
+        varchar role "SALES | WAREHOUSE | MANAGER"
+    }
+
+    customers {
+        uuid id PK
+        varchar name
+        varchar phone
+        text default_ship_to
+        text default_bill_to
+    }
+
+    suppliers {
+        uuid id PK
+        varchar name
+        varchar contact_info
+    }
+
+    products {
+        uuid id PK
+        varchar sku UK
+        varchar name
+        varchar brand
+        varchar base_unit "UNIT | PACK | BOTTLE"
+        int reorder_point
+        boolean is_active
+    }
+
+    product_units {
+        uuid id PK
+        uuid product_id FK
+        varchar unit_name
+        int base_qty_per_unit
+        decimal catalogue_price
+    }
+
+    %% ===== 2. SALES AND DISPATCH =====
+    sales_orders {
+        uuid id PK
+        varchar order_code UK
+        varchar channel "WHOLESALE | ECOMMERCE"
+        varchar external_order_ref "Marketplace order reference, if applicable"
+        uuid customer_id FK
+        uuid created_by FK
+        varchar status "DRAFT | CONFIRMED | PACKING | SHIPPED | COMPLETED | RETURNED | CANCELLED"
+        text ship_to_address
+        text bill_to_address
+        decimal total_amount
+        timestamp created_at
+        timestamp confirmed_at
+    }
+
+    sales_order_items {
+        uuid id PK
+        uuid sales_order_id FK
+        uuid product_unit_id FK
+        int base_qty_per_unit_snapshot
+        int input_qty
+        int base_qty "Quantity in base units"
+        decimal price_per_input_unit
+    }
+
+    invoices {
+        uuid id PK
+        varchar invoice_code UK
+        uuid sales_order_id FK,UK
+        varchar status "ISSUED | VOID"
+        decimal total_amount
+        timestamp issued_at
+        timestamp voided_at
+    }
+
+    shipments {
+        uuid id PK
+        varchar shipment_code UK
+        uuid sales_order_id FK,UK
+        uuid dispatched_by FK
+        varchar carrier_method
+        varchar tracking_code
+        timestamp dispatched_at
+    }
+
+    shipment_items {
+        uuid id PK
+        uuid shipment_id FK
+        uuid sales_order_item_id FK
+        int shipped_base_qty
+    }
+
+    %% ===== 3. PURCHASING AND RECEIVING =====
+    purchase_orders {
+        uuid id PK
+        varchar po_code UK
+        uuid supplier_id FK
+        uuid created_by FK
+        uuid approved_by FK
+        varchar status "DRAFT | PENDING_APPROVAL | OPEN | PARTIALLY_RECEIVED | CLOSED | CANCELLED"
+        timestamp created_at
+        timestamp sent_at
+        timestamp closed_at
+    }
+
+    purchase_order_items {
+        uuid id PK
+        uuid purchase_order_id FK
+        uuid product_unit_id FK
+        int base_qty_per_unit_snapshot
+        int input_qty
+        int ordered_base_qty
+    }
+
+    goods_receipts {
+        uuid id PK
+        varchar receipt_code UK
+        uuid purchase_order_id FK
+        uuid received_by FK
+        timestamp received_at
+        text note
+    }
+
+    goods_receipt_items {
+        uuid id PK
+        uuid goods_receipt_id FK
+        uuid po_item_id FK
+        uuid received_unit_id FK
+        int base_qty_per_unit_snapshot
+        int input_qty
+        int received_base_qty
+    }
+
+    %% ===== 4. INVENTORY, DAMAGE AND RETURNS =====
+    inventory_balances {
+        uuid product_id PK,FK
+        int on_hand_qty
+        int reserved_qty
+        int quarantine_qty
+        int returned_damaged_qty
+        timestamp updated_at
+    }
+
+    stock_movements {
+        uuid id PK
+        uuid product_id FK
+        varchar movement_type "STOCK_IN | RESERVE | RELEASE | SHIP_OUT | QUARANTINE | WRITE_OFF | RETURN_RESTOCK | RETURN_DAMAGED"
+        int qty_delta
+        varchar balance_bucket "ON_HAND | RESERVED | QUARANTINE | RETURNED_DAMAGED"
+        varchar ref_type "SALES_ORDER | SHIPMENT | GOODS_RECEIPT | DAMAGE_RECORD | SALES_RETURN"
+        uuid sales_order_item_id FK "Required for RESERVED bucket"
+        uuid ref_id
+        uuid created_by FK
+        timestamp created_at
+    }
+
+    damage_records {
+        uuid id PK
+        varchar damage_code UK
+        uuid product_id FK
+        uuid reported_by FK
+        uuid approved_by FK
+        int qty_base
+        text reason
+        varchar status "QUARANTINED | WRITTEN_OFF | RELEASED"
+        timestamp created_at
+        timestamp resolved_at
+    }
+
+    sales_returns {
+        uuid id PK
+        varchar return_code UK
+        uuid shipment_id FK,UK
+        uuid processed_by FK
+        varchar status "PROCESSED"
+        timestamp created_at
+    }
+
+    sales_return_items {
+        uuid id PK
+        uuid sales_return_id FK
+        uuid shipment_item_id FK
+        int sellable_base_qty
+        int damaged_base_qty
+        text reason
+    }
+
+    %% ===== RELATIONSHIPS =====
+    customers ||--o{ sales_orders : "places"
+    users ||--o{ sales_orders : "creates"
+    sales_orders ||--|{ sales_order_items : "contains"
+    product_units ||--o{ sales_order_items : "is sold on"
+    sales_orders ||--o| invoices : "is billed by"
+    sales_orders ||--o| shipments : "is fulfilled by"
+    users ||--o{ shipments : "dispatches"
+
+    suppliers ||--o{ purchase_orders : "receives"
+    users ||--o{ purchase_orders : "creates"
+    users o|--o{ purchase_orders : "approves"
+    purchase_orders ||--|{ purchase_order_items : "contains"
+    product_units ||--o{ purchase_order_items : "is ordered on"
+    purchase_orders ||--o{ goods_receipts : "is received via"
+    users ||--o{ goods_receipts : "records"
+    goods_receipts ||--|{ goods_receipt_items : "contains"
+    purchase_order_items ||--o{ goods_receipt_items : "is received on"
+    product_units ||--o{ goods_receipt_items : "is received in"
+
+    products ||--|| inventory_balances : "has"
+    products ||--o{ stock_movements : "has"
+    users ||--o{ stock_movements : "records"
+    products ||--o{ damage_records : "has"
+    users ||--o{ damage_records : "reports"
+    users o|--o{ damage_records : "approves"
+
+    shipments ||--o| sales_returns : "has"
+    users ||--o{ sales_returns : "processes"
+    sales_returns ||--|{ sales_return_items : "contains"
+    shipment_items ||--o{ sales_return_items : "is returned on"
+    products ||--|{ product_units : "has"
+    shipments ||--|{ shipment_items : "contains"
+    sales_order_items ||--o{ shipment_items : "is shipped on"
+    sales_order_items o|--o{ stock_movements : "has"
+
+    %% Unique (product_id, unit_name); base unit has factor 1. All conversion factors > 0.
+    %% Confirm atomically for the entire order: reserve per line and issue exactly one invoice.
+    %% Draft cancellation has no invoice; cancellation before dispatch voids an existing invoice.
+    %% Ship in full once: verify line reservations, post ON_HAND and RESERVED deltas atomically.
+    %% Posted receipt lines must match the PO header and SKU of the PO line.
+    %% Incoming = outstanding base qty on sent OPEN/PARTIALLY_RECEIVED POs only.
+    %% Return lines must belong to the referenced shipment; totals cannot exceed quantities shipped.
+    %% Return leaves invoice unchanged; damaged returns stay outside ON_HAND.
+    %% Lock confirmed commercial lines. Update stock balances and signed movements together.
+    %% Validate movement ref_type/ref_id against source document; RESERVED entries identify the sales line.
+    classDef master fill:#dbe2ea,color:#192b3c,stroke:#95a4b2
+    class users master
+    class customers master
+    class suppliers master
+    class products master
+    class product_units master
+    classDef sales fill:#bddcff,color:#192b3c,stroke:#95a4b2
+    class sales_orders sales
+    class sales_order_items sales
+    class invoices sales
+    class shipments sales
+    class shipment_items sales
+    classDef purchase fill:#b7e7cf,color:#192b3c,stroke:#95a4b2
+    class purchase_orders purchase
+    class purchase_order_items purchase
+    class goods_receipts purchase
+    class goods_receipt_items purchase
+    classDef inventory fill:#ffd4a8,color:#192b3c,stroke:#95a4b2
+    class inventory_balances inventory
+    class stock_movements inventory
+    class damage_records inventory
+    class sales_returns inventory
+    class sales_return_items inventory

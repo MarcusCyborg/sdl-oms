@@ -1,0 +1,14 @@
+stateDiagram-v2
+    [*] --> Draft
+    Draft --> Draft : Thiếu hàng, báo số thiếu và chờ Sales thử lại
+    Draft --> Confirmed : Đủ tồn, giữ hàng và lập invoice
+    Draft --> Cancelled : Bỏ đơn nháp
+    Confirmed --> Packing : Kho bắt đầu soạn hàng
+    Confirmed --> Cancelled : Hủy trước xuất, giải phóng hàng giữ và ghi nhận hủy invoice
+    Packing --> Cancelled : Dừng soạn trước bàn giao, giải phóng hàng giữ và ghi nhận hủy invoice
+    Packing --> Shipped : Đủ hàng giữ, bàn giao và ghi phiếu xuất
+    Shipped --> Completed : Giao thành công, không đổi tồn
+    Shipped --> Returned : Kho nhận lại đơn giao không thành
+    Completed --> Returned : Kho nhận lại đơn sau giao
+    Returned --> [*] : Phân loại theo Flow 02
+    Cancelled --> [*]

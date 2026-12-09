@@ -1,0 +1,28 @@
+# Workspace-only material
+/08_Prompt_trien_khai_OMS_local.md
+/07_Ke_hoach_trien_khai_OMS.md
+/bao-cao-tham-khao-thiet-ke-wms.md
+/bao-cao-inspect-kalotoys-wms.md
+/SDL_InternSWE_2026_formatted.pdf
+/01-luong-va-lenh-gemini.md
+/WORKFLOW-nghiep-vu.md
+/Internship Simulation/
+/Level 3/
+/Level 2/
+/Level 1/
+/SDL_InternSWE_2026.pdf
+/bao-cao-phan-tich-nghiep-vu-sdl.md
+
+# Local dependencies, builds, credentials and database state
+node_modules/
+.next/
+out/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+.pgdata/
+pgdata/
+*.dump

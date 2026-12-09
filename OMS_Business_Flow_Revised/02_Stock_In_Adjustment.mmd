@@ -1,0 +1,23 @@
+flowchart TD
+    subgraph Restock["Nhập bổ sung"]
+        A["Kho nhận cảnh báo, yêu cầu từ đơn thiếu hàng hoặc kiểm tra định kỳ"] --> B["Lập đề nghị đặt hàng"]
+        B --> C{"Quản lý duyệt?"}
+        C -- "Cần sửa" --> B
+        C -- "Duyệt" --> D["Gửi đơn đặt hàng cho nhà cung cấp"]
+        D --> E["Kiểm đếm hàng thực nhận, quy đổi pallet hoặc carton về đơn vị cơ sở theo SKU"]
+        E --> F["Ghi phiếu nhập và cộng On-hand theo số thực nhận"]
+        F --> G["Báo Sales kiểm tra lại các đơn nháp thiếu hàng"]
+    end
+    subgraph Damage["Hàng hỏng phát hiện trong kho"]
+        H["Cách ly hàng hỏng: ghi lý do, số lượng; ngừng cho bán"] --> P{"Ảnh hưởng phần đã giữ?"}
+        P -- "Có" --> Q["Dừng xuất đơn bị ảnh hưởng; chuyển phần giữ sang hàng tốt hoặc giải phóng phần thiếu và báo Sales"]
+        P -- "Không" --> I{"Quản lý duyệt hủy?"}
+        Q --> I
+        I -- "Chưa duyệt" --> J["Giữ cách ly, chờ kiểm tra lại"]
+        I -- "Duyệt" --> K["Ghi phiếu hủy: giảm On-hand và lượng cách ly cùng số lượng"]
+    end
+    subgraph Returns["Hàng khách trả sau khi đã xuất"]
+        R["Kho nhận hàng trả và đối chiếu phiếu xuất"] --> S{"Còn bán được?"}
+        S -- "Có" --> T["Lập phiếu nhập hoàn, tăng On-hand theo lượng đạt"]
+        S -- "Không" --> U["Ghi nhận hàng hoàn hỏng riêng để xử lý; không nhập tồn bán, không trừ kho lần hai"]
+    end
