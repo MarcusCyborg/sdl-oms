@@ -2,7 +2,7 @@ import 'server-only';
 import type { PoolClient } from 'pg';
 import { db } from './db';
 import type { Role } from './roles';
-import type { bucketLabels } from './format';
+import { damageUrl, orderUrl, poUrl, qty, returnUrl, unitLabel, type bucketLabels } from './format';
 
 export type Product = {
   id: string;
@@ -1593,4 +1593,274 @@ export async function listPendingExceptionApprovals(): Promise<PendingExceptionQ
     ),
   ]);
   return { pendingDamageRecords, pendingReturnWriteOffs };
+}
+
+export type ReadyDraftOrder = {
+  id: string;
+  order_code: string;
+  channel: string;
+  external_order_ref: string | null;
+  customer: string;
+  total_amount: string;
+  created_at: Date;
+};
+
+export async function listReadyDraftOrders(): Promise<ReadyDraftOrder[]> {
+  const { rows } = await db().query<ReadyDraftOrder>(
+    `SELECT o.id, o.order_code, o.channel, o.external_order_ref, c.name AS customer, o.total_amount, o.created_at
+     FROM sales_orders o
+     JOIN customers c ON c.id = o.customer_id
+     WHERE o.status = 'DRAFT'
+       AND EXISTS (SELECT 1 FROM sales_order_items soi WHERE soi.sales_order_id = o.id)
+       AND NOT EXISTS (
+         SELECT 1
+         FROM sales_order_items soi
+         JOIN product_units pu ON pu.id = soi.product_unit_id
+         JOIN inventory_balances b ON b.product_id = pu.product_id
+         WHERE soi.sales_order_id = o.id
+         GROUP BY pu.product_id, b.on_hand_qty, b.quarantine_qty, b.reserved_qty
+         HAVING SUM(soi.base_qty) > (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)
+       )
+     ORDER BY o.created_at DESC, o.order_code DESC
+     LIMIT 30`,
+  );
+  return rows;
+}
+
+export type RoleNotificationItem = {
+  id: string;
+  kind:
+    | 'PO_PENDING'
+    | 'PO_APPROVED'
+    | 'PO_RETURNED'
+    | 'DAMAGE_PENDING'
+    | 'RETURN_DAMAGED_PENDING'
+    | 'ORDER_BLOCKED'
+    | 'ORDER_TO_FULFILL'
+    | 'DRAFT_READY';
+  title: string;
+  detail: string;
+  href: string;
+  tone: 'danger' | 'warn' | 'ok';
+};
+
+export type RoleNotificationSummary = {
+  total: number;
+  byRoute: {
+    '/don-mua': number;
+    '/don-ban': number;
+    '/hang-hong': number;
+  };
+  items: RoleNotificationItem[];
+};
+
+function prioritizeNotifications(items: RoleNotificationItem[], limit = 20): RoleNotificationItem[] {
+  const rank: Record<RoleNotificationItem['tone'], number> = { danger: 0, ok: 1, warn: 2 };
+  return [...items].sort((a, b) => rank[a.tone] - rank[b.tone]).slice(0, limit);
+}
+
+export async function getRoleNotifications(role: Role): Promise<RoleNotificationSummary> {
+  if (role === 'MANAGER') {
+    const [{ rows: poRows }, { rows: dmgRows }, { rows: retRows }] = await Promise.all([
+      db().query<{ id: string; po_code: string; supplier_name: string; reason: string | null }>(
+        `SELECT po.id, po.po_code, s.name AS supplier_name, po.reason
+         FROM purchase_orders po
+         JOIN suppliers s ON s.id = po.supplier_id
+         WHERE po.status = 'PENDING_APPROVAL' AND po.approved_by IS NULL AND po.sent_at IS NULL
+         ORDER BY po.created_at ASC, po.po_code ASC`,
+      ),
+      db().query<{ id: string; damage_code: string; sku: string; base_unit: string; qty_base: number; reason: string }>(
+        `SELECT dmg.id, dmg.damage_code, p.sku, p.base_unit, dmg.qty_base, dmg.reason
+         FROM damage_records dmg
+         JOIN products p ON p.id = dmg.product_id
+         WHERE dmg.status = 'QUARANTINED'
+         ORDER BY dmg.created_at ASC, dmg.damage_code ASC`,
+      ),
+      db().query<{ id: string; return_code: string; order_code: string; total_damaged: number }>(
+        `SELECT sr.id, sr.return_code, so.order_code, COALESCE(SUM(sri.damaged_base_qty), 0)::integer AS total_damaged
+         FROM sales_returns sr
+         JOIN shipments shp ON shp.id = sr.shipment_id
+         JOIN sales_orders so ON so.id = shp.sales_order_id
+         JOIN sales_return_items sri ON sri.sales_return_id = sr.id
+         WHERE sr.damaged_written_off_at IS NULL
+         GROUP BY sr.id, so.order_code
+         HAVING COALESCE(SUM(sri.damaged_base_qty), 0) > 0
+         ORDER BY sr.created_at ASC, sr.return_code ASC`,
+      ),
+    ]);
+
+    const items: RoleNotificationItem[] = [
+      ...poRows.map(po => ({
+        id: `po-pending-${po.id}`,
+        kind: 'PO_PENDING' as const,
+        title: `PO chờ duyệt: ${po.po_code}`,
+        detail: `${po.supplier_name}${po.reason ? ` · ${po.reason}` : ''}`,
+        href: poUrl(po.po_code),
+        tone: 'danger' as const,
+      })),
+      ...dmgRows.map(dmg => ({
+        id: `dmg-pending-${dmg.id}`,
+        kind: 'DAMAGE_PENDING' as const,
+        title: `Duyệt hủy hàng hỏng: ${dmg.damage_code}`,
+        detail: `${dmg.sku} · ${qty(dmg.qty_base)} ${unitLabel(dmg.base_unit)} · ${dmg.reason}`,
+        href: damageUrl(dmg.damage_code),
+        tone: 'danger' as const,
+      })),
+      ...retRows.map(ret => ({
+        id: `ret-pending-${ret.id}`,
+        kind: 'RETURN_DAMAGED_PENDING' as const,
+        title: `Tất toán hoàn hỏng: ${ret.return_code}`,
+        detail: `Đơn ${ret.order_code} · ${qty(ret.total_damaged)} đv cơ sở`,
+        href: returnUrl(ret.return_code),
+        tone: 'danger' as const,
+      })),
+    ];
+
+    const byRoute = {
+      '/don-mua': poRows.length,
+      '/don-ban': 0,
+      '/hang-hong': dmgRows.length + retRows.length,
+    };
+    return {
+      total: byRoute['/don-mua'] + byRoute['/don-ban'] + byRoute['/hang-hong'],
+      byRoute,
+      items: prioritizeNotifications(items),
+    };
+  }
+
+  if (role === 'WAREHOUSE') {
+    const [{ rows: returnedPos }, { rows: approvedPos }, { rows: orderRows }] = await Promise.all([
+      db().query<{ id: string; po_code: string; review_note: string }>(
+        `SELECT po.id, po.po_code, po.review_note
+         FROM purchase_orders po
+         WHERE po.status = 'DRAFT' AND po.review_note IS NOT NULL
+         ORDER BY po.created_at DESC, po.po_code DESC`,
+      ),
+      db().query<{ id: string; po_code: string; supplier_name: string }>(
+        `SELECT po.id, po.po_code, s.name AS supplier_name
+         FROM purchase_orders po
+         JOIN suppliers s ON s.id = po.supplier_id
+         WHERE po.status = 'PENDING_APPROVAL' AND po.approved_by IS NOT NULL AND po.sent_at IS NULL
+         ORDER BY po.approved_at ASC NULLS LAST, po.created_at ASC, po.po_code ASC`,
+      ),
+      db().query<{ id: string; order_code: string; status: string; customer: string; has_reservation_shortage: boolean }>(
+        `SELECT o.id, o.order_code, o.status, c.name AS customer,
+           EXISTS (
+             SELECT 1
+             FROM sales_order_items soi
+             WHERE soi.sales_order_id = o.id
+               AND COALESCE((
+                 SELECT SUM(sm.qty_delta)::integer
+                 FROM stock_movements sm
+                 WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'
+               ), 0) < soi.base_qty
+           ) AS has_reservation_shortage
+         FROM sales_orders o
+         JOIN customers c ON c.id = o.customer_id
+         WHERE o.status IN ('CONFIRMED', 'PACKING')
+         ORDER BY o.confirmed_at ASC NULLS LAST, o.created_at ASC, o.order_code ASC`,
+      ),
+    ]);
+
+    const items: RoleNotificationItem[] = [
+      ...returnedPos.map(po => ({
+        id: `po-returned-${po.id}`,
+        kind: 'PO_RETURNED' as const,
+        title: `PO bị trả sửa: ${po.po_code}`,
+        detail: po.review_note,
+        href: poUrl(po.po_code),
+        tone: 'danger' as const,
+      })),
+      ...approvedPos.map(po => ({
+        id: `po-approved-${po.id}`,
+        kind: 'PO_APPROVED' as const,
+        title: `PO đã duyệt, chờ gửi NCC: ${po.po_code}`,
+        detail: `${po.supplier_name} · Xác nhận gửi NCC`,
+        href: poUrl(po.po_code),
+        tone: 'ok' as const,
+      })),
+      ...orderRows.map(o =>
+        o.has_reservation_shortage
+          ? {
+              id: `wh-order-blocked-${o.id}`,
+              kind: 'ORDER_BLOCKED' as const,
+              title: `Đơn thiếu giữ (chặn xuất): ${o.order_code}`,
+              detail: `${o.customer} · Cần giữ bù trước bàn giao`,
+              href: orderUrl(o.order_code),
+              tone: 'danger' as const,
+            }
+          : {
+              id: `wh-order-fulfill-${o.id}`,
+              kind: 'ORDER_TO_FULFILL' as const,
+              title: `${o.status === 'CONFIRMED' ? 'Đơn chờ soạn' : 'Đơn đang soạn'}: ${o.order_code}`,
+              detail: o.customer,
+              href: orderUrl(o.order_code),
+              tone: 'warn' as const,
+            },
+      ),
+    ];
+
+    const byRoute = {
+      '/don-mua': returnedPos.length + approvedPos.length,
+      '/don-ban': orderRows.length,
+      '/hang-hong': 0,
+    };
+    return {
+      total: byRoute['/don-mua'] + byRoute['/don-ban'] + byRoute['/hang-hong'],
+      byRoute,
+      items: prioritizeNotifications(items),
+    };
+  }
+
+  // role === 'SALES'
+  const [{ rows: blockedOrders }, readyDrafts] = await Promise.all([
+    db().query<{ id: string; order_code: string; customer: string }>(
+      `SELECT o.id, o.order_code, c.name AS customer
+       FROM sales_orders o
+       JOIN customers c ON c.id = o.customer_id
+       WHERE o.status IN ('CONFIRMED', 'PACKING')
+         AND EXISTS (
+           SELECT 1
+           FROM sales_order_items soi
+           WHERE soi.sales_order_id = o.id
+             AND COALESCE((
+               SELECT SUM(sm.qty_delta)::integer
+               FROM stock_movements sm
+               WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'
+             ), 0) < soi.base_qty
+         )
+       ORDER BY o.confirmed_at ASC NULLS LAST, o.order_code ASC`,
+    ),
+    listReadyDraftOrders(),
+  ]);
+
+  const items: RoleNotificationItem[] = [
+    ...blockedOrders.map(o => ({
+      id: `sales-order-blocked-${o.id}`,
+      kind: 'ORDER_BLOCKED' as const,
+      title: `Đơn bị thiếu giữ do hàng hỏng: ${o.order_code}`,
+      detail: `${o.customer} · Đang bị chặn bàn giao`,
+      href: orderUrl(o.order_code),
+      tone: 'danger' as const,
+    })),
+    ...readyDrafts.map(o => ({
+      id: `sales-draft-ready-${o.id}`,
+      kind: 'DRAFT_READY' as const,
+      title: `Đơn nháp đủ tồn: ${o.order_code}`,
+      detail: `${o.customer} · Sẵn sàng xác nhận`,
+      href: orderUrl(o.order_code),
+      tone: 'ok' as const,
+    })),
+  ];
+
+  const byRoute = {
+    '/don-mua': 0,
+    '/don-ban': blockedOrders.length + readyDrafts.length,
+    '/hang-hong': 0,
+  };
+  return {
+    total: byRoute['/don-mua'] + byRoute['/don-ban'] + byRoute['/hang-hong'],
+    byRoute,
+    items: prioritizeNotifications(items),
+  };
 }

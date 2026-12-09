@@ -79,7 +79,13 @@ export default async function OrderDetailPage({
 
   const reorderAlerts =
     order.status === 'SHIPPED' || order.status === 'COMPLETED'
-      ? order.lines.filter(l => needsReorder(l.on_hand_now, l.quarantine_now, l.reorder_point))
+      ? [
+          ...new Map(
+            order.lines
+              .filter(l => needsReorder(l.on_hand_now, l.quarantine_now, l.reorder_point))
+              .map(l => [l.sku, l]),
+          ).values(),
+        ]
       : [];
 
   return (

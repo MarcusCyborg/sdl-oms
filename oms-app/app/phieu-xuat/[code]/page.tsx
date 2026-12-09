@@ -35,7 +35,13 @@ export default async function ShipmentPage({
   if (!shipment) notFound();
 
   const completedNotice = query.notice === 'completed';
-  const reorderAlerts = shipment.lines.filter(l => needsReorder(l.on_hand_now, l.quarantine_now, l.reorder_point));
+  const reorderAlerts = [
+    ...new Map(
+      shipment.lines
+        .filter(l => needsReorder(l.on_hand_now, l.quarantine_now, l.reorder_point))
+        .map(l => [l.sku, l]),
+    ).values(),
+  ];
   const canReturn = !shipment.salesReturn && (shipment.order_status === 'SHIPPED' || shipment.order_status === 'COMPLETED');
   const submissionToken = canReturn && role === 'WAREHOUSE' ? randomUUID() : '';
 

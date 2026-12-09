@@ -5,7 +5,13 @@ import { usePathname } from 'next/navigation';
 import { AlertTriangle, ClipboardList, Layers3, PackagePlus, PackageSearch, ReceiptText, Warehouse } from 'lucide-react';
 import { roles, type Role } from '@/lib/roles';
 
-export function Navigation({ role }: { role: Role }) {
+export function Navigation({
+  role,
+  badges = {},
+}: {
+  role: Role;
+  badges?: Partial<Record<string, number>>;
+}) {
   const path = usePathname();
   if (!path) return null;
   const links = [
@@ -20,8 +26,19 @@ export function Navigation({ role }: { role: Role }) {
   }
   return <nav className="sidebar-nav" aria-label="Màn hình làm việc">
     <div className="nav-label">Nghiệp vụ</div>
-    {links.map(({ icon: Icon, href, label, active }) => <Link className="nav-link" key={href} href={href} aria-current={active ? 'page' : undefined}>
-      <Icon size={19} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
-    </Link>)}
+    {links.map(({ icon: Icon, href, label, active }) => {
+      const count = badges[href] ?? 0;
+      return (
+        <Link className="nav-link" key={href} href={href} aria-current={active ? 'page' : undefined}>
+          <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+          <span>{label}</span>
+          {count > 0 && (
+            <span className="nav-badge" aria-hidden="true">
+              {count > 99 ? '99+' : count}
+            </span>
+          )}
+        </Link>
+      );
+    })}
   </nav>;
 }

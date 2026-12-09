@@ -2,22 +2,23 @@ import Form from 'next/form';
 import Link from 'next/link';
 import { ArrowRight, CircleAlert, CircleCheck, ClipboardList, Plus, Search, Truck } from 'lucide-react';
 import { Empty, PageHead, Panel, ProductMark, ReceiptList, Status } from '@/components/ui';
-import { findProducts, listPendingExceptionApprovals, listPendingPurchaseApprovals, listReceipts, listReorderAlerts, listReservationBlockedOrders, listShortageDrafts } from '@/lib/data';
-import { currency, damageLabels, damageUrl, dateTime, needsReorder, orderUrl, poCreateUrl, poUrl, qty, receiptUrl, returnUrl, skuUrl, unitLabel } from '@/lib/format';
+import { findProducts, listPendingExceptionApprovals, listPendingPurchaseApprovals, listReadyDraftOrders, listReceipts, listReorderAlerts, listReservationBlockedOrders, listShortageDrafts } from '@/lib/data';
+import { channelLabel, currency, damageLabels, damageUrl, dateTime, needsReorder, orderUrl, poCreateUrl, poUrl, qty, receiptUrl, returnUrl, skuUrl, unitLabel } from '@/lib/format';
 import { roles } from '@/lib/roles';
 import { getRole } from '@/lib/session';
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const [role, params] = await Promise.all([getRole(), searchParams]);
   const query = typeof params.q === 'string' ? params.q.trim().slice(0, 100) : '';
-  const [products, receipts, reorderAlerts, shortageDrafts, pendingApprovals, pendingExceptions, blockedOrders] = await Promise.all([
+  const [products, receipts, reorderAlerts, shortageDrafts, pendingApprovals, pendingExceptions, blockedOrders, readyDrafts] = await Promise.all([
     findProducts(query),
     listReceipts(3),
     role === 'WAREHOUSE' || role === 'MANAGER' ? listReorderAlerts() : Promise.resolve([]),
     listShortageDrafts(),
     role === 'MANAGER' ? listPendingPurchaseApprovals() : Promise.resolve([]),
     role === 'MANAGER' ? listPendingExceptionApprovals() : Promise.resolve({ pendingDamageRecords: [], pendingReturnWriteOffs: [] }),
-    role === 'WAREHOUSE' || role === 'MANAGER' ? listReservationBlockedOrders() : Promise.resolve([]),
+    listReservationBlockedOrders(),
+    role === 'SALES' ? listReadyDraftOrders() : Promise.resolve([]),
   ]);
   const mismatches = products.filter(x => x.mismatch).length;
   const matchIcon = mismatches ? <CircleAlert size={22} aria-hidden="true" /> : <CircleCheck size={22} aria-hidden="true" />;
@@ -125,8 +126,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
         </Panel>
       )}
 
-      {(warehouse || role === 'MANAGER') && blockedOrders.length > 0 && (
-        <Panel title="Đơn bán bị thiếu giữ — chặn bàn giao" intro="Các dòng đơn đã xác nhận/đang soạn bị nhả giữ do cách ly hàng hỏng, cần giữ bù sau khi có hàng tốt.">
+      {blockedOrders.length > 0 && (
+        <Panel
+          title="Đơn bán bị thiếu giữ — chặn bàn giao"
+          intro={
+            sales
+              ? 'Đơn đã xác nhận/đang soạn bị nhả giữ do cách ly hàng hỏng trong kho; Kho cần giữ bù hoặc Sales có thể hủy trước xuất.'
+              : 'Các dòng đơn đã xác nhận/đang soạn bị nhả giữ do cách ly hàng hỏng, cần giữ bù sau khi có hàng tốt.'
+          }
+        >
           <table className="data-table stack-table">
             <thead><tr><th scope="col">Đơn bán</th><th scope="col">SKU</th><th scope="col">Đã giữ / Cần</th><th scope="col">Còn thiếu</th><th scope="col">Khả dụng (V)</th><th scope="col"><span className="sr-only">Mở đơn</span></th></tr></thead>
             <tbody>{blockedOrders.map(row => (
@@ -137,6 +145,27 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
                 <td data-label="Còn thiếu"><Status variant="warn">Thiếu {qty(row.shortage_qty)} {unitLabel(row.base_unit)}</Status></td>
                 <td data-label="Khả dụng (V)"><strong>{qty(row.available_now)} {unitLabel(row.base_unit)}</strong></td>
                 <td className="open-cell"><Link href={orderUrl(row.order_code)} className="text-link">Mở đơn</Link></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </Panel>
+      )}
+
+      {sales && readyDrafts.length > 0 && (
+        <Panel title="Đơn nháp đủ tồn — sẵn sàng xác nhận" intro="Các đơn nháp hiện đã đủ tồn khả dụng cho toàn bộ dòng hàng; Sales có thể mở lại để xác nhận và cấp invoice.">
+          <table className="data-table stack-table">
+            <thead><tr><th scope="col">Mã đơn</th><th scope="col">Khách hàng</th><th scope="col">Kênh</th><th scope="col">Tổng tiền</th><th scope="col">Ngày lập</th><th scope="col"><span className="sr-only">Mở &amp; xác nhận</span></th></tr></thead>
+            <tbody>{readyDrafts.map(order => (
+              <tr key={order.id}>
+                <th scope="row">
+                  <Link href={orderUrl(order.order_code)} className="text-link code">{order.order_code}</Link>
+                  {order.external_order_ref && <small className="cell-sub code">Sàn: {order.external_order_ref}</small>}
+                </th>
+                <td data-label="Khách hàng">{order.customer}</td>
+                <td data-label="Kênh">{channelLabel(order.channel)}</td>
+                <td data-label="Tổng tiền"><strong>{currency(order.total_amount)}</strong></td>
+                <td data-label="Ngày lập">{dateTime(order.created_at)}</td>
+                <td className="open-cell"><Link href={orderUrl(order.order_code)} className="text-link">Mở &amp; xác nhận</Link></td>
               </tr>
             ))}</tbody>
           </table>
