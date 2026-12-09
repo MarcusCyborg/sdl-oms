@@ -11,7 +11,7 @@ export function Navigation({ role }: { role: Role }) {
   const links = [
     { href: '/', label: roles[role].nav, active: path === '/' || path.startsWith('/sku/'), icon: role === 'MANAGER' ? Layers3 : role === 'SALES' ? PackageSearch : Warehouse },
     { href: '/phieu-nhap', label: 'Phiếu nhập', active: /^\/(phieu-nhap|don-mua)(\/|$)/.test(path), icon: ReceiptText },
-    { href: '/don-ban', label: role === 'WAREHOUSE' ? 'Hàng chờ soạn' : 'Đơn bán', active: path === '/don-ban', icon: ClipboardList },
+    { href: '/don-ban', label: role === 'WAREHOUSE' ? 'Hàng chờ soạn' : 'Đơn bán', active: /^\/(don-ban|hoa-don|phieu-xuat)(\/|$)/.test(path), icon: ClipboardList },
   ];
   if (role === 'SALES') [links[1], links[2]] = [links[2], links[1]];
   return <nav className="sidebar-nav" aria-label="Màn hình làm việc">

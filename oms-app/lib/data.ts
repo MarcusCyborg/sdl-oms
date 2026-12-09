@@ -1,27 +1,24 @@
 import 'server-only';
-import { Pool } from 'pg';
+import { db } from './db';
 import type { Role } from './roles';
 import type { bucketLabels } from './format';
 
-const globalDb = globalThis as typeof globalThis & { omsPool?: Pool };
-function db() {
-  if (globalDb.omsPool) return globalDb.omsPool;
-  const connectionString = process.env.DATABASE_URL;
-  const ca = process.env.DATABASE_CA_CERT;
-  if (!connectionString) throw new Error('Thiếu DATABASE_URL.');
-  if (process.env.VERCEL && !ca) throw new Error('Thiếu DATABASE_CA_CERT của PostgreSQL preview.');
-  // pg replaces the explicit CA if the URL carries its own TLS settings.
-  if (ca && connectionString.includes('?')) throw new Error('Không thêm query string vào DATABASE_URL khi dùng DATABASE_CA_CERT.');
-  return globalDb.omsPool ??= new Pool({ connectionString, max: 6, connectionTimeoutMillis: 4000,
-    ...(ca ? { ssl: { ca, rejectUnauthorized: true } } : {}),
-  });
-}
-
 export type Product = {
-  id: string; sku: string; name: string; base_unit: string; reorder_point: number;
-  on_hand: number; reserved: number; quarantine: number; returned_damaged: number;
-  available: number; incoming: number; unit_name: string | null; price: string | null;
-  mismatch: boolean; latest_receipt: string | null;
+  id: string;
+  sku: string;
+  name: string;
+  base_unit: string;
+  reorder_point: number;
+  on_hand: number;
+  reserved: number;
+  quarantine: number;
+  returned_damaged: number;
+  available: number;
+  incoming: number;
+  unit_name: string | null;
+  price: string | null;
+  mismatch: boolean;
+  latest_receipt: string | null;
 };
 
 const inventory = `SELECT p.id, p.sku, p.name, p.base_unit, p.reorder_point,
@@ -48,72 +45,591 @@ LEFT JOIN LATERAL (SELECT gr.receipt_code FROM goods_receipt_items gri
   WHERE pu.product_id = p.id ORDER BY gr.received_at DESC, gr.receipt_code DESC LIMIT 1) latest ON true`;
 
 export async function findProducts(search: string) {
-  const { rows } = await db().query<Product>(`${inventory}
-    WHERE p.is_active AND ($1 = '' OR strpos(lower(p.sku || ' ' || p.name), lower($1)) > 0) ORDER BY p.sku`, [search]);
+  const { rows } = await db().query<Product>(
+    `${inventory}
+    WHERE p.is_active AND ($1 = '' OR strpos(lower(p.sku || ' ' || p.name), lower($1)) > 0) ORDER BY p.sku`,
+    [search],
+  );
   return rows;
 }
 
 type Movement = {
-  id: string; movement_type: string; qty_delta: number; balance_bucket: keyof typeof bucketLabels;
-  receipt_code: string | null; actor: string; created_at: Date;
+  id: string;
+  movement_type: string;
+  qty_delta: number;
+  balance_bucket: keyof typeof bucketLabels;
+  ref_type: string;
+  receipt_code: string | null;
+  order_code: string | null;
+  shipment_code: string | null;
+  actor: string;
+  created_at: Date;
 };
+
 type Unit = { unit_name: string; base_qty_per_unit: number; catalogue_price: string };
+
+export type ProductOrderLink = {
+  order_code: string;
+  channel: string;
+  external_order_ref: string | null;
+  status: string;
+  customer_name: string;
+  line_base_qty: number;
+  reserved_line_qty: number;
+  invoice_code: string | null;
+  invoice_status: string | null;
+  shipment_code: string | null;
+  created_at: Date;
+};
+
 export async function getProduct(sku: string) {
   const client = await db().connect();
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const { rows: [product] } = await client.query<Product>(`${inventory} WHERE lower(p.sku) = lower($1)`, [sku]);
-    if (!product) { await client.query('COMMIT'); return null; }
-    const { rows: units } = await client.query<Unit>(`SELECT unit_name, base_qty_per_unit, catalogue_price FROM product_units WHERE product_id = $1 ORDER BY base_qty_per_unit, unit_name`, [product.id]);
-    const { rows: movements } = await client.query<Movement>(`SELECT m.id, m.movement_type, m.qty_delta, m.balance_bucket, gr.receipt_code,
-      u.full_name AS actor, m.created_at FROM stock_movements m JOIN users u ON u.id = m.created_by
-      LEFT JOIN goods_receipts gr ON m.ref_type = 'GOODS_RECEIPT' AND gr.id = m.ref_id
-      WHERE m.product_id = $1 ORDER BY m.created_at DESC, m.id`, [product.id]);
+    if (!product) {
+      await client.query('COMMIT');
+      return null;
+    }
+    const { rows: units } = await client.query<Unit>(
+      'SELECT unit_name, base_qty_per_unit, catalogue_price FROM product_units WHERE product_id = $1 ORDER BY base_qty_per_unit, unit_name',
+      [product.id],
+    );
+    const { rows: movements } = await client.query<Movement>(
+      `SELECT m.id, m.movement_type, m.qty_delta, m.balance_bucket, m.ref_type,
+         gr.receipt_code, so.order_code, shp.shipment_code,
+         u.full_name AS actor, m.created_at
+       FROM stock_movements m
+       JOIN users u ON u.id = m.created_by
+       LEFT JOIN goods_receipts gr ON m.ref_type = 'GOODS_RECEIPT' AND gr.id = m.ref_id
+       LEFT JOIN sales_orders so ON m.ref_type = 'SALES_ORDER' AND so.id = m.ref_id
+       LEFT JOIN shipments shp ON m.ref_type = 'SHIPMENT' AND shp.id = m.ref_id
+       WHERE m.product_id = $1
+       ORDER BY m.created_at DESC, m.id`,
+      [product.id],
+    );
+    const { rows: orderLinks } = await client.query<ProductOrderLink>(
+      `SELECT so.order_code, so.channel, so.external_order_ref, so.status, c.name AS customer_name,
+         SUM(soi.base_qty)::integer AS line_base_qty,
+         COALESCE(SUM(res.qty), 0)::integer AS reserved_line_qty,
+         inv.invoice_code, inv.status AS invoice_status, shp.shipment_code, so.created_at
+       FROM sales_order_items soi
+       JOIN product_units pu ON pu.id = soi.product_unit_id
+       JOIN sales_orders so ON so.id = soi.sales_order_id
+       JOIN customers c ON c.id = so.customer_id
+       LEFT JOIN invoices inv ON inv.sales_order_id = so.id
+       LEFT JOIN shipments shp ON shp.sales_order_id = so.id
+       LEFT JOIN LATERAL (
+         SELECT COALESCE(SUM(sm.qty_delta), 0)::integer AS qty
+         FROM stock_movements sm
+         WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'
+       ) res ON true
+       WHERE pu.product_id = $1
+       GROUP BY so.id, c.name, inv.invoice_code, inv.status, shp.shipment_code
+       ORDER BY so.created_at DESC, so.order_code DESC`,
+      [product.id],
+    );
     await client.query('COMMIT');
-    return { ...product, units, movements };
-  } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
+    return { ...product, units, movements, orderLinks };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export type Receipt = { receipt_code: string; po_code: string; received_at: Date; supplier: string; item_count: number };
 export async function listReceipts(limit: number) {
-  const { rows } = await db().query<Receipt>(`SELECT gr.receipt_code, po.po_code, gr.received_at, s.name AS supplier, count(item.id)::integer AS item_count
+  const { rows } = await db().query<Receipt>(
+    `SELECT gr.receipt_code, po.po_code, gr.received_at, s.name AS supplier, count(item.id)::integer AS item_count
     FROM goods_receipts gr JOIN purchase_orders po ON po.id = gr.purchase_order_id JOIN suppliers s ON s.id = po.supplier_id
     LEFT JOIN goods_receipt_items item ON item.goods_receipt_id = gr.id
-    GROUP BY gr.id, po.po_code, s.name ORDER BY gr.received_at DESC, gr.receipt_code DESC LIMIT $1`, [limit]);
+    GROUP BY gr.id, po.po_code, s.name ORDER BY gr.received_at DESC, gr.receipt_code DESC LIMIT $1`,
+    [limit],
+  );
   return rows;
 }
 
 type ReceiptLine = { id: string; sku: string; name: string; base_unit: string; unit_name: string; input_qty: number; received_base_qty: number };
 export async function getReceipt(code: string) {
-  const { rows: [header] } = await db().query<Receipt & { id: string; actor: string; note: string | null; po_status: string }>(`SELECT gr.id, gr.receipt_code, gr.received_at, gr.note,
+  const { rows: [header] } = await db().query<Receipt & { id: string; actor: string; note: string | null; po_status: string }>(
+    `SELECT gr.id, gr.receipt_code, gr.received_at, gr.note,
     po.po_code, po.status AS po_status, s.name AS supplier, u.full_name AS actor
     FROM goods_receipts gr JOIN purchase_orders po ON po.id = gr.purchase_order_id
-    JOIN suppliers s ON s.id = po.supplier_id JOIN users u ON u.id = gr.received_by WHERE lower(gr.receipt_code) = lower($1)`, [code]);
+    JOIN suppliers s ON s.id = po.supplier_id JOIN users u ON u.id = gr.received_by WHERE lower(gr.receipt_code) = lower($1)`,
+    [code],
+  );
   if (!header) return null;
-  const { rows: lines } = await db().query<ReceiptLine>(`SELECT item.id, p.sku, p.name, p.base_unit, pu.unit_name, item.input_qty, item.received_base_qty
+  const { rows: lines } = await db().query<ReceiptLine>(
+    `SELECT item.id, p.sku, p.name, p.base_unit, pu.unit_name, item.input_qty, item.received_base_qty
     FROM goods_receipt_items item JOIN product_units pu ON pu.id = item.received_unit_id
-    JOIN products p ON p.id = pu.product_id WHERE item.goods_receipt_id = $1 ORDER BY p.sku, item.id`, [header.id]);
+    JOIN products p ON p.id = pu.product_id WHERE item.goods_receipt_id = $1 ORDER BY p.sku, item.id`,
+    [header.id],
+  );
   return { ...header, lines };
 }
 
 type PurchaseLine = { id: string; sku: string; name: string; base_unit: string; ordered: number; received: number };
 export async function getPurchaseOrder(code: string) {
-  const { rows: [header] } = await db().query<{ id: string; po_code: string; status: string; supplier: string; sent_at: Date | null; closed_at: Date | null }>(`SELECT po.id, po.po_code, po.status, po.sent_at, po.closed_at, s.name AS supplier
-    FROM purchase_orders po JOIN suppliers s ON s.id = po.supplier_id WHERE lower(po.po_code) = lower($1)`, [code]);
+  const { rows: [header] } = await db().query<{ id: string; po_code: string; status: string; supplier: string; sent_at: Date | null; closed_at: Date | null }>(
+    `SELECT po.id, po.po_code, po.status, po.sent_at, po.closed_at, s.name AS supplier
+    FROM purchase_orders po JOIN suppliers s ON s.id = po.supplier_id WHERE lower(po.po_code) = lower($1)`,
+    [code],
+  );
   if (!header) return null;
   const [{ rows: lines }, { rows: receipts }] = await Promise.all([
-    db().query<PurchaseLine>(`SELECT line.id, p.sku, p.name, p.base_unit, line.ordered_base_qty AS ordered,
+    db().query<PurchaseLine>(
+      `SELECT line.id, p.sku, p.name, p.base_unit, line.ordered_base_qty AS ordered,
       COALESCE((SELECT SUM(ri.received_base_qty) FROM goods_receipt_items ri WHERE ri.po_item_id = line.id), 0)::integer AS received
       FROM purchase_order_items line JOIN product_units pu ON line.product_unit_id = pu.id
-      JOIN products p ON p.id = pu.product_id WHERE line.purchase_order_id = $1 ORDER BY p.sku, line.id`, [header.id]),
-    db().query<Pick<Receipt, 'receipt_code' | 'received_at'>>(`SELECT receipt_code, received_at FROM goods_receipts WHERE purchase_order_id = $1 ORDER BY received_at`, [header.id]),
+      JOIN products p ON p.id = pu.product_id WHERE line.purchase_order_id = $1 ORDER BY p.sku, line.id`,
+      [header.id],
+    ),
+    db().query<Pick<Receipt, 'receipt_code' | 'received_at'>>(
+      'SELECT receipt_code, received_at FROM goods_receipts WHERE purchase_order_id = $1 ORDER BY received_at',
+      [header.id],
+    ),
   ]);
   return { ...header, lines, receipts };
 }
 
+export type OrderSummary = {
+  id: string;
+  order_code: string;
+  status: string;
+  customer: string;
+  channel: string;
+  external_order_ref: string | null;
+  total_amount: string;
+  invoice_code: string | null;
+  invoice_status: string | null;
+  shipment_code: string | null;
+  created_at: Date;
+};
+
 export async function listOrders(role: Role) {
-  const { rows } = await db().query<{ order_code: string; status: string; customer: string; channel: string; created_at: Date }>(`SELECT o.order_code, o.status, c.name AS customer, o.channel, o.created_at
-    FROM sales_orders o JOIN customers c ON c.id = o.customer_id
-    WHERE NOT $1::boolean OR o.status IN ('CONFIRMED','PACKING') ORDER BY o.created_at DESC LIMIT 50`, [role === 'WAREHOUSE']);
+  const { rows } = await db().query<OrderSummary>(
+    `SELECT o.id, o.order_code, o.status, c.name AS customer, o.channel, o.external_order_ref, o.total_amount,
+       inv.invoice_code, inv.status AS invoice_status, shp.shipment_code, o.created_at
+     FROM sales_orders o
+     JOIN customers c ON c.id = o.customer_id
+     LEFT JOIN invoices inv ON inv.sales_order_id = o.id
+     LEFT JOIN shipments shp ON shp.sales_order_id = o.id
+     WHERE NOT $1::boolean OR o.status IN ('CONFIRMED', 'PACKING')
+     ORDER BY o.created_at DESC, o.order_code DESC
+     LIMIT 50`,
+    [role === 'WAREHOUSE'],
+  );
   return rows;
+}
+
+export async function listDispatchedOrders() {
+  const { rows } = await db().query<OrderSummary>(
+    `SELECT o.id, o.order_code, o.status, c.name AS customer, o.channel, o.external_order_ref, o.total_amount,
+       inv.invoice_code, inv.status AS invoice_status, shp.shipment_code, o.created_at
+     FROM sales_orders o
+     JOIN customers c ON c.id = o.customer_id
+     LEFT JOIN invoices inv ON inv.sales_order_id = o.id
+     LEFT JOIN shipments shp ON shp.sales_order_id = o.id
+     WHERE o.status IN ('SHIPPED', 'COMPLETED')
+     ORDER BY o.created_at DESC, o.order_code DESC
+     LIMIT 30`,
+  );
+  return rows;
+}
+
+export type DraftShortageRow = {
+  order_code: string;
+  channel: string;
+  external_order_ref: string | null;
+  customer: string;
+  sku: string;
+  product_name: string;
+  base_unit: string;
+  demanded: number;
+  available: number;
+  shortage: number;
+};
+
+export async function listShortageDrafts() {
+  const { rows } = await db().query<DraftShortageRow>(
+    `SELECT o.order_code, o.channel, o.external_order_ref, c.name AS customer,
+       p.sku, p.name AS product_name, p.base_unit,
+       SUM(soi.base_qty)::integer AS demanded,
+       (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)::integer AS available,
+       (SUM(soi.base_qty) - (b.on_hand_qty - b.quarantine_qty - b.reserved_qty))::integer AS shortage
+     FROM sales_orders o
+     JOIN customers c ON c.id = o.customer_id
+     JOIN sales_order_items soi ON soi.sales_order_id = o.id
+     JOIN product_units pu ON pu.id = soi.product_unit_id
+     JOIN products p ON p.id = pu.product_id
+     JOIN inventory_balances b ON b.product_id = p.id
+     WHERE o.status = 'DRAFT'
+     GROUP BY o.id, o.order_code, o.channel, o.external_order_ref, c.name, p.id, p.sku, p.name, p.base_unit, b.on_hand_qty, b.quarantine_qty, b.reserved_qty
+     HAVING SUM(soi.base_qty) > (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)
+     ORDER BY o.created_at DESC, p.sku ASC`,
+  );
+  return rows;
+}
+
+export type ReorderAlertRow = {
+  sku: string;
+  name: string;
+  base_unit: string;
+  on_hand: number;
+  quarantine: number;
+  reorder_point: number;
+  incoming: number;
+};
+
+export async function listReorderAlerts() {
+  const { rows } = await db().query<ReorderAlertRow>(
+    `SELECT p.sku, p.name, p.base_unit, b.on_hand_qty AS on_hand, b.quarantine_qty AS quarantine, p.reorder_point,
+       COALESCE((
+         SELECT SUM(GREATEST(item.ordered_base_qty - COALESCE(rec.qty, 0), 0))::integer
+         FROM purchase_order_items item
+         JOIN product_units pu ON pu.id = item.product_unit_id
+         JOIN purchase_orders po ON po.id = item.purchase_order_id
+         LEFT JOIN LATERAL (SELECT SUM(received_base_qty) AS qty FROM goods_receipt_items WHERE po_item_id = item.id) rec ON true
+         WHERE pu.product_id = p.id AND po.sent_at IS NOT NULL AND po.status IN ('OPEN', 'PARTIALLY_RECEIVED')
+       ), 0)::integer AS incoming
+     FROM products p
+     JOIN inventory_balances b ON b.product_id = p.id
+     WHERE p.is_active AND (b.on_hand_qty - b.quarantine_qty) < p.reorder_point
+     ORDER BY p.sku`,
+  );
+  return rows;
+}
+
+export type CustomerOption = {
+  id: string;
+  name: string;
+  phone: string | null;
+  default_ship_to: string | null;
+  default_bill_to: string | null;
+};
+
+export type SellableUnitOption = {
+  id: string;
+  product_id: string;
+  sku: string;
+  product_name: string;
+  base_unit: string;
+  unit_name: string;
+  base_qty_per_unit: number;
+  catalogue_price: string;
+  available: number;
+};
+
+export async function getOrderFormOptions() {
+  const [{ rows: customers }, { rows: units }] = await Promise.all([
+    db().query<CustomerOption>('SELECT id, name, phone, default_ship_to, default_bill_to FROM customers ORDER BY name'),
+    db().query<SellableUnitOption>(
+      `SELECT pu.id, p.id AS product_id, p.sku, p.name AS product_name, p.base_unit,
+         pu.unit_name, pu.base_qty_per_unit, pu.catalogue_price,
+         (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)::integer AS available
+       FROM product_units pu
+       JOIN products p ON p.id = pu.product_id
+       JOIN inventory_balances b ON b.product_id = p.id
+       WHERE p.is_active = true
+       ORDER BY p.sku, pu.base_qty_per_unit, pu.unit_name`,
+    ),
+  ]);
+  return { customers, units };
+}
+
+export async function getSalesOrder(code: string) {
+  const client = await db().connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const { rows: [order] } = await client.query<{
+      id: string;
+      order_code: string;
+      channel: 'WHOLESALE' | 'ECOMMERCE';
+      external_order_ref: string | null;
+      customer_id: string;
+      customer_name: string;
+      ship_to_address: string;
+      bill_to_address: string;
+      status: string;
+      total_amount: string;
+      created_by_name: string;
+      created_at: Date;
+      confirmed_at: Date | null;
+    }>(
+      `SELECT o.id, o.order_code, o.channel, o.external_order_ref, o.customer_id, c.name AS customer_name,
+         o.ship_to_address, o.bill_to_address, o.status, o.total_amount, u.full_name AS created_by_name,
+         o.created_at, o.confirmed_at
+       FROM sales_orders o
+       JOIN customers c ON c.id = o.customer_id
+       JOIN users u ON u.id = o.created_by
+       WHERE lower(o.order_code) = lower($1)`,
+      [code],
+    );
+    if (!order) {
+      await client.query('COMMIT');
+      return null;
+    }
+
+    const { rows: lines } = await client.query<{
+      id: string;
+      product_unit_id: string;
+      product_id: string;
+      sku: string;
+      product_name: string;
+      base_unit: string;
+      unit_name: string;
+      base_qty_per_unit_snapshot: number;
+      input_qty: number;
+      base_qty: number;
+      price_per_input_unit: string;
+      reserved_line_qty: number;
+      available_now: number;
+      on_hand_now: number;
+      quarantine_now: number;
+      reorder_point: number;
+    }>(
+      `SELECT soi.id, soi.product_unit_id, p.id AS product_id, p.sku, p.name AS product_name, p.base_unit,
+         pu.unit_name, soi.base_qty_per_unit_snapshot, soi.input_qty, soi.base_qty, soi.price_per_input_unit,
+         COALESCE((SELECT SUM(sm.qty_delta)::integer FROM stock_movements sm
+           WHERE sm.sales_order_item_id = soi.id AND sm.balance_bucket = 'RESERVED'), 0) AS reserved_line_qty,
+         (b.on_hand_qty - b.quarantine_qty - b.reserved_qty)::integer AS available_now,
+         b.on_hand_qty AS on_hand_now,
+         b.quarantine_qty AS quarantine_now,
+         p.reorder_point
+       FROM sales_order_items soi
+       JOIN product_units pu ON pu.id = soi.product_unit_id
+       JOIN products p ON p.id = pu.product_id
+       JOIN inventory_balances b ON b.product_id = p.id
+       WHERE soi.sales_order_id = $1
+       ORDER BY p.sku, soi.id`,
+      [order.id],
+    );
+
+    const { rows: [invoice] } = await client.query<{
+      id: string;
+      invoice_code: string;
+      status: string;
+      total_amount: string;
+      issued_at: Date;
+      voided_at: Date | null;
+    }>('SELECT id, invoice_code, status, total_amount, issued_at, voided_at FROM invoices WHERE sales_order_id = $1', [order.id]);
+
+    const { rows: [shipment] } = await client.query<{
+      id: string;
+      shipment_code: string;
+      carrier_method: string;
+      tracking_code: string | null;
+      dispatched_at: Date;
+      dispatched_by_name: string;
+    }>(
+      `SELECT s.id, s.shipment_code, s.carrier_method, s.tracking_code, s.dispatched_at, u.full_name AS dispatched_by_name
+       FROM shipments s
+       JOIN users u ON u.id = s.dispatched_by
+       WHERE s.sales_order_id = $1`,
+      [order.id],
+    );
+
+    const { rows: movements } = await client.query<{
+      id: string;
+      sku: string;
+      base_unit: string;
+      movement_type: string;
+      qty_delta: number;
+      balance_bucket: keyof typeof bucketLabels;
+      ref_type: string;
+      ref_code: string;
+      actor: string;
+      created_at: Date;
+    }>(
+      `SELECT m.id, p.sku, p.base_unit, m.movement_type, m.qty_delta, m.balance_bucket, m.ref_type,
+         CASE WHEN m.ref_type = 'SALES_ORDER' THEN $2 ELSE $3 END AS ref_code,
+         u.full_name AS actor, m.created_at
+       FROM stock_movements m
+       JOIN products p ON p.id = m.product_id
+       JOIN users u ON u.id = m.created_by
+       WHERE (m.ref_type = 'SALES_ORDER' AND m.ref_id = $1)
+          OR ($4::uuid IS NOT NULL AND m.ref_type = 'SHIPMENT' AND m.ref_id = $4)
+       ORDER BY m.created_at DESC, m.id`,
+      [order.id, order.order_code, shipment?.shipment_code ?? '', shipment?.id ?? null],
+    );
+
+    await client.query('COMMIT');
+
+    const skuShortages: Array<{ sku: string; name: string; baseUnit: string; demanded: number; available: number; shortage: number }> = [];
+    if (order.status === 'DRAFT') {
+      const grouped = new Map<string, { sku: string; name: string; baseUnit: string; demanded: number; available: number }>();
+      for (const line of lines) {
+        const entry = grouped.get(line.product_id);
+        if (entry) entry.demanded += line.base_qty;
+        else grouped.set(line.product_id, { sku: line.sku, name: line.product_name, baseUnit: line.base_unit, demanded: line.base_qty, available: line.available_now });
+      }
+      for (const item of grouped.values()) {
+        if (item.demanded > item.available) {
+          skuShortages.push({ ...item, shortage: item.demanded - item.available });
+        }
+      }
+    }
+
+    return {
+      ...order,
+      lines,
+      skuShortages,
+      invoice: invoice ?? null,
+      shipment: shipment ?? null,
+      movements,
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function getInvoice(code: string) {
+  const { rows: [invoice] } = await db().query<{
+    id: string;
+    invoice_code: string;
+    status: string;
+    total_amount: string;
+    issued_at: Date;
+    voided_at: Date | null;
+    sales_order_id: string;
+    order_code: string;
+    order_status: string;
+    channel: string;
+    external_order_ref: string | null;
+    customer_name: string;
+    ship_to_address: string;
+    bill_to_address: string;
+    shipment_code: string | null;
+  }>(
+    `SELECT inv.id, inv.invoice_code, inv.status, inv.total_amount, inv.issued_at, inv.voided_at,
+       so.id AS sales_order_id, so.order_code, so.status AS order_status, so.channel, so.external_order_ref,
+       c.name AS customer_name, so.ship_to_address, so.bill_to_address, shp.shipment_code
+     FROM invoices inv
+     JOIN sales_orders so ON so.id = inv.sales_order_id
+     JOIN customers c ON c.id = so.customer_id
+     LEFT JOIN shipments shp ON shp.sales_order_id = so.id
+     WHERE lower(inv.invoice_code) = lower($1)`,
+    [code],
+  );
+  if (!invoice) return null;
+
+  const { rows: lines } = await db().query<{
+    id: string;
+    sku: string;
+    product_name: string;
+    base_unit: string;
+    unit_name: string;
+    base_qty_per_unit_snapshot: number;
+    input_qty: number;
+    base_qty: number;
+    price_per_input_unit: string;
+  }>(
+    `SELECT soi.id, p.sku, p.name AS product_name, p.base_unit, pu.unit_name,
+       soi.base_qty_per_unit_snapshot, soi.input_qty, soi.base_qty, soi.price_per_input_unit
+     FROM sales_order_items soi
+     JOIN product_units pu ON pu.id = soi.product_unit_id
+     JOIN products p ON p.id = pu.product_id
+     WHERE soi.sales_order_id = $1
+     ORDER BY p.sku, soi.id`,
+    [invoice.sales_order_id],
+  );
+
+  return { ...invoice, lines };
+}
+
+export async function getShipment(code: string) {
+  const client = await db().connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const { rows: [shipment] } = await client.query<{
+      id: string;
+      shipment_code: string;
+      carrier_method: string;
+      tracking_code: string | null;
+      dispatched_at: Date;
+      dispatched_by_name: string;
+      sales_order_id: string;
+      order_code: string;
+      order_status: string;
+      channel: string;
+      external_order_ref: string | null;
+      customer_name: string;
+      ship_to_address: string;
+      invoice_code: string | null;
+    }>(
+      `SELECT s.id, s.shipment_code, s.carrier_method, s.tracking_code, s.dispatched_at, u.full_name AS dispatched_by_name,
+         so.id AS sales_order_id, so.order_code, so.status AS order_status, so.channel, so.external_order_ref,
+         c.name AS customer_name, so.ship_to_address, inv.invoice_code
+       FROM shipments s
+       JOIN users u ON u.id = s.dispatched_by
+       JOIN sales_orders so ON so.id = s.sales_order_id
+       JOIN customers c ON c.id = so.customer_id
+       LEFT JOIN invoices inv ON inv.sales_order_id = so.id
+       WHERE lower(s.shipment_code) = lower($1)`,
+      [code],
+    );
+    if (!shipment) {
+      await client.query('COMMIT');
+      return null;
+    }
+
+    const { rows: lines } = await client.query<{
+      id: string;
+      sales_order_item_id: string;
+      sku: string;
+      product_name: string;
+      base_unit: string;
+      unit_name: string;
+      input_qty: number;
+      shipped_base_qty: number;
+      on_hand_now: number;
+      quarantine_now: number;
+      reorder_point: number;
+    }>(
+      `SELECT si.id, si.sales_order_item_id, p.sku, p.name AS product_name, p.base_unit,
+         pu.unit_name, soi.input_qty, si.shipped_base_qty,
+         b.on_hand_qty AS on_hand_now, b.quarantine_qty AS quarantine_now, p.reorder_point
+       FROM shipment_items si
+       JOIN sales_order_items soi ON soi.id = si.sales_order_item_id
+       JOIN product_units pu ON pu.id = soi.product_unit_id
+       JOIN products p ON p.id = pu.product_id
+       JOIN inventory_balances b ON b.product_id = p.id
+       WHERE si.shipment_id = $1
+       ORDER BY p.sku, si.id`,
+      [shipment.id],
+    );
+
+    const { rows: movements } = await client.query<{
+      id: string;
+      sku: string;
+      base_unit: string;
+      movement_type: string;
+      qty_delta: number;
+      balance_bucket: keyof typeof bucketLabels;
+      actor: string;
+      created_at: Date;
+    }>(
+      `SELECT m.id, p.sku, p.base_unit, m.movement_type, m.qty_delta, m.balance_bucket,
+         u.full_name AS actor, m.created_at
+       FROM stock_movements m
+       JOIN products p ON p.id = m.product_id
+       JOIN users u ON u.id = m.created_by
+       WHERE m.ref_type = 'SHIPMENT' AND m.ref_id = $1
+       ORDER BY p.sku, m.balance_bucket, m.id`,
+      [shipment.id],
+    );
+
+    await client.query('COMMIT');
+    return { ...shipment, lines, movements };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }

@@ -1,22 +1,32 @@
 import Form from 'next/form';
 import Link from 'next/link';
-import { ArrowRight, CircleCheck, CircleAlert, Search, ClipboardList, Truck } from 'lucide-react';
+import { ArrowRight, CircleAlert, CircleCheck, ClipboardList, Plus, Search, Truck } from 'lucide-react';
 import { Empty, PageHead, Panel, ProductMark, ReceiptList, Status } from '@/components/ui';
-import { findProducts, listReceipts } from '@/lib/data';
-import { currency, qty, receiptUrl, skuUrl, unitLabel } from '@/lib/format';
+import { findProducts, listReceipts, listReorderAlerts, listShortageDrafts } from '@/lib/data';
+import { currency, needsReorder, qty, receiptUrl, skuUrl, unitLabel } from '@/lib/format';
 import { roles } from '@/lib/roles';
 import { getRole } from '@/lib/session';
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const [role, params] = await Promise.all([getRole(), searchParams]);
   const query = typeof params.q === 'string' ? params.q.trim().slice(0, 100) : '';
-  const [products, receipts] = await Promise.all([findProducts(query), listReceipts(3)]);
+  const [products, receipts, reorderAlerts, shortageDrafts] = await Promise.all([
+    findProducts(query),
+    listReceipts(3),
+    role === 'WAREHOUSE' || role === 'MANAGER' ? listReorderAlerts() : Promise.resolve([]),
+    listShortageDrafts(),
+  ]);
   const mismatches = products.filter(x => x.mismatch).length;
   const matchIcon = mismatches ? <CircleAlert size={22} aria-hidden="true" /> : <CircleCheck size={22} aria-hidden="true" />;
   const warehouse = role === 'WAREHOUSE';
   const sales = role === 'SALES';
+
   return <>
-    <PageHead title={roles[role].title} description={roles[role].intro} />
+    <PageHead
+      title={roles[role].title}
+      description={roles[role].intro}
+      action={sales ? <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link> : undefined}
+    />
     <div className="home-stack">
       <Panel title={sales ? 'Sản phẩm đang bán' : 'Số dư theo SKU'} intro={sales ? 'Đơn giá và lượng có thể bán theo từng mã.' : 'Chọn một SKU để xem bốn loại số dư và nhật ký.'}
         action={<Form action="/" className="search" role="search">
@@ -33,8 +43,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
               const unit = unitLabel(product.base_unit);
               const secondLabel = sales ? 'Đơn giá' : 'Tồn vật lý';
               const thirdLabel = warehouse ? 'Đang về' : 'Khả dụng';
+              const lowStock = !sales && needsReorder(product.on_hand, product.quarantine, product.reorder_point);
               return <tr key={product.sku}>
-                <th scope="row"><div className="product-cell"><ProductMark /><div><Link className="product-link" href={skuUrl(product.sku)}>{product.name}</Link><div className="code secondary">{product.sku}</div></div></div></th>
+                <th scope="row">
+                  <div className="product-cell">
+                    <ProductMark />
+                    <div>
+                      <Link className="product-link" href={skuUrl(product.sku)}>{product.name}</Link>
+                      <div className="code secondary">{product.sku}{lowStock ? ' · Cần nhập thêm' : ''}</div>
+                    </div>
+                  </div>
+                </th>
                 <td data-label={secondLabel}>{sales ? <><strong>{product.price === null ? '—' : currency(product.price)}</strong>{product.price !== null && <span className="secondary"> / {unit}</span>}</> : <><strong>{qty(product.on_hand)}</strong> <span className="secondary">{unit}</span></>}</td>
                 <td data-label={thirdLabel}><strong className={sales ? 'positive' : ''}>{qty(warehouse ? product.incoming : product.available)}</strong> <span className="secondary">{unit}</span></td>
                 <td data-label={role === 'MANAGER' ? 'Đối chiếu sổ' : 'Phiếu nhập gần nhất'}>{role === 'MANAGER' ? <Status variant={product.mismatch ? 'warn' : 'ok'}>{product.mismatch ? 'Có chênh lệch' : 'Khớp sổ'}</Status> : product.latest_receipt ? <Link className="text-link code" href={receiptUrl(product.latest_receipt)}>{product.latest_receipt}</Link> : '—'}</td>
@@ -48,6 +67,26 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
           {query && <Link href="/" className="text-link">Xóa bộ lọc</Link>}
         </Empty>}
       </Panel>
+
+      {(warehouse || role === 'MANAGER') && reorderAlerts.length > 0 && (
+        <Panel title="Cảnh báo dưới ngưỡng nhập" intro="Xét theo tồn thực tế có thể dùng trong kho (H − Q < ngưỡng SKU).">
+          <table className="data-table stack-table">
+            <thead><tr><th scope="col">Sản phẩm / SKU</th><th scope="col">H − Q</th><th scope="col">Ngưỡng</th><th scope="col">Đang về</th><th scope="col">Trạng thái</th></tr></thead>
+            <tbody>{reorderAlerts.map(item => {
+              const unit = unitLabel(item.base_unit);
+              const net = item.on_hand - item.quarantine;
+              return <tr key={item.sku}>
+                <th scope="row"><Link href={skuUrl(item.sku)} className="text-link code">{item.sku}</Link><small className="cell-sub">{item.name}</small></th>
+                <td data-label="H − Q"><strong>{qty(net)} {unit}</strong></td>
+                <td data-label="Ngưỡng">{qty(item.reorder_point)} {unit}</td>
+                <td data-label="Đang về">{qty(item.incoming)} {unit}</td>
+                <td data-label="Trạng thái"><Status variant="warn">Cần đặt thêm</Status></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </Panel>
+      )}
+
       <div className="home-secondary">
         <Panel title="Phiếu nhập gần đây" action={<Link href="/phieu-nhap" className="text-link view-all">Xem tất cả <ArrowRight size={15} aria-hidden="true" /></Link>}>
           <ReceiptList receipts={receipts} />
@@ -55,7 +94,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
         <section className="work-note">
           <span className="note-icon">{sales ? <ClipboardList size={22} aria-hidden="true" /> : warehouse ? <Truck size={22} aria-hidden="true" /> : matchIcon}</span>
           <div><h2>{sales ? 'Đơn bán' : warehouse ? 'Hàng chờ soạn' : 'Kiểm tra sổ kho'}</h2>
-            <p>{sales ? 'Xem danh sách đơn bán sỉ và đơn sàn.' : warehouse ? 'Xem đơn đã xác nhận và đang chờ soạn.' : products.length === 0 ? 'Tìm một SKU để đối chiếu số dư với nhật ký.' : mismatches ? `${qty(mismatches)} trên ${qty(products.length)} SKU trong danh sách có chênh lệch.` : `${qty(products.length)} trên ${qty(products.length)} SKU trong danh sách có số dư khớp với nhật ký.`}</p>
+            <p>
+              {sales
+                ? shortageDrafts.length
+                  ? `Có ${qty(shortageDrafts.length)} dòng đơn nháp đang thiếu tồn khả dụng cần theo dõi.`
+                  : 'Xem danh sách đơn bán sỉ và đơn sàn.'
+                : warehouse
+                  ? shortageDrafts.length
+                    ? `Xem đơn đã xác nhận, đang soạn và ${qty(shortageDrafts.length)} dòng đơn nháp đang thiếu hàng.`
+                    : 'Xem đơn đã xác nhận và đang chờ soạn.'
+                  : products.length === 0
+                    ? 'Tìm một SKU để đối chiếu số dư với nhật ký.'
+                    : mismatches
+                      ? `${qty(mismatches)} trên ${qty(products.length)} SKU trong danh sách có chênh lệch.`
+                      : `${qty(products.length)} trên ${qty(products.length)} SKU trong danh sách có số dư khớp với nhật ký.`}
+            </p>
             {(sales || warehouse) ? <Link className="text-link" href="/don-ban">{warehouse ? 'Xem hàng chờ soạn' : 'Xem đơn bán'} <ArrowRight size={15} aria-hidden="true" /></Link> : products.length === 1 && <Link className="text-link" href={`${skuUrl(products[0].sku)}#nhat-ky`}>Mở nhật ký kho <ArrowRight size={15} aria-hidden="true" /></Link>}
           </div>
         </section>
