@@ -2,12 +2,11 @@
   "name": "oms-sdl",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=22" },
+  "engines": { "node": "22.x" },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
-    "start:render": "next start --hostname 0.0.0.0",
     "typecheck": "next typegen && tsc --noEmit",
     "db:start": "node scripts/portable-db.mjs start",
     "db:stop": "node scripts/portable-db.mjs stop",
