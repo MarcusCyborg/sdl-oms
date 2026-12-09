@@ -25,13 +25,22 @@ import {
 } from '@/lib/format';
 import { getRole } from '@/lib/session';
 
-export default async function DamageAndReturnsHubPage() {
-  const role = await getRole();
+export const dynamic = 'force-dynamic';
+
+export default async function DamageAndReturnsHubPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ queue?: string | string[] }>;
+}) {
+  const [role, params] = await Promise.all([getRole(), searchParams]);
+  const rawQueue = typeof params.queue === 'string' ? params.queue.trim() : '';
+  const activeQueue = rawQueue === 'pending-exceptions' || rawQueue === 'blocked' ? rawQueue : null;
+
   const [damageRecords, salesReturns, blockedOrders, pending] = await Promise.all([
-    listDamageRecords(),
-    listSalesReturns(),
-    listReservationBlockedOrders(),
-    role === 'MANAGER' ? listPendingExceptionApprovals() : null,
+    activeQueue ? Promise.resolve([]) : listDamageRecords(),
+    activeQueue ? Promise.resolve([]) : listSalesReturns(),
+    activeQueue === 'pending-exceptions' ? Promise.resolve([]) : listReservationBlockedOrders(),
+    role === 'MANAGER' && activeQueue !== 'blocked' ? listPendingExceptionApprovals() : Promise.resolve(null),
   ]);
 
   const warehouse = role === 'WAREHOUSE';
@@ -40,105 +49,148 @@ export default async function DamageAndReturnsHubPage() {
   const pendingReturns = pending?.pendingReturnWriteOffs ?? [];
   const pendingCount = pendingDamage.length + pendingReturns.length;
 
-  const pendingNode = manager && pendingCount > 0 ? (
+  const pendingNode = manager && (pendingCount > 0 || activeQueue === 'pending-exceptions') ? (
     <Panel
       title="Hàng đợi duyệt hủy hàng hỏng"
       intro="Hồ sơ hỏng trong kho đang cách ly và phiếu trả có hàng hoàn hỏng chờ Quản lý tất toán."
     >
-      <table className="data-table stack-table">
-        <thead>
-          <tr>
-            <th scope="col">Chứng từ</th>
-            <th scope="col">Loại xử lý</th>
-            <th scope="col">Đối tượng / SKU</th>
-            <th scope="col">Số lượng hỏng</th>
-            <th scope="col">Ngày lập</th>
-            <th scope="col"><span className="sr-only">Xem &amp; duyệt</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {pendingDamage.map(d => (
-            <tr key={d.id}>
-              <th scope="row"><Link href={damageUrl(d.damage_code)} className="text-link code">{d.damage_code}</Link></th>
-              <td data-label="Loại xử lý"><Status variant="warn">Cách ly kho chính (Q)</Status></td>
-              <td data-label="Đối tượng / SKU"><span className="code">{d.sku}</span> · {d.reason}</td>
-              <td data-label="Số lượng hỏng"><strong>{qty(d.qty_base)} {unitLabel(d.base_unit)}</strong></td>
-              <td data-label="Ngày lập">{dateTime(d.created_at)}</td>
-              <td className="open-cell"><Link href={damageUrl(d.damage_code)} className="text-link">Xem &amp; duyệt</Link></td>
+      {pendingCount === 0 ? (
+        <Empty
+          title="Không có hồ sơ chờ duyệt hủy"
+          text="Hồ sơ cách ly tại kho (Q) và phiếu hoàn hỏng (D) chờ duyệt sẽ hiển thị tại đây."
+        >
+          <Link href="/hang-hong" className="text-link">Xem toàn bộ hàng hỏng &amp; trả</Link>
+        </Empty>
+      ) : (
+        <table className="data-table stack-table">
+          <thead>
+            <tr>
+              <th scope="col">Chứng từ</th>
+              <th scope="col">Loại xử lý</th>
+              <th scope="col">Đối tượng / SKU</th>
+              <th scope="col">Số lượng hỏng</th>
+              <th scope="col">Ngày lập</th>
+              <th scope="col"><span className="sr-only">Xem &amp; duyệt</span></th>
             </tr>
-          ))}
-          {pendingReturns.map(r => (
-            <tr key={r.id}>
-              <th scope="row"><Link href={returnUrl(r.return_code)} className="text-link code">{r.return_code}</Link></th>
-              <td data-label="Loại xử lý"><Status variant="warn">Khu hoàn hỏng (D)</Status></td>
-              <td data-label="Đối tượng / SKU">Đơn <span className="code">{r.order_code}</span> · {r.customer_name}</td>
-              <td data-label="Số lượng hỏng"><strong>{qty(r.total_damaged)} đv cơ sở</strong></td>
-              <td data-label="Ngày lập">{dateTime(r.created_at)}</td>
-              <td className="open-cell"><Link href={returnUrl(r.return_code)} className="text-link">Xem &amp; duyệt</Link></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {pendingDamage.map(d => (
+              <tr key={d.id}>
+                <th scope="row"><Link href={damageUrl(d.damage_code)} className="text-link code">{d.damage_code}</Link></th>
+                <td data-label="Loại xử lý"><Status variant="warn">Cách ly kho chính (Q)</Status></td>
+                <td data-label="Đối tượng / SKU"><span className="code">{d.sku}</span> · {d.reason}</td>
+                <td data-label="Số lượng hỏng"><strong>{qty(d.qty_base)} {unitLabel(d.base_unit)}</strong></td>
+                <td data-label="Ngày lập">{dateTime(d.created_at)}</td>
+                <td className="open-cell"><Link href={damageUrl(d.damage_code)} className="text-link">Xem &amp; duyệt</Link></td>
+              </tr>
+            ))}
+            {pendingReturns.map(r => (
+              <tr key={r.id}>
+                <th scope="row"><Link href={returnUrl(r.return_code)} className="text-link code">{r.return_code}</Link></th>
+                <td data-label="Loại xử lý"><Status variant="warn">Khu hoàn hỏng (D)</Status></td>
+                <td data-label="Đối tượng / SKU">Đơn <span className="code">{r.order_code}</span> · {r.customer_name}</td>
+                <td data-label="Số lượng hỏng"><strong>{qty(r.total_damaged)} đv cơ sở</strong></td>
+                <td data-label="Ngày lập">{dateTime(r.created_at)}</td>
+                <td className="open-cell"><Link href={returnUrl(r.return_code)} className="text-link">Xem &amp; duyệt</Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </Panel>
   ) : null;
 
-  const blockedNode = blockedOrders.length > 0 ? (
+  const blockedNode = blockedOrders.length > 0 || activeQueue === 'blocked' ? (
     <Panel
       title="Đơn bán đang thiếu giữ — bị chặn bàn giao"
       intro="Các dòng đã xác nhận/đang soạn bị nhả giữ do cách ly hàng hỏng. Kho cần nhập bổ sung (nếu cần) rồi bấm giữ bù trên chi tiết đơn."
     >
-      <table className="data-table stack-table">
-        <thead>
-          <tr>
-            <th scope="col">Đơn bán</th>
-            <th scope="col">SKU / Mã dòng</th>
-            <th scope="col">Đã giữ / Cần</th>
-            <th scope="col">Còn thiếu</th>
-            <th scope="col">Khả dụng (V)</th>
-            <th scope="col">Hồ sơ gây nhả</th>
-            <th scope="col"><span className="sr-only">Mở đơn</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {blockedOrders.map(row => {
-            const unit = unitLabel(row.base_unit);
-            return (
-              <tr key={row.sales_order_item_id}>
-                <th scope="row">
-                  <Link href={orderUrl(row.order_code)} className="text-link code">{row.order_code}</Link>
-                  <small className="cell-sub">{orderLabels[row.order_status] ?? row.order_status}</small>
-                </th>
-                <td data-label="SKU / Mã dòng">
-                  <Link href={skuUrl(row.sku)} className="text-link code">{row.sku}</Link>
-                  <small className="cell-sub code">{row.sales_order_item_id}</small>
-                </td>
-                <td data-label="Đã giữ / Cần">{qty(row.reserved_qty)} / {qty(row.base_qty)} {unit}</td>
-                <td data-label="Còn thiếu"><Status variant="warn">Thiếu {qty(row.shortage_qty)} {unit}</Status></td>
-                <td data-label="Khả dụng (V)"><strong className={row.available_now > 0 ? 'positive' : ''}>{qty(row.available_now)} {unit}</strong></td>
-                <td data-label="Hồ sơ gây nhả">
-                  {row.damage_codes.length > 0 ? (
+      {blockedOrders.length === 0 ? (
+        <Empty title="Không có đơn thiếu giữ" text="Các đơn bị thiếu giữ sau cách ly hàng hỏng sẽ hiển thị tại đây.">
+          <Link href="/hang-hong" className="text-link">Xem toàn bộ hàng hỏng &amp; trả</Link>
+        </Empty>
+      ) : (
+        <table className="data-table stack-table">
+          <thead>
+            <tr>
+              <th scope="col">Đơn bán</th>
+              <th scope="col">SKU / Mã dòng</th>
+              <th scope="col">Đã giữ / Cần</th>
+              <th scope="col">Còn thiếu</th>
+              <th scope="col">Khả dụng (V)</th>
+              <th scope="col">Hồ sơ gây nhả</th>
+              <th scope="col"><span className="sr-only">Mở đơn</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {blockedOrders.map(row => {
+              const unit = unitLabel(row.base_unit);
+              return (
+                <tr key={row.sales_order_item_id}>
+                  <th scope="row">
+                    <Link href={orderUrl(row.order_code)} className="text-link code">{row.order_code}</Link>
+                    <small className="cell-sub">{orderLabels[row.order_status] ?? row.order_status}</small>
+                  </th>
+                  <td data-label="SKU / Mã dòng">
+                    <Link href={skuUrl(row.sku)} className="text-link code">{row.sku}</Link>
+                    <small className="cell-sub code">{row.sales_order_item_id}</small>
+                  </td>
+                  <td data-label="Đã giữ / Cần">{qty(row.reserved_qty)} / {qty(row.base_qty)} {unit}</td>
+                  <td data-label="Còn thiếu"><Status variant="warn">Thiếu {qty(row.shortage_qty)} {unit}</Status></td>
+                  <td data-label="Khả dụng (V)"><strong className={row.available_now > 0 ? 'positive' : ''}>{qty(row.available_now)} {unit}</strong></td>
+                  <td data-label="Hồ sơ gây nhả">
+                    {row.damage_codes.length > 0 ? (
+                      <div className="inline-actions">
+                        {row.damage_codes.map(dc => (
+                          <Link key={dc} href={damageUrl(dc)} className="text-link code">{dc}</Link>
+                        ))}
+                      </div>
+                    ) : '—'}
+                  </td>
+                  <td className="open-cell">
                     <div className="inline-actions">
-                      {row.damage_codes.map(dc => (
-                        <Link key={dc} href={damageUrl(dc)} className="text-link code">{dc}</Link>
-                      ))}
+                      {warehouse && row.available_now < row.shortage_qty && (
+                        <Link href={poCreateReservationShortageUrl({ orderCode: row.order_code, sku: row.sku, lineId: row.sales_order_item_id })} className="text-link">Mua bù</Link>
+                      )}
+                      <Link href={orderUrl(row.order_code)} className="text-link">Mở đơn</Link>
                     </div>
-                  ) : '—'}
-                </td>
-                <td className="open-cell">
-                  <div className="inline-actions">
-                    {warehouse && row.available_now < row.shortage_qty && (
-                      <Link href={poCreateReservationShortageUrl({ orderCode: row.order_code, sku: row.sku, lineId: row.sales_order_item_id })} className="text-link">Mua bù</Link>
-                    )}
-                    <Link href={orderUrl(row.order_code)} className="text-link">Mở đơn</Link>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </Panel>
   ) : null;
+
+  if (activeQueue === 'pending-exceptions') {
+    return (
+      <>
+        <PageHead
+          title="Hồ sơ hỏng chờ duyệt hủy"
+          description="Tách riêng hồ sơ cách ly tại kho (Q) và phiếu hoàn hỏng khu hoàn (D)."
+          back={{ href: '/', label: 'Tổng quan công việc' }}
+          action={<Link href="/hang-hong" className="btn btn-secondary">Xem toàn bộ hàng hỏng &amp; trả</Link>}
+        />
+        <div className="detail-stack">{pendingNode ?? <Empty title="Không có quyền hoặc không có hồ sơ chờ" text="Chỉ Quản lý xem hàng đợi duyệt hủy." />}</div>
+      </>
+    );
+  }
+
+  if (activeQueue === 'blocked') {
+    return (
+      <>
+        <PageHead
+          title="Đơn thiếu giữ — chặn bàn giao"
+          description="Danh sách các dòng đơn bị nhả giữ do cách ly hàng hỏng."
+          back={{ href: '/', label: 'Tổng quan công việc' }}
+          action={<Link href="/hang-hong" className="btn btn-secondary">Xem toàn bộ hàng hỏng &amp; trả</Link>}
+        />
+        <div className="detail-stack">{blockedNode}</div>
+      </>
+    );
+  }
 
   const damageNode = (
     <Panel
@@ -195,7 +247,7 @@ export default async function DamageAndReturnsHubPage() {
         <Empty
           kind="orders"
           title="Chưa có phiếu trả hàng"
-          text="Kho mở chi tiết phiếu xuất (Đã xuất / Hoàn tất) để ghi nhận hàng khách trả."
+          text="Kho mở chi tiết phiếu xuất của đơn Đã xuất / Hoàn tất để lập phiếu trả."
         >
           <Link href="/don-ban" className="text-link">Mở danh sách đơn &amp; phiếu xuất</Link>
         </Empty>

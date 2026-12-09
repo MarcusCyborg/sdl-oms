@@ -1,11 +1,27 @@
 import Link from 'next/link';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
 import { OrdersTablePanel } from '@/components/orders-table-panel';
 import { SectionTabsContainer, type TabItem } from '@/components/section-tabs';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
 import { listDispatchedOrders, listOrders, listShortageDrafts } from '@/lib/data';
-import { channelLabel, orderLabels, orderUrl, poCreateUrl, qty, returnUrl, shipmentUrl, unitLabel } from '@/lib/format';
+import {
+  channelLabel,
+  currency,
+  dateTime,
+  invoiceUrl,
+  orderLabels,
+  orderUrl,
+  poCreateUrl,
+  qty,
+  returnUrl,
+  shipmentUrl,
+  unitLabel,
+} from '@/lib/format';
+import type { SalesOrderQueueKind } from '@/lib/reporting/queries';
+import { listSalesOrderQueuePageServer } from '@/lib/reporting/server';
 import { getRole } from '@/lib/session';
+
+export const dynamic = 'force-dynamic';
 
 function statusVariant(status: string): 'ok' | 'warn' | 'danger' | 'neutral' {
   if (status === 'CONFIRMED' || status === 'SHIPPED' || status === 'COMPLETED') return 'ok';
@@ -14,10 +30,187 @@ function statusVariant(status: string): 'ok' | 'warn' | 'danger' | 'neutral' {
   return 'neutral';
 }
 
-export default async function OrdersPage() {
-  const role = await getRole();
+const QUEUE_META: Record<SalesOrderQueueKind, { title: string; intro: string; emptyText: string }> = {
+  'ready-drafts': {
+    title: 'Đơn nháp đủ tồn — sẵn sàng xác nhận',
+    intro: 'Danh sách đầy đủ các đơn nháp hiện đủ khả dụng cho toàn bộ dòng hàng.',
+    emptyText: 'Hiện không có đơn nháp nào đủ tồn để xác nhận.',
+  },
+  'shortage-drafts': {
+    title: 'Đơn nháp thiếu hàng',
+    intro: 'Các đơn nháp có ít nhất một SKU vượt quá tồn khả dụng hiện tại.',
+    emptyText: 'Hiện không có đơn nháp nào bị thiếu tồn khả dụng.',
+  },
+  blocked: {
+    title: 'Đơn bán thiếu giữ — chặn bàn giao',
+    intro: 'Đơn đã xác nhận hoặc đang soạn nhưng bị nhả giữ do cách ly hàng hỏng.',
+    emptyText: 'Hiện không có đơn bán nào bị thiếu giữ.',
+  },
+  today: {
+    title: 'Đơn bán lập hôm nay (giờ Việt Nam)',
+    intro: 'Tất cả đơn bán được tạo trong ngày hôm nay tính theo múi giờ Asia/Ho_Chi_Minh.',
+    emptyText: 'Hôm nay chưa có đơn bán mới nào.',
+  },
+  'to-pack': {
+    title: 'Đơn chờ soạn (đủ giữ)',
+    intro: 'Các đơn Đã xác nhận đã giữ đủ tồn, chờ Kho chuyển sang Đang soạn.',
+    emptyText: 'Hiện không có đơn nào chờ soạn.',
+  },
+  'ready-dispatch': {
+    title: 'Đơn đang soạn — sẵn sàng bàn giao',
+    intro: 'Các đơn Đang soạn (Packing) đủ giữ, sẵn sàng xuất kho bàn giao.',
+    emptyText: 'Hiện không có đơn nào sẵn sàng bàn giao.',
+  },
+};
+
+const VALID_QUEUES = new Set<SalesOrderQueueKind>(Object.keys(QUEUE_META) as SalesOrderQueueKind[]);
+
+export default async function OrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ queue?: string | string[]; page?: string | string[] }>;
+}) {
+  const [role, params] = await Promise.all([getRole(), searchParams]);
   const warehouse = role === 'WAREHOUSE';
   const sales = role === 'SALES';
+  const rawQueue = typeof params.queue === 'string' ? params.queue.trim() : '';
+  const activeQueue = VALID_QUEUES.has(rawQueue as SalesOrderQueueKind)
+    ? (rawQueue as SalesOrderQueueKind)
+    : null;
+  const parsedPage = typeof params.page === 'string' ? Number.parseInt(params.page, 10) : 1;
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+
+  if (activeQueue) {
+    const queueData = await listSalesOrderQueuePageServer({
+      queue: activeQueue,
+      role,
+      page,
+      pageSize: 20,
+    });
+    const meta = QUEUE_META[activeQueue];
+    const totalPages = Math.max(1, Math.ceil(queueData.total / queueData.pageSize));
+    const startIndex = queueData.total === 0 ? 0 : (queueData.page - 1) * queueData.pageSize + 1;
+    const endIndex = Math.min(queueData.total, queueData.page * queueData.pageSize);
+
+    return (
+      <>
+        <PageHead
+          title={meta.title}
+          description={meta.intro}
+          back={{ href: '/', label: 'Tổng quan công việc' }}
+          action={
+            <div className="inline-actions">
+              <Link href="/don-ban" className="btn btn-secondary">Xem toàn bộ đơn bán</Link>
+              {sales && (
+                <Link href="/don-ban/tao" className="btn btn-primary">
+                  <Plus size={16} aria-hidden="true" />
+                  Tạo đơn bán
+                </Link>
+              )}
+            </div>
+          }
+        />
+        <div className="detail-stack">
+          <Panel
+            title={`Kết quả đã lọc (${qty(queueData.total)} đơn)`}
+            intro={
+              queueData.total > 0
+                ? `Hiển thị ${qty(startIndex)}–${qty(endIndex)} trên tổng ${qty(queueData.total)} đơn.`
+                : undefined
+            }
+          >
+            {queueData.rows.length === 0 ? (
+              <Empty kind="orders" title="Không có đơn trong hàng đợi" text={meta.emptyText}>
+                <Link href="/don-ban" className="text-link">Mở danh sách đơn bán đầy đủ</Link>
+              </Empty>
+            ) : (
+              <>
+                <table className="data-table stack-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Mã đơn</th>
+                      <th scope="col">Khách hàng</th>
+                      <th scope="col">Kênh</th>
+                      <th scope="col">Trạng thái</th>
+                      {!warehouse && <th scope="col">Tổng tiền</th>}
+                      <th scope="col">Chứng từ / Chi tiết</th>
+                      <th scope="col">Thời điểm lập</th>
+                      <th scope="col"><span className="sr-only">Mở đơn</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {queueData.rows.map(order => (
+                      <tr key={order.id}>
+                        <th scope="row">
+                          <Link href={orderUrl(order.order_code)} className="text-link code">{order.order_code}</Link>
+                          {order.external_order_ref && <small className="cell-sub code">Sàn: {order.external_order_ref}</small>}
+                        </th>
+                        <td data-label="Khách hàng">{order.customer}</td>
+                        <td data-label="Kênh">{channelLabel(order.channel)}</td>
+                        <td data-label="Trạng thái">
+                          <Status variant={statusVariant(order.status)}>{orderLabels[order.status] ?? order.status}</Status>
+                          {order.shortage_summary && (
+                            <small className="cell-sub warning-text">{order.shortage_summary}</small>
+                          )}
+                        </td>
+                        {!warehouse && (
+                          <td data-label="Tổng tiền">
+                            <strong>{order.total_amount !== null ? currency(order.total_amount) : '—'}</strong>
+                          </td>
+                        )}
+                        <td data-label="Chứng từ / Chi tiết">
+                          <div className="inline-actions">
+                            {order.invoice_code ? (
+                              <Link href={invoiceUrl(order.invoice_code)} className="text-link code">{order.invoice_code}</Link>
+                            ) : (
+                              <span className="secondary">—</span>
+                            )}
+                            {order.shipment_code && (
+                              <Link href={shipmentUrl(order.shipment_code)} className="text-link code">{order.shipment_code}</Link>
+                            )}
+                          </div>
+                        </td>
+                        <td data-label="Thời điểm lập">{dateTime(order.created_at)}</td>
+                        <td className="open-cell">
+                          <Link href={orderUrl(order.order_code)} className="text-link">
+                            {activeQueue === 'ready-drafts' && sales ? 'Mở để xác nhận' : 'Mở đơn'}
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {totalPages > 1 && (
+                  <div className="pagination-bar">
+                    <span>Trang {qty(queueData.page)} / {qty(totalPages)} ({qty(queueData.total)} đơn)</span>
+                    <div className="inline-actions">
+                      {queueData.page > 1 && (
+                        <Link
+                          href={`/don-ban?queue=${encodeURIComponent(activeQueue)}&page=${queueData.page - 1}`}
+                          className="btn btn-secondary"
+                        >
+                          <ArrowLeft size={14} aria-hidden="true" /> Trang trước
+                        </Link>
+                      )}
+                      {queueData.page < totalPages && (
+                        <Link
+                          href={`/don-ban?queue=${encodeURIComponent(activeQueue)}&page=${queueData.page + 1}`}
+                          className="btn btn-secondary"
+                        >
+                          Trang sau <ArrowRight size={14} aria-hidden="true" />
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </Panel>
+        </div>
+      </>
+    );
+  }
+
   const [orders, shortageDrafts, dispatchedOrders] = await Promise.all([
     listOrders(role),
     listShortageDrafts(),
@@ -133,14 +326,16 @@ export default async function OrdersPage() {
     ...(dispatchedNode ? [{ id: 'dispatched', label: 'Đã bàn giao / trả', count: dispatchedOrders.length, tone: 'ok' as const }] : []),
   ];
 
-  return <>
-    <PageHead
-      title={warehouse ? 'Hàng chờ soạn' : 'Đơn bán'}
-      description={warehouse ? 'Theo dõi đơn đã xác nhận và đơn đang soạn.' : 'Theo dõi đơn bán sỉ và đơn sàn trong cùng danh sách.'}
-      action={sales ? <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link> : undefined}
-    />
-    <div className="detail-stack">
-      <SectionTabsContainer tabs={tabs} sections={sections} ariaLabel="Chuyển nhóm màn hình đơn bán" />
-    </div>
-  </>;
+  return (
+    <>
+      <PageHead
+        title={warehouse ? 'Hàng chờ soạn' : 'Đơn bán'}
+        description={warehouse ? 'Theo dõi đơn đã xác nhận và đơn đang soạn.' : 'Theo dõi đơn bán sỉ và đơn sàn trong cùng danh sách.'}
+        action={sales ? <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link> : undefined}
+      />
+      <div className="detail-stack">
+        <SectionTabsContainer tabs={tabs} sections={sections} ariaLabel="Chuyển nhóm màn hình đơn bán" />
+      </div>
+    </>
+  );
 }

@@ -62,6 +62,8 @@ export async function switchRole(form: FormData) {
   const role = form.get('role');
   if (isRole(role)) {
     (await cookies()).set(roleCookie, role, { httpOnly: true, sameSite: 'lax', path: '/' });
+    revalidatePath('/', 'layout');
+    revalidatePath('/bao-cao');
   }
 }
 
@@ -104,6 +106,7 @@ function toActionError(error: unknown): ActionState {
 function revalidateOrderPaths(orderCode?: string, invoiceCode?: string | null) {
   revalidatePath('/', 'layout');
   revalidatePath('/');
+  revalidatePath('/bao-cao');
   revalidatePath('/don-ban');
   revalidatePath('/don-mua');
   revalidatePath(damageListUrl);
@@ -115,6 +118,7 @@ function revalidateOrderPaths(orderCode?: string, invoiceCode?: string | null) {
 function revalidatePurchasingPaths(poCode?: string, receiptCode?: string) {
   revalidatePath('/', 'layout');
   revalidatePath('/');
+  revalidatePath('/bao-cao');
   revalidatePath(poListUrl);
   revalidatePath('/phieu-nhap');
   revalidatePath('/don-ban');
@@ -525,6 +529,7 @@ export async function writeOffSalesReturnDamagedAction(_prev: ActionState, formD
     const result = await writeOffSalesReturnDamaged(db(), role, returnId, note);
     revalidatePath('/', 'layout');
     revalidatePath('/');
+    revalidatePath('/bao-cao');
     revalidatePath(damageListUrl);
     revalidatePath(returnListUrl);
     revalidatePath(returnUrl(result.returnCode));
@@ -550,6 +555,7 @@ export async function createDamageRecordAction(_prev: ActionState, formData: For
     const result = await createDamageRecord(db(), role, { productId, qtyBase, reason, idempotencyKey });
     revalidatePath('/', 'layout');
     revalidatePath('/');
+    revalidatePath('/bao-cao');
     revalidatePath('/don-ban');
     revalidatePath(damageListUrl);
     revalidatePath(damageUrl(result.damageCode));
@@ -574,6 +580,7 @@ export async function writeOffDamageRecordAction(_prev: ActionState, formData: F
     const result = await writeOffDamageRecord(db(), role, damageId, resolutionNote);
     revalidatePath('/', 'layout');
     revalidatePath('/');
+    revalidatePath('/bao-cao');
     revalidatePath('/don-ban');
     revalidatePath(damageListUrl);
     revalidatePath(damageUrl(result.damageCode));
