@@ -10,6 +10,8 @@ export const unitLabel = (unit: string) => ({ BOTTLE: 'chai', PACK: 'gói', UNIT
 export const skuUrl = (sku: string) => `/sku/${encodeURIComponent(sku)}`;
 export const receiptUrl = (code: string) => `/phieu-nhap/${encodeURIComponent(code)}`;
 export const poUrl = (code: string) => `/don-mua/${encodeURIComponent(code)}`;
+export const poListUrl = '/don-mua';
+export const poCreateUrl = '/don-mua/tao';
 export const orderUrl = (code: string) => `/don-ban/${encodeURIComponent(code)}`;
 export const invoiceUrl = (code: string) => `/hoa-don/${encodeURIComponent(code)}`;
 export const shipmentUrl = (code: string) => `/phieu-xuat/${encodeURIComponent(code)}`;
@@ -19,6 +21,20 @@ export const needsReorder = (onHand: number, quarantine: number, reorderPoint: n
 export const bucketLabels = { ON_HAND: 'Tồn vật lý', RESERVED: 'Đã giữ', QUARANTINE: 'Cách ly', RETURNED_DAMAGED: 'Hoàn hỏng' } as const;
 export const orderLabels: Record<string, string> = { DRAFT: 'Nháp', CONFIRMED: 'Đã xác nhận', PACKING: 'Đang soạn', SHIPPED: 'Đã xuất', COMPLETED: 'Hoàn tất', RETURNED: 'Đã trả', CANCELLED: 'Đã hủy' };
 export const poLabels: Record<string, string> = { DRAFT: 'Nháp', PENDING_APPROVAL: 'Chờ duyệt', OPEN: 'Đang mở', PARTIALLY_RECEIVED: 'Đã nhận một phần', CLOSED: 'Đã đóng', CANCELLED: 'Đã hủy' };
+
+export function poStatusLabel(status: string, approvedBy?: string | null, sentAt?: Date | string | null) {
+  if (status === 'PENDING_APPROVAL' && approvedBy && !sentAt) {
+    return 'Đã duyệt, chờ gửi';
+  }
+  return poLabels[status] ?? status;
+}
+
+export function poStatusVariant(status: string, approvedBy?: string | null, sentAt?: Date | string | null): 'ok' | 'warn' | 'neutral' {
+  if (status === 'CLOSED' || status === 'OPEN') return 'ok';
+  if (status === 'PENDING_APPROVAL') return approvedBy && !sentAt ? 'ok' : 'warn';
+  if (status === 'PARTIALLY_RECEIVED') return 'warn';
+  return 'neutral';
+}
 export const invoiceLabels: Record<string, string> = { ISSUED: 'Đã phát hành', VOID: 'Đã hủy (Void)' };
 export const movementLabels: Record<string, string> = {
   STOCK_IN: 'Nhập kho',

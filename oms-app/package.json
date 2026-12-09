@@ -13,12 +13,16 @@
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "db:seed": "node --env-file-if-exists=.env.local scripts/seed.mjs",
     "db:seed:m4": "node --env-file-if-exists=.env.local db/seed-m4-test.mjs",
+    "db:seed:m5": "node --env-file-if-exists=.env.local db/seed-m5-test.mjs",
     "db:verify": "node --env-file-if-exists=.env.local scripts/verify.mjs",
     "db:preview:check": "node scripts/check-preview-db.mjs",
     "test:v0": "playwright test tests/v0.spec.ts",
     "test:m4:db": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/test-m4-db.mjs",
     "test:m4:ui": "playwright test --config playwright.m4.config.ts",
-    "test:m4:local": "node scripts/test-m4-local.mjs"
+    "test:m4:local": "node scripts/test-m4-local.mjs",
+    "test:m5:db": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/test-m5-db.mjs",
+    "test:m5:ui": "playwright test --config playwright.m5.config.ts",
+    "test:m5:local": "node scripts/test-m5-local.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "5.3.1",

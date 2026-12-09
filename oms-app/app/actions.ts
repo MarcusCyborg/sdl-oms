@@ -4,10 +4,23 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
-import { orderUrl, shipmentUrl } from '@/lib/format';
+import { orderUrl, poListUrl, poUrl, receiptUrl, shipmentUrl } from '@/lib/format';
+import { OmsBusinessError } from '@/lib/oms-common';
+import {
+  approvePurchaseOrder,
+  closePurchaseOrderEarly,
+  createPurchaseOrder,
+  receiveGoodsReceipt,
+  returnPurchaseOrderForRevision,
+  sendPurchaseOrder,
+  submitPurchaseOrder,
+  updatePurchaseOrderDraft,
+  type GoodsReceiptLineInput,
+  type PurchaseOrderLineInput,
+} from '@/lib/purchasing';
 import { isRole, roleCookie } from '@/lib/roles';
 import {
-  OmsBusinessError,
+  cancelSalesOrder,
   completeSalesOrder,
   confirmSalesOrder,
   createDraftOrder,
@@ -69,10 +82,83 @@ function toActionError(error: unknown): ActionState {
   return { ok: false, message: 'Không thể xử lý yêu cầu do lỗi dữ liệu hoặc hệ thống.' };
 }
 
-function revalidateOrderPaths(orderCode?: string) {
+function revalidateOrderPaths(orderCode?: string, invoiceCode?: string | null) {
   revalidatePath('/');
   revalidatePath('/don-ban');
+  revalidatePath('/don-mua');
   if (orderCode) revalidatePath(orderUrl(orderCode));
+  if (invoiceCode) revalidatePath(`/hoa-don/${encodeURIComponent(invoiceCode)}`);
+}
+
+function revalidatePurchasingPaths(poCode?: string, receiptCode?: string) {
+  revalidatePath('/');
+  revalidatePath(poListUrl);
+  revalidatePath('/phieu-nhap');
+  revalidatePath('/don-ban');
+  if (poCode) revalidatePath(poUrl(poCode));
+  if (receiptCode) revalidatePath(receiptUrl(receiptCode));
+}
+
+function parsePoLines(formData: FormData): PurchaseOrderLineInput[] {
+  const rawJson = formData.get('linesJson');
+  if (typeof rawJson === 'string' && rawJson.trim()) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw new OmsBusinessError('INVALID_INPUT', 'Dữ liệu dòng đề nghị mua không hợp lệ.');
+    }
+    if (!Array.isArray(parsed)) throw new OmsBusinessError('INVALID_INPUT', 'Dữ liệu dòng đề nghị mua không hợp lệ.');
+    return parsed.map((row: Record<string, unknown>) => ({
+      productUnitId: String(row.productUnitId ?? ''),
+      inputQty: Number(row.inputQty),
+    }));
+  }
+  const unitIds = formData.getAll('productUnitId').map(String);
+  const qtys = formData.getAll('inputQty').map(Number);
+  return unitIds.map((productUnitId, index) => ({
+    productUnitId,
+    inputQty: qtys[index] ?? 0,
+  }));
+}
+
+function parseReceiptLines(formData: FormData): GoodsReceiptLineInput[] {
+  const rawJson = formData.get('linesJson');
+  const parseRow = (poItemId: string, receivedUnitId: string, rawQty: unknown): GoodsReceiptLineInput | null => {
+    const str = String(rawQty ?? '').trim();
+    if (str === '' || str === '0') return null;
+    const inputQty = Number(str);
+    if (!Number.isSafeInteger(inputQty) || inputQty <= 0) {
+      throw new OmsBusinessError('INVALID_INPUT', 'Số thực nhận phải là số nguyên dương (hoặc để 0 nếu chưa nhận dòng này).');
+    }
+    return { poItemId, receivedUnitId, inputQty };
+  };
+
+  if (typeof rawJson === 'string' && rawJson.trim()) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw new OmsBusinessError('INVALID_INPUT', 'Dữ liệu dòng nhận hàng không hợp lệ.');
+    }
+    if (!Array.isArray(parsed)) throw new OmsBusinessError('INVALID_INPUT', 'Dữ liệu dòng nhận hàng không hợp lệ.');
+    const items: GoodsReceiptLineInput[] = [];
+    for (const row of parsed as Array<Record<string, unknown>>) {
+      const item = parseRow(String(row.poItemId ?? ''), String(row.receivedUnitId ?? ''), row.inputQty);
+      if (item) items.push(item);
+    }
+    return items;
+  }
+
+  const poItemIds = formData.getAll('poItemId').map(String);
+  const unitIds = formData.getAll('receivedUnitId').map(String);
+  const rawQtys = formData.getAll('inputQty');
+  const items: GoodsReceiptLineInput[] = [];
+  for (let i = 0; i < poItemIds.length; i++) {
+    const item = parseRow(poItemIds[i] ?? '', unitIds[i] ?? '', rawQtys[i]);
+    if (item) items.push(item);
+  }
+  return items;
 }
 
 export async function saveOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -181,6 +267,147 @@ export async function completeOrderAction(_prev: ActionState, formData: FormData
     } else {
       targetUrl = `${orderUrl(result.orderCode)}?notice=completed`;
     }
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function cancelOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const orderId = String(formData.get('orderId') ?? '').trim();
+
+  let targetUrl: string | null = null;
+  try {
+    const result = await cancelSalesOrder(db(), role, orderId);
+    revalidateOrderPaths(result.orderCode, result.invoiceCode);
+    targetUrl = result.alreadyCancelled
+      ? `${orderUrl(result.orderCode)}?notice=already-cancelled`
+      : `${orderUrl(result.orderCode)}?notice=cancelled`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function savePurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const poId = String(formData.get('poId') ?? '').trim();
+  const intent = String(formData.get('intent') ?? 'draft');
+  const supplierId = String(formData.get('supplierId') ?? '');
+  const reason = String(formData.get('reason') ?? '');
+
+  let targetUrl: string | null = null;
+  try {
+    const items = parsePoLines(formData);
+    const payload = { supplierId, reason, items };
+    const saved = poId
+      ? await updatePurchaseOrderDraft(db(), role, poId, payload)
+      : await createPurchaseOrder(db(), role, payload);
+
+    if (intent === 'submit') {
+      await submitPurchaseOrder(db(), role, saved.poId);
+      revalidatePurchasingPaths(saved.poCode);
+      targetUrl = `${poUrl(saved.poCode)}?notice=submitted`;
+    } else {
+      revalidatePurchasingPaths(saved.poCode);
+      targetUrl = `${poUrl(saved.poCode)}?notice=saved`;
+    }
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function submitPurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const poId = String(formData.get('poId') ?? '').trim();
+
+  let targetUrl: string | null = null;
+  try {
+    const result = await submitPurchaseOrder(db(), role, poId);
+    revalidatePurchasingPaths(result.poCode);
+    targetUrl = `${poUrl(result.poCode)}?notice=submitted`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function returnPurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const poId = String(formData.get('poId') ?? '').trim();
+  const reviewNote = String(formData.get('reviewNote') ?? '');
+
+  let targetUrl: string | null = null;
+  try {
+    const result = await returnPurchaseOrderForRevision(db(), role, poId, reviewNote);
+    revalidatePurchasingPaths(result.poCode);
+    targetUrl = `${poUrl(result.poCode)}?notice=returned`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function approvePurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const poId = String(formData.get('poId') ?? '').trim();
+  const reviewNote = String(formData.get('reviewNote') ?? '');
+
+  let targetUrl: string | null = null;
+  try {
+    const result = await approvePurchaseOrder(db(), role, poId, reviewNote);
+    revalidatePurchasingPaths(result.poCode);
+    targetUrl = `${poUrl(result.poCode)}?notice=${result.alreadyApproved ? 'already-approved' : 'approved'}`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function sendPurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const poId = String(formData.get('poId') ?? '').trim();
+
+  let targetUrl: string | null = null;
+  try {
+    const result = await sendPurchaseOrder(db(), role, poId);
+    revalidatePurchasingPaths(result.poCode);
+    targetUrl = `${poUrl(result.poCode)}?notice=${result.alreadySent ? 'already-sent' : 'sent'}`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function receiveGoodsReceiptAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const poId = String(formData.get('poId') ?? '').trim();
+  const idempotencyKey = String(formData.get('idempotencyKey') ?? '').trim();
+  const note = String(formData.get('note') ?? '');
+
+  let targetUrl: string | null = null;
+  try {
+    const items = parseReceiptLines(formData);
+    const result = await receiveGoodsReceipt(db(), role, poId, { idempotencyKey, note, items });
+    revalidatePurchasingPaths(result.poCode, result.receiptCode);
+    targetUrl = `${poUrl(result.poCode)}?notice=${result.alreadyRecorded ? 'already-received' : 'received'}&receipt=${encodeURIComponent(result.receiptCode)}`;
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(targetUrl);
+}
+
+export async function closePurchaseOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const role = await getRole();
+  const poId = String(formData.get('poId') ?? '').trim();
+
+  let targetUrl: string | null = null;
+  try {
+    const result = await closePurchaseOrderEarly(db(), role, poId);
+    revalidatePurchasingPaths(result.poCode);
+    targetUrl = `${poUrl(result.poCode)}?notice=${result.alreadyClosed ? 'already-closed' : 'closed'}`;
   } catch (error) {
     return toActionError(error);
   }

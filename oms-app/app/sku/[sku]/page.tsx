@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { TriangleAlert } from 'lucide-react';
+import { Plus, TriangleAlert } from 'lucide-react';
 import { Empty, PageHead, Panel, Status } from '@/components/ui';
 import { getProduct } from '@/lib/data';
 import {
@@ -14,6 +14,10 @@ import {
   needsReorder,
   orderLabels,
   orderUrl,
+  poCreateUrl,
+  poStatusLabel,
+  poStatusVariant,
+  poUrl,
   qty,
   receiptUrl,
   shipmentUrl,
@@ -41,7 +45,20 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
   const reorderWarning = needsReorder(product.on_hand, product.quarantine, product.reorder_point);
 
   return <>
-    <PageHead title={product.name} description={`Đơn vị cơ sở: ${unit}`} tag={<span className="sku-tag code">{product.sku}</span>} back={{ href: '/', label: roles[role].nav }} />
+    <PageHead
+      title={product.name}
+      description={`Đơn vị cơ sở: ${unit}`}
+      tag={<span className="sku-tag code">{product.sku}</span>}
+      back={{ href: '/', label: roles[role].nav }}
+      action={
+        role === 'WAREHOUSE' ? (
+          <Link href={`${poCreateUrl}?sku=${encodeURIComponent(product.sku)}${reorderWarning ? '&reason=reorder' : ''}`} className="btn btn-primary">
+            <Plus size={16} aria-hidden="true" />
+            Đề nghị mua (PO)
+          </Link>
+        ) : undefined
+      }
+    />
     <div className="detail-stack">
       {reorderWarning && (
         <div className="banner banner-warn" role="status">
@@ -137,6 +154,41 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
           </table>
         )}
       </Panel>
+
+      {product.purchaseLinks.length > 0 && (
+        <Panel title="Đơn mua hàng (PO) liên quan" intro="Theo dõi tiến độ đặt, nhận và lượng đang về của SKU qua từng đơn mua.">
+          <table className="data-table stack-table">
+            <thead>
+              <tr>
+                <th scope="col">Mã PO</th>
+                <th scope="col">Nhà cung cấp</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col">Đã đặt</th>
+                <th scope="col">Đã nhận</th>
+                <th scope="col">Chưa giao</th>
+                <th scope="col">Đang về</th>
+              </tr>
+            </thead>
+            <tbody>
+              {product.purchaseLinks.map(po => (
+                <tr key={po.po_code}>
+                  <th scope="row"><Link href={poUrl(po.po_code)} className="text-link code">{po.po_code}</Link></th>
+                  <td data-label="Nhà cung cấp">{po.supplier_name}</td>
+                  <td data-label="Trạng thái">
+                    <Status variant={poStatusVariant(po.status, po.approved_by, po.sent_at)}>
+                      {poStatusLabel(po.status, po.approved_by, po.sent_at)}
+                    </Status>
+                  </td>
+                  <td data-label="Đã đặt">{quantity(po.ordered_qty)}</td>
+                  <td data-label="Đã nhận">{quantity(po.received_qty)}</td>
+                  <td data-label="Chưa giao">{quantity(po.undelivered_qty)}</td>
+                  <td data-label="Đang về">{quantity(po.incoming_qty)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
 
       {role === 'SALES' && <Panel title="Quy cách bán"><table className="data-table stack-table"><thead><tr><th scope="col">Đơn vị bán</th><th scope="col">Quy đổi</th><th scope="col">Đơn giá</th></tr></thead>
         <tbody>{product.units.map(item => <tr key={item.unit_name}><th scope="row">{item.unit_name}</th><td data-label="Quy đổi">{quantity(item.base_qty_per_unit)}</td><td data-label="Đơn giá">{currency(item.catalogue_price)}</td></tr>)}</tbody>

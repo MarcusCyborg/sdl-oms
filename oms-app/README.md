@@ -49,3 +49,19 @@ Lệnh dựng hai cluster PostgreSQL portable trong thư mục tạm, dùng cổ
 Runner gọi `db:migrate`, `db:seed`, `db:seed:m4`, `typecheck`, `build`, `db:verify`, `test:v0`, `test:m4:db` và `test:m4:ui`. V0 giữ giá 6.000 đ/chai, ngưỡng 3; chuỗi UI M4 dùng giá 10.000 đ/chai, ngưỡng 7 và chạy S1–S3 trên cùng DB. Playwright khởi động production build bằng URL DB đã xác minh cho đúng lượt thử và không dùng lại web server có sẵn. X1 và X2 chạy trên SKU riêng.
 
 `db:seed:m4`, `test:m4:db` và `test:m4:ui` cần `OMS_TEST_DB_IDENTITY` do bước dựng môi trường cấp; chúng từ chối khi thiếu định danh, host không phải loopback dạng số, hoặc khi đích không khớp. Test UI còn dùng cổng riêng từ runner (`OMS_TEST_WEB_PORT`). Dùng lệnh tổng ở trên thay vì chạy ba lệnh ghi với `.env.local` của demo.
+
+## Kiểm hồi quy và nghiệm thu M5 trên PostgreSQL riêng
+
+Chạy từ `oms-app` trên Windows x64 (sau `npm ci`, có Node.js 22.x và Microsoft Edge):
+
+```powershell
+Set-Location oms-app
+npm run test:m5:local
+```
+
+Một lệnh `npm run test:m5:local` thực hiện tuần tự trên các cluster PostgreSQL portable biệt lập trong thư mục tạm:
+- Kiểm tra bảo vệ DB thử cho `db:seed:m4`, `db:seed:m5`, `test:m4:db`, `test:m5:db`, `test:m4:ui`, `test:m5:ui` trên hai DB mồi.
+- Chạy `db:migrate` từ DB trắng và từ DB ở M4 có chứng từ cũ. Kiểm 004 giữ nguyên dữ liệu cũ, bỏ qua mã mở đầu kỳ, cấp mã mới không trùng và không lùi sequence qua mốc 9.999. Dừng web trước khi chạy migration local.
+- Chạy `db:seed`, `typecheck`, `build`, `db:verify` và hồi quy `test:v0` (giữ `S-NUOC` giá 6.000 đ, ngưỡng 3).
+- Chạy `test:m4:db` và `test:m5:db` để kiểm chứng từ, tranh khóa hủy/bàn giao và hai đợt nhận, yêu cầu sai, phát lại phiếu nhận và rollback.
+- Chạy `test:m4:ui` và `test:m5:ui` trên production build qua Edge, mỗi bộ có DB riêng. Chuỗi **S1 → S5** của M5 giữ nguyên DB (`S-NUOC` 10.000 đ, ngưỡng 7). Bộ M5 còn kiểm **C1**, **P1 → P3**, hàng chờ duyệt có 100 Draft mới hơn, và chạy lại P1–P3 với lần nhận thứ hai chậm 1,5 giây trên DB riêng. Đối chiếu sổ theo từng SKU và từng bucket H/R/Q/D.
