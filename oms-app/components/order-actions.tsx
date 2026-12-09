@@ -9,6 +9,7 @@ import {
   dispatchOrderAction,
   startPackingAction,
 } from '@/app/actions';
+import { DatasetEpochInput } from '@/components/dataset-epoch-provider';
 import { qty, unitLabel } from '@/lib/format';
 
 export function ConfirmOrderButton({ orderId }: { orderId: string }) {
@@ -34,6 +35,7 @@ export function ConfirmOrderButton({ orderId }: { orderId: string }) {
         </div>
       )}
       <form action={action}>
+        <DatasetEpochInput />
         <input type="hidden" name="orderId" value={orderId} />
         <button type="submit" className="btn btn-primary" disabled={pending}>
           <CheckCircle2 size={16} aria-hidden="true" />
@@ -55,6 +57,7 @@ export function StartPackingButton({ orderId }: { orderId: string }) {
         </div>
       )}
       <form action={action}>
+        <DatasetEpochInput />
         <input type="hidden" name="orderId" value={orderId} />
         <button type="submit" className="btn btn-primary" disabled={pending}>
           <PackageCheck size={16} aria-hidden="true" />
@@ -69,6 +72,7 @@ export function DispatchOrderForm({ orderId }: { orderId: string }) {
   const [state, action, pending] = useActionState(dispatchOrderAction, null);
   return (
     <form action={action} style={{ display: 'grid', gap: 12 }}>
+      <DatasetEpochInput />
       <input type="hidden" name="orderId" value={orderId} />
       {state && !state.ok && (
         <div className="banner banner-error" role="alert">
@@ -117,6 +121,7 @@ export function CompleteOrderButton({ orderId, shipmentCode }: { orderId: string
         </div>
       )}
       <form action={action}>
+        <DatasetEpochInput />
         <input type="hidden" name="orderId" value={orderId} />
         {shipmentCode && <input type="hidden" name="shipmentCode" value={shipmentCode} />}
         <button type="submit" className="btn btn-primary" disabled={pending}>
@@ -145,6 +150,7 @@ export function CancelOrderButton({ orderId, status }: { orderId: string; status
           : 'Hủy đơn nháp chỉ đổi trạng thái sang Đã hủy, không sinh invoice hoặc biến động kho.'}
       </p>
       <form action={action}>
+        <DatasetEpochInput />
         <input type="hidden" name="orderId" value={orderId} />
         <button type="submit" className="btn btn-ghost" disabled={pending}>
           <XCircle size={16} aria-hidden="true" />

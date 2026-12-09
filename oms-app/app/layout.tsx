@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
+import { DatasetEpochProvider } from '@/components/dataset-epoch-provider';
 import { Navigation } from '@/components/navigation';
 import { NotificationBell } from '@/components/notification-bell';
 import { RoleSelect } from '@/components/role-select';
 import { RouteProgress } from '@/components/route-progress';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { getRoleNotifications } from '@/lib/data';
+import { getDatasetEpoch } from '@/lib/demo-reset/state';
 import { getRole } from '@/lib/session';
 import '@fontsource/be-vietnam-pro/latin-400.css';
 import '@fontsource/be-vietnam-pro/vietnamese-400.css';
@@ -24,7 +26,10 @@ const themeInitScript = `(function(){try{var t=localStorage.getItem('oms-theme')
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const role = await getRole();
-  const notifications = await getRoleNotifications(role);
+  const [notifications, datasetEpoch] = await Promise.all([
+    getRoleNotifications(role),
+    getDatasetEpoch(),
+  ]);
   return <html lang="vi" data-role={role} suppressHydrationWarning>
     <head>
       <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
@@ -46,8 +51,22 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <ThemeToggle />
           </div>
         </header>
-        <aside className="sidebar"><Navigation role={role} badges={notifications.byRoute} /><div className="sidebar-foot"><span />Dữ liệu demo</div></aside>
-        <main id="main-content" className="main"><div className="frame">{children}</div></main>
+        <aside className="sidebar">
+          <Navigation role={role} badges={notifications.byRoute} />
+          <div className="sidebar-foot">
+            <span />
+            {role === 'MANAGER' ? (
+              <Link href="/cong-cu-demo" className="sidebar-foot-link">Công cụ demo</Link>
+            ) : (
+              'Dữ liệu demo'
+            )}
+          </div>
+        </aside>
+        <main id="main-content" className="main">
+          <div className="frame">
+            <DatasetEpochProvider epoch={datasetEpoch}>{children}</DatasetEpochProvider>
+          </div>
+        </main>
       </div>
     </body>
   </html>;

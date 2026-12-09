@@ -9,6 +9,7 @@ import {
   writeOffDamageRecordAction,
   writeOffSalesReturnDamagedAction,
 } from '@/app/actions';
+import { DatasetEpochInput } from '@/components/dataset-epoch-provider';
 import type { DamageFormOption } from '@/lib/data';
 import { qty, unitLabel } from '@/lib/format';
 
@@ -72,6 +73,7 @@ export function CreateReturnForm({
 
   return (
     <form action={action} style={{ display: 'grid', gap: 14 }}>
+      <DatasetEpochInput />
       <input type="hidden" name="shipmentId" value={shipmentId} />
       <input type="hidden" name="idempotencyKey" value={submissionToken} />
       <input type="hidden" name="linesJson" value={serializedLines} />
@@ -188,6 +190,7 @@ export function WriteOffReturnDamagedForm({ returnId }: { returnId: string }) {
   const [note, setNote] = useState('');
   return (
     <form action={action} style={{ display: 'grid', gap: 12 }}>
+      <DatasetEpochInput />
       <input type="hidden" name="returnId" value={returnId} />
       {state && !state.ok && (
         <div className="banner banner-error" role="alert">
@@ -246,6 +249,7 @@ export function CreateDamageForm({
 
   return (
     <form action={action} style={{ display: 'grid', gap: 14 }}>
+      <DatasetEpochInput />
       <input type="hidden" name="idempotencyKey" value={submissionToken} />
       {state && !state.ok && (
         <div className="banner banner-error" role="alert">
@@ -333,6 +337,7 @@ export function WriteOffDamageButton({ damageId }: { damageId: string }) {
   const [resolutionNote, setResolutionNote] = useState('');
   return (
     <form action={action} style={{ display: 'grid', gap: 12 }}>
+      <DatasetEpochInput />
       <input type="hidden" name="damageId" value={damageId} />
       {state && !state.ok && (
         <div className="banner banner-error" role="alert">
@@ -372,6 +377,7 @@ export function ReplenishOrderButton({ orderId }: { orderId: string }) {
         </div>
       )}
       <form action={action}>
+        <DatasetEpochInput />
         <input type="hidden" name="orderId" value={orderId} />
         <button type="submit" className="btn btn-primary" disabled={pending}>
           <PackageCheck size={16} aria-hidden="true" />

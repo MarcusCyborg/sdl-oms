@@ -59,3 +59,33 @@ export function buildReportHref(
   const qs = params.toString();
   return `/bao-cao?${qs}${hash ? `#${hash}` : ''}`;
 }
+
+export type DashboardUrlState = {
+  preset: ReportPeriodPreset;
+  from: string;
+  to: string;
+  grain: ReportGrain;
+  channel: ReportChannelFilter;
+  q?: string;
+  mismatch?: boolean;
+};
+
+export function buildDashboardHref(
+  base: DashboardUrlState,
+  overrides: Partial<DashboardUrlState> = {},
+  hash?: string,
+): string {
+  const merged: DashboardUrlState = { ...base, ...overrides };
+  const params = new URLSearchParams();
+  params.set('period', merged.preset);
+  if (merged.preset === 'custom' && merged.from && merged.to) {
+    params.set('from', merged.from);
+    params.set('to', merged.to);
+  }
+  params.set('grain', merged.grain);
+  if (merged.channel) params.set('channel', merged.channel);
+  if (merged.q) params.set('q', merged.q);
+  if (merged.mismatch) params.set('mismatch', '1');
+  const qs = params.toString();
+  return `/?${qs}${hash ? `#${hash}` : ''}`;
+}

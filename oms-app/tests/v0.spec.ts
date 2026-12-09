@@ -29,7 +29,7 @@ test('V0: vai trò, cùng SKU/phiếu, số dư và nhật ký giữ nguyên', a
   await page.goto('/');
   const role = page.getByLabel('Vai trò demo');
   await expect(role).toHaveValue('MANAGER');
-  await expect(page.getByRole('heading', { name: 'Đối chiếu tồn kho' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tổng quan quản trị' })).toBeVisible();
   await noOverflow(page);
   await page.screenshot({ path: testInfo.outputPath('manager.png') });
   const position = await role.boundingBox();
@@ -74,7 +74,7 @@ test('V0: vai trò, cùng SKU/phiếu, số dư và nhật ký giữ nguyên', a
     await expect(page.getByText('Đã đóng', { exact: true })).toBeVisible();
     await expect(page.locator('td[data-label="Đang về"]')).toHaveText('0 chai');
     await page.getByRole('link', { name: 'OMS SDL — Trang chính' }).click();
-    await expect(page.getByRole('heading', { name: 'Đối chiếu tồn kho' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tổng quan quản trị' })).toBeVisible();
   });
 
   const changeRoleWithKeyboard = async (expected: string) => {
@@ -117,7 +117,7 @@ test('V0: vai trò, cùng SKU/phiếu, số dư và nhật ký giữ nguyên', a
       const independent = await fresh.newPage();
       await independent.goto('/');
       await expect(independent.getByLabel('Vai trò demo')).toHaveValue('MANAGER');
-      await expect(independent.getByRole('heading', { name: 'Đối chiếu tồn kho' })).toBeVisible();
+      await expect(independent.getByRole('heading', { name: 'Tổng quan quản trị' })).toBeVisible();
       await expect(role).toHaveValue('WAREHOUSE');
     } finally { await fresh.close(); }
     expect(await inventorySnapshot()).toEqual(original);

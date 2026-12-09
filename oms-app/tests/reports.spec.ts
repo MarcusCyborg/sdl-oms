@@ -94,7 +94,7 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, biểu đồ, NXT, lọc n
     await page.goto('/');
     const roleSelect = page.getByLabel('Vai trò demo');
     await expect(roleSelect).toHaveValue('MANAGER');
-    await expect(page.getByRole('heading', { name: 'Đối chiếu tồn kho' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tổng quan quản trị' })).toBeVisible();
     await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('1');
     await expect(page.locator('[data-kpi-id="mgr-pending-exceptions"]')).toContainText('3');
     await expect(page.locator('[data-kpi-id="mgr-blocked-orders"]')).toContainText('1');

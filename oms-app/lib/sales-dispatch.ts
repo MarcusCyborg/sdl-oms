@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import { OmsBusinessError, nextDocumentCode, resolveActorUserId, withTransaction } from './oms-common.ts';
+import { OmsBusinessError, nextDocumentCode, resolveActorUserId, withTransaction, type TransactionOptions } from './oms-common.ts';
 import type { Role } from './roles';
 
 export { OmsBusinessError };
@@ -147,7 +147,7 @@ async function prepareOrderLines(client: PoolClient, customerId: string, items: 
   return { prepared, totalAmount: (totalCents / 100).toFixed(2) };
 }
 
-export async function createDraftOrder(pool: Pool, actorRole: Role, rawInput: DraftOrderInput) {
+export async function createDraftOrder(pool: Pool, actorRole: Role, rawInput: DraftOrderInput, txOptions?: TransactionOptions) {
   if (actorRole !== 'SALES') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Sales Staff mới được tạo đơn bán.');
   }
@@ -171,10 +171,10 @@ export async function createDraftOrder(pool: Pool, actorRole: Role, rawInput: Dr
       );
     }
     return { orderId: order.id, orderCode: order.order_code };
-  });
+  }, txOptions);
 }
 
-export async function updateDraftOrder(pool: Pool, actorRole: Role, orderId: string, rawInput: DraftOrderInput) {
+export async function updateDraftOrder(pool: Pool, actorRole: Role, orderId: string, rawInput: DraftOrderInput, txOptions?: TransactionOptions) {
   if (actorRole !== 'SALES') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Sales Staff mới được chỉnh sửa đơn bán.');
   }
@@ -206,10 +206,10 @@ export async function updateDraftOrder(pool: Pool, actorRole: Role, orderId: str
       );
     }
     return { orderId: order.id, orderCode: order.order_code };
-  });
+  }, txOptions);
 }
 
-export async function confirmSalesOrder(pool: Pool, actorRole: Role, orderId: string): Promise<ConfirmOrderResult> {
+export async function confirmSalesOrder(pool: Pool, actorRole: Role, orderId: string, txOptions?: TransactionOptions): Promise<ConfirmOrderResult> {
   if (actorRole !== 'SALES') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Sales Staff mới được xác nhận đơn bán.');
   }
@@ -335,10 +335,10 @@ export async function confirmSalesOrder(pool: Pool, actorRole: Role, orderId: st
     }
 
     return { ok: true, status: 'CONFIRMED', orderId: order.id, orderCode: order.order_code, invoiceCode };
-  });
+  }, txOptions);
 }
 
-export async function startPackingOrder(pool: Pool, actorRole: Role, orderId: string) {
+export async function startPackingOrder(pool: Pool, actorRole: Role, orderId: string, txOptions?: TransactionOptions) {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được chuyển đơn sang Đang soạn.');
   }
@@ -373,7 +373,7 @@ export async function startPackingOrder(pool: Pool, actorRole: Role, orderId: st
 
     await client.query("UPDATE sales_orders SET status = 'PACKING' WHERE id = $1", [order.id]);
     return { ok: true, alreadyPacking: false, orderId: order.id, orderCode: order.order_code };
-  });
+  }, txOptions);
 }
 
 export async function dispatchSalesOrder(
@@ -381,6 +381,7 @@ export async function dispatchSalesOrder(
   actorRole: Role,
   orderId: string,
   input: { carrierMethod: string; trackingCode?: string | null },
+  txOptions?: TransactionOptions,
 ): Promise<DispatchResult> {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được bàn giao vận chuyển.');
@@ -539,10 +540,10 @@ export async function dispatchSalesOrder(
       shipmentCode: shipment.shipment_code,
       reorderAlerts,
     };
-  });
+  }, txOptions);
 }
 
-export async function completeSalesOrder(pool: Pool, actorRole: Role, orderId: string) {
+export async function completeSalesOrder(pool: Pool, actorRole: Role, orderId: string, txOptions?: TransactionOptions) {
   if (actorRole !== 'WAREHOUSE') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Warehouse Staff mới được đánh dấu giao thành công.');
   }
@@ -570,10 +571,10 @@ export async function completeSalesOrder(pool: Pool, actorRole: Role, orderId: s
 
     await client.query("UPDATE sales_orders SET status = 'COMPLETED' WHERE id = $1", [order.id]);
     return { ok: true, alreadyCompleted: false, orderId: order.id, orderCode: order.order_code };
-  });
+  }, txOptions);
 }
 
-export async function cancelSalesOrder(pool: Pool, actorRole: Role, orderId: string): Promise<CancelOrderResult> {
+export async function cancelSalesOrder(pool: Pool, actorRole: Role, orderId: string, txOptions?: TransactionOptions): Promise<CancelOrderResult> {
   if (actorRole !== 'SALES') {
     throw new OmsBusinessError('FORBIDDEN_ROLE', 'Chỉ vai trò Sales Staff mới được hủy đơn bán.');
   }
@@ -720,5 +721,5 @@ export async function cancelSalesOrder(pool: Pool, actorRole: Role, orderId: str
       invoiceStatus: finalInvoiceStatus,
       releasedByProduct: releasedSummary,
     };
-  });
+  }, txOptions);
 }

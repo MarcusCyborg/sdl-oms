@@ -195,12 +195,25 @@ function computePresetRange(preset: Exclude<ReportPeriodPreset, 'custom'>, today
 export function resolveReportPeriod(
   input: { preset?: string | null; from?: string | null; to?: string | null },
   referenceNow = new Date(),
+  defaultPeriod?: { from: string; to: string } | null,
 ):
   | { ok: true; period: ResolvedPeriod }
   | { ok: false; error: string; fallbackPeriod: ResolvedPeriod; rawFrom: string; rawTo: string } {
   const todayVn = toVnDateString(referenceNow);
+  const validDefaultCustom =
+    defaultPeriod &&
+    parseCalendarDate(defaultPeriod.from) &&
+    parseCalendarDate(defaultPeriod.to) &&
+    defaultPeriod.from <= defaultPeriod.to &&
+    defaultPeriod.to <= todayVn &&
+    daysBetweenInclusive(defaultPeriod.from, defaultPeriod.to) <= MAX_PERIOD_DAYS
+      ? defaultPeriod
+      : null;
+
   const defaultRange = computePresetRange('this_week', todayVn);
-  const fallbackPeriod = buildResolvedPeriod('this_week', defaultRange.from, defaultRange.to, todayVn);
+  const fallbackPeriod = validDefaultCustom
+    ? buildResolvedPeriod('custom', validDefaultCustom.from, validDefaultCustom.to, todayVn)
+    : buildResolvedPeriod('this_week', defaultRange.from, defaultRange.to, todayVn);
 
   const rawPreset = input.preset?.trim() || '';
   const hasFrom = Boolean(input.from?.trim());
@@ -218,7 +231,7 @@ export function resolveReportPeriod(
 
   const preset: ReportPeriodPreset = rawPreset
     ? (rawPreset as ReportPeriodPreset)
-    : hasFrom || hasTo
+    : hasFrom || hasTo || validDefaultCustom
       ? 'custom'
       : 'this_week';
 
@@ -230,8 +243,8 @@ export function resolveReportPeriod(
     };
   }
 
-  const rawFrom = input.from?.trim() || '';
-  const rawTo = input.to?.trim() || '';
+  const rawFrom = input.from?.trim() || (!hasFrom && !hasTo && validDefaultCustom ? validDefaultCustom.from : '');
+  const rawTo = input.to?.trim() || (!hasFrom && !hasTo && validDefaultCustom ? validDefaultCustom.to : '');
   const from = parseCalendarDate(rawFrom);
   const to = parseCalendarDate(rawTo);
 

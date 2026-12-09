@@ -1,5 +1,10 @@
 export const roles = {
-  MANAGER: { label: 'Admin/Manager', title: 'Đối chiếu tồn kho', intro: 'Kiểm tra số dư theo SKU và lần về chứng từ ghi nhận.', nav: 'Đối chiếu tồn' },
+  MANAGER: {
+    label: 'Admin/Manager',
+    title: 'Tổng quan quản trị',
+    intro: 'Theo dõi kết quả bán hàng theo kỳ, xử lý phê duyệt và đối chiếu sổ kho.',
+    nav: 'Tổng quan',
+  },
   SALES: { label: 'Sales Staff', title: 'Catalogue bán hàng', intro: 'Tra cứu quy cách, đơn giá và số lượng còn bán được.', nav: 'Catalogue' },
   WAREHOUSE: { label: 'Warehouse Staff', title: 'Tồn kho vật lý', intro: 'Kiểm tra lượng thực có trong kho, hàng đang về và phiếu nhập.', nav: 'Tồn vật lý' },
 } as const;

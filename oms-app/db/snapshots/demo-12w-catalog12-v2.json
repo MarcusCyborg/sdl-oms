@@ -1,0 +1,4651 @@
+{
+  "checksum": "16985164541fa52cc4d57bff4b41155ac45f389fb370feeb53649d59345c4721",
+  "version": "demo-12w-catalog12-v2",
+  "schemaVersion": "005",
+  "seed": 20261209,
+  "refDate": "2026-12-09",
+  "demoPeriod": {
+    "from": "2026-09-21",
+    "to": "2026-12-09",
+    "grain": "week"
+  },
+  "tableOrder": [
+    "users",
+    "customers",
+    "suppliers",
+    "products",
+    "product_units",
+    "sales_orders",
+    "sales_order_items",
+    "purchase_orders",
+    "purchase_order_items",
+    "goods_receipts",
+    "goods_receipt_items",
+    "invoices",
+    "shipments",
+    "shipment_items",
+    "damage_records",
+    "sales_returns",
+    "sales_return_items",
+    "inventory_balances",
+    "stock_movements"
+  ],
+  "columns": {
+    "users": [
+      "id",
+      "full_name",
+      "email",
+      "role"
+    ],
+    "customers": [
+      "id",
+      "name",
+      "phone",
+      "default_ship_to",
+      "default_bill_to"
+    ],
+    "suppliers": [
+      "id",
+      "name",
+      "contact_info"
+    ],
+    "products": [
+      "id",
+      "sku",
+      "name",
+      "brand",
+      "base_unit",
+      "reorder_point",
+      "is_active"
+    ],
+    "product_units": [
+      "id",
+      "product_id",
+      "unit_name",
+      "base_qty_per_unit",
+      "catalogue_price"
+    ],
+    "sales_orders": [
+      "id",
+      "order_code",
+      "channel",
+      "external_order_ref",
+      "customer_id",
+      "created_by",
+      "status",
+      "ship_to_address",
+      "bill_to_address",
+      "total_amount",
+      "created_at",
+      "confirmed_at"
+    ],
+    "sales_order_items": [
+      "id",
+      "sales_order_id",
+      "product_unit_id",
+      "base_qty_per_unit_snapshot",
+      "input_qty",
+      "base_qty",
+      "price_per_input_unit"
+    ],
+    "purchase_orders": [
+      "id",
+      "po_code",
+      "supplier_id",
+      "created_by",
+      "approved_by",
+      "status",
+      "created_at",
+      "sent_at",
+      "closed_at",
+      "reason",
+      "review_note",
+      "approved_at"
+    ],
+    "purchase_order_items": [
+      "id",
+      "purchase_order_id",
+      "product_unit_id",
+      "base_qty_per_unit_snapshot",
+      "input_qty",
+      "ordered_base_qty"
+    ],
+    "goods_receipts": [
+      "id",
+      "receipt_code",
+      "purchase_order_id",
+      "received_by",
+      "received_at",
+      "note",
+      "idempotency_key"
+    ],
+    "goods_receipt_items": [
+      "id",
+      "goods_receipt_id",
+      "po_item_id",
+      "received_unit_id",
+      "base_qty_per_unit_snapshot",
+      "input_qty",
+      "received_base_qty"
+    ],
+    "invoices": [
+      "id",
+      "invoice_code",
+      "sales_order_id",
+      "status",
+      "total_amount",
+      "issued_at",
+      "voided_at"
+    ],
+    "shipments": [
+      "id",
+      "shipment_code",
+      "sales_order_id",
+      "dispatched_by",
+      "carrier_method",
+      "tracking_code",
+      "dispatched_at"
+    ],
+    "shipment_items": [
+      "id",
+      "shipment_id",
+      "sales_order_item_id",
+      "shipped_base_qty"
+    ],
+    "damage_records": [
+      "id",
+      "damage_code",
+      "product_id",
+      "reported_by",
+      "approved_by",
+      "qty_base",
+      "reason",
+      "status",
+      "idempotency_key",
+      "created_at",
+      "resolved_at",
+      "resolution_note"
+    ],
+    "sales_returns": [
+      "id",
+      "return_code",
+      "shipment_id",
+      "processed_by",
+      "status",
+      "note",
+      "idempotency_key",
+      "created_at",
+      "damaged_written_off_by",
+      "damaged_written_off_at",
+      "damaged_write_off_note"
+    ],
+    "sales_return_items": [
+      "id",
+      "sales_return_id",
+      "shipment_item_id",
+      "sellable_base_qty",
+      "damaged_base_qty",
+      "reason"
+    ],
+    "inventory_balances": [
+      "product_id",
+      "on_hand_qty",
+      "reserved_qty",
+      "quarantine_qty",
+      "returned_damaged_qty",
+      "updated_at"
+    ],
+    "stock_movements": [
+      "id",
+      "product_id",
+      "movement_type",
+      "qty_delta",
+      "balance_bucket",
+      "ref_type",
+      "sales_order_item_id",
+      "ref_id",
+      "created_by",
+      "created_at"
+    ],
+    "demo_seed_versions": [
+      "version",
+      "applied_at"
+    ]
+  },
+  "rowCounts": {
+    "users": 3,
+    "customers": 4,
+    "suppliers": 3,
+    "products": 12,
+    "product_units": 25,
+    "sales_orders": 38,
+    "sales_order_items": 38,
+    "purchase_orders": 12,
+    "purchase_order_items": 26,
+    "goods_receipts": 10,
+    "goods_receipt_items": 25,
+    "invoices": 32,
+    "shipments": 26,
+    "shipment_items": 26,
+    "damage_records": 3,
+    "sales_returns": 4,
+    "sales_return_items": 4,
+    "inventory_balances": 12,
+    "stock_movements": 126,
+    "demo_seed_versions": 1
+  },
+  "pendingPoManifest": [
+    {
+      "id": "1190ea60-c952-4a16-bfee-d8b72354ae98",
+      "po_code": "PO-0009"
+    },
+    {
+      "id": "4e483a54-336e-4e6b-a323-6187539d9992",
+      "po_code": "PO-0010"
+    }
+  ],
+  "sequences": {
+    "sales_order_code_seq": {
+      "last_value": 38,
+      "is_called": true,
+      "next_val": 39
+    },
+    "invoice_code_seq": {
+      "last_value": 32,
+      "is_called": true,
+      "next_val": 33
+    },
+    "shipment_code_seq": {
+      "last_value": 26,
+      "is_called": true,
+      "next_val": 27
+    },
+    "purchase_order_code_seq": {
+      "last_value": 12,
+      "is_called": true,
+      "next_val": 13
+    },
+    "goods_receipt_code_seq": {
+      "last_value": 10,
+      "is_called": true,
+      "next_val": 11
+    },
+    "damage_record_code_seq": {
+      "last_value": 3,
+      "is_called": true,
+      "next_val": 4
+    },
+    "sales_return_code_seq": {
+      "last_value": 4,
+      "is_called": true,
+      "next_val": 5
+    }
+  },
+  "demoSeedVersions": [
+    {
+      "version": "demo-12w-catalog12-v2",
+      "applied_at": "2026-12-09T17:17:42.110Z"
+    }
+  ],
+  "tables": {
+    "users": [
+      {
+        "id": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "full_name": "Lê Hùng Kho",
+        "email": "warehouse.demo@oms.example",
+        "role": "WAREHOUSE"
+      },
+      {
+        "id": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "full_name": "Trần Lan Sales",
+        "email": "sales.demo@oms.example",
+        "role": "SALES"
+      },
+      {
+        "id": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "full_name": "Nguyễn Minh Quản Lý",
+        "email": "manager.demo@oms.example",
+        "role": "MANAGER"
+      }
+    ],
+    "customers": [
+      {
+        "id": "0608fe84-54ab-49dc-9e8a-1b2d0da79c8a",
+        "name": "Nhà phân phối Sỉ LNS Sài Gòn",
+        "phone": "0901000002",
+        "default_ship_to": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "default_bill_to": "88 Nguyễn Văn Linh, Quận 7, TP.HCM"
+      },
+      {
+        "id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "name": "Đại lý Sỉ Thực phẩm LNS Miền Trung",
+        "phone": "0901000001",
+        "default_ship_to": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "default_bill_to": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình"
+      },
+      {
+        "id": "7c3abc36-5491-41f5-9f59-955f56913f7a",
+        "name": "Khách sàn TikTok Shop LNS",
+        "phone": "0902000002",
+        "default_ship_to": "Kho giao vận Cầu Giấy, Hà Nội",
+        "default_bill_to": "Sàn TMĐT TikTok Shop · LNS Official"
+      },
+      {
+        "id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "name": "Khách sàn Shopee LNS",
+        "phone": "0902000001",
+        "default_ship_to": "Kho giao vận Quận 7, TP.HCM",
+        "default_bill_to": "Sàn TMĐT Shopee · LNS Official"
+      }
+    ],
+    "suppliers": [
+      {
+        "id": "bce26b3e-c4d9-414c-ae20-b1343c169c50",
+        "name": "Công ty Phân phối Thực phẩm Meizan & Nam Dương",
+        "contact_info": "ncc.meizan-namduong@demo.example"
+      },
+      {
+        "id": "bcf48c82-7b26-4f7d-92b9-7642c602aa2b",
+        "name": "Công ty Nhập khẩu Jayon Tree & Hoàng Linh Biotech",
+        "contact_info": "ncc.jayontree-hoanglinh@demo.example"
+      },
+      {
+        "id": "fba5e77e-5d86-4052-8844-f535a7dd0483",
+        "name": "Nhà phân phối Đồ uống Color Man & Hillway",
+        "contact_info": "ncc.colorman-hillway@demo.example"
+      }
+    ],
+    "products": [
+      {
+        "id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "sku": "LNS217",
+        "name": "Nước mát Sài Gòn 320ml",
+        "brand": "COLOR MAN",
+        "base_unit": "UNIT",
+        "reorder_point": 24,
+        "is_active": true
+      },
+      {
+        "id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "sku": "LNS_F2003",
+        "name": "Trà cốm gừng đông trùng hạ thảo (20 stick)",
+        "brand": "HOANG LINH BIOTECH",
+        "base_unit": "UNIT",
+        "reorder_point": 15,
+        "is_active": true
+      },
+      {
+        "id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "sku": "LNS233",
+        "name": "Trà sữa trân châu tươi Hillway 70g",
+        "brand": "HILLWAY",
+        "base_unit": "UNIT",
+        "reorder_point": 24,
+        "is_active": true
+      },
+      {
+        "id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "sku": "LNS274",
+        "name": "Bột chiên giòn Meizan 1 kg",
+        "brand": "MEIZAN",
+        "base_unit": "PACK",
+        "reorder_point": 12,
+        "is_active": true
+      },
+      {
+        "id": "81c19d8f-d509-4c74-8357-d384250a665e",
+        "sku": "LNS_F2014",
+        "name": "Hồng sâm linh chi táo đỏ Hàn Quốc 5 Mini Box (30 sticks)",
+        "brand": "JAYON TREE",
+        "base_unit": "UNIT",
+        "reorder_point": 5,
+        "is_active": true
+      },
+      {
+        "id": "8bbd6b87-ff8a-4723-b627-bb4a6b76b416",
+        "sku": "LNS_F2015",
+        "name": "Hồng sâm linh chi táo đỏ Hàn Quốc 2 Mini Box (12 sticks)",
+        "brand": "JAYON TREE",
+        "base_unit": "UNIT",
+        "reorder_point": 5,
+        "is_active": false
+      },
+      {
+        "id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "sku": "LNS259",
+        "name": "Nui thẳng cao cấp Meizan 400g",
+        "brand": "MEIZAN",
+        "base_unit": "PACK",
+        "reorder_point": 18,
+        "is_active": true
+      },
+      {
+        "id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "sku": "LNS246",
+        "name": "Tương ớt Nam Dương Sriracha 830g (29.27 oz)",
+        "brand": "NAM DUONG",
+        "base_unit": "BOTTLE",
+        "reorder_point": 18,
+        "is_active": true
+      },
+      {
+        "id": "cbcc47df-1bd0-40b6-9e5c-92203757a3a4",
+        "sku": "LNS269",
+        "name": "Thạch collagen táo đỏ (15 gói)",
+        "brand": "JAYON TREE",
+        "base_unit": "UNIT",
+        "reorder_point": 12,
+        "is_active": true
+      },
+      {
+        "id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "sku": "LNS264",
+        "name": "Mì trứng cao cấp sợi nhỏ Meizan 500g",
+        "brand": "MEIZAN",
+        "base_unit": "PACK",
+        "reorder_point": 15,
+        "is_active": true
+      },
+      {
+        "id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "sku": "LNS260",
+        "name": "Bún tươi Meizan 300g",
+        "brand": "MEIZAN",
+        "base_unit": "PACK",
+        "reorder_point": 24,
+        "is_active": true
+      },
+      {
+        "id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "sku": "LNS247",
+        "name": "Tương ớt Nam Dương Sriracha 480g (16.93 oz)",
+        "brand": "NAM DUONG",
+        "base_unit": "BOTTLE",
+        "reorder_point": 15,
+        "is_active": true
+      }
+    ],
+    "product_units": [
+      {
+        "id": "0b89b056-be49-41b9-b703-5df952fa4261",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "unit_name": "Thùng 24 lon",
+        "base_qty_per_unit": 24,
+        "catalogue_price": "600000.00"
+      },
+      {
+        "id": "1faaa052-dca9-4ca4-b988-54f687bf0862",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "unit_name": "Lốc 6 lon",
+        "base_qty_per_unit": 6,
+        "catalogue_price": "150000.00"
+      },
+      {
+        "id": "2739aff3-b7af-4ce6-9581-b2f2fa910c77",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "unit_name": "Gói",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "54750.00"
+      },
+      {
+        "id": "27f71b40-851a-4f63-a557-7ad272404178",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "unit_name": "Thùng 24 gói",
+        "base_qty_per_unit": 24,
+        "catalogue_price": "1314000.00"
+      },
+      {
+        "id": "308f4566-0db7-45ba-b5d0-6a58bb6d9b7d",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "unit_name": "Thùng 10 gói",
+        "base_qty_per_unit": 10,
+        "catalogue_price": "922500.00"
+      },
+      {
+        "id": "48c6d789-9783-4751-8f83-d77c6d71318b",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "unit_name": "Gói",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "92250.00"
+      },
+      {
+        "id": "4c5795d7-7805-4cee-96ec-1184480c9f10",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "unit_name": "Thùng 12 chai",
+        "base_qty_per_unit": 12,
+        "catalogue_price": "1197000.00"
+      },
+      {
+        "id": "57a80a76-24b2-425e-972c-71cb501a6baa",
+        "product_id": "81c19d8f-d509-4c74-8357-d384250a665e",
+        "unit_name": "Thùng 10 hộp",
+        "base_qty_per_unit": 10,
+        "catalogue_price": "6322500.00"
+      },
+      {
+        "id": "57e4db66-c91d-45c0-863c-d95a2f2ea2a8",
+        "product_id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "unit_name": "Hộp 20 stick",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "142250.00"
+      },
+      {
+        "id": "5cc66f4b-913c-4896-9be2-25877c1ff6d6",
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "unit_name": "Ly 70g",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "42250.00"
+      },
+      {
+        "id": "6148c96f-f8dc-48f5-8b7e-8708f5ee1283",
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "unit_name": "Thùng 12 gói",
+        "base_qty_per_unit": 12,
+        "catalogue_price": "897000.00"
+      },
+      {
+        "id": "6f0f1c31-e0d6-4498-b49c-3f7b7113adf4",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "unit_name": "Thùng 12 chai",
+        "base_qty_per_unit": 12,
+        "catalogue_price": "747000.00"
+      },
+      {
+        "id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "unit_name": "Thùng 12 gói",
+        "base_qty_per_unit": 12,
+        "catalogue_price": "897000.00"
+      },
+      {
+        "id": "78d6396c-3dd4-40d3-88d0-a393595ed89d",
+        "product_id": "81c19d8f-d509-4c74-8357-d384250a665e",
+        "unit_name": "Hộp 30 stick",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "632250.00"
+      },
+      {
+        "id": "8827c8ce-8053-4a8f-bea2-0a7c471afe1b",
+        "product_id": "8bbd6b87-ff8a-4723-b627-bb4a6b76b416",
+        "unit_name": "Hộp 12 stick",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "292250.00"
+      },
+      {
+        "id": "968631e5-7a38-4d24-b27d-c7cae8d126c2",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "unit_name": "Gói",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "74750.00"
+      },
+      {
+        "id": "98b0cd29-eec5-4aa9-a5d5-749b9be27ebd",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "unit_name": "Chai",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "99750.00"
+      },
+      {
+        "id": "a3dec16b-0c12-464d-b014-ca46fc10db91",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "unit_name": "Lon 320ml",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "25000.00"
+      },
+      {
+        "id": "a4bd7429-47e8-4c2f-b146-f87cbcef272b",
+        "product_id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "unit_name": "Thùng 35 hộp",
+        "base_qty_per_unit": 35,
+        "catalogue_price": "4978750.00"
+      },
+      {
+        "id": "aff52e15-2b9b-4790-859b-a6813fe10768",
+        "product_id": "cbcc47df-1bd0-40b6-9e5c-92203757a3a4",
+        "unit_name": "Hộp 15 stick",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "237250.00"
+      },
+      {
+        "id": "bd397c39-0c5b-4fe2-864d-da0373419c82",
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "unit_name": "Gói",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "74750.00"
+      },
+      {
+        "id": "d897741d-4e6b-4e5a-9aeb-390c54bbe459",
+        "product_id": "cbcc47df-1bd0-40b6-9e5c-92203757a3a4",
+        "unit_name": "Thùng 30 hộp",
+        "base_qty_per_unit": 30,
+        "catalogue_price": "7117500.00"
+      },
+      {
+        "id": "dbba2c43-5414-4570-a4b1-23122d4bcaaf",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "unit_name": "Chai",
+        "base_qty_per_unit": 1,
+        "catalogue_price": "62250.00"
+      },
+      {
+        "id": "e24b712d-f9e8-4a60-8854-daf492f95048",
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "unit_name": "Thùng 48 ly",
+        "base_qty_per_unit": 48,
+        "catalogue_price": "2028000.00"
+      },
+      {
+        "id": "f1e09075-85ec-4607-b012-5ef424739823",
+        "product_id": "8bbd6b87-ff8a-4723-b627-bb4a6b76b416",
+        "unit_name": "Thùng 10 hộp",
+        "base_qty_per_unit": 10,
+        "catalogue_price": "2922500.00"
+      }
+    ],
+    "sales_orders": [
+      {
+        "id": "00bb1f34-8dec-484a-910c-2546b23080ee",
+        "order_code": "SO-0029",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "PACKING",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "971750.00",
+        "created_at": "2026-12-08T01:40:00.000Z",
+        "confirmed_at": "2026-12-08T02:00:00.000Z"
+      },
+      {
+        "id": "0d56476d-5556-40c7-9e9c-d55cd0948774",
+        "order_code": "SO-0027",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "CANCELLED",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "498750.00",
+        "created_at": "2026-11-30T11:00:00.000Z",
+        "confirmed_at": "2026-11-30T15:15:00.000Z"
+      },
+      {
+        "id": "12be7fe8-cfc3-4a32-b32d-592504b50fef",
+        "order_code": "SO-0016",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "TT-W8-02",
+        "customer_id": "7c3abc36-5491-41f5-9f59-955f56913f7a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Cầu Giấy, Hà Nội",
+        "bill_to_address": "Sàn TMĐT TikTok Shop · LNS Official",
+        "total_amount": "547500.00",
+        "created_at": "2026-11-12T05:10:00.000Z",
+        "confirmed_at": "2026-11-12T05:25:00.000Z"
+      },
+      {
+        "id": "1c4aff66-788a-4747-b32c-25eb2e009314",
+        "order_code": "SO-0002",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "0608fe84-54ab-49dc-9e8a-1b2d0da79c8a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "bill_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "total_amount": "300000.00",
+        "created_at": "2026-09-22T03:00:00.000Z",
+        "confirmed_at": "2026-09-22T03:20:00.000Z"
+      },
+      {
+        "id": "1fea81c3-a995-4431-94e7-14721c796f99",
+        "order_code": "SO-0019",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "0608fe84-54ab-49dc-9e8a-1b2d0da79c8a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "CANCELLED",
+        "ship_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "bill_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "total_amount": "253500.00",
+        "created_at": "2026-11-18T04:00:00.000Z",
+        "confirmed_at": null
+      },
+      {
+        "id": "27c63997-8113-4c3d-beb6-ae886aeaaea3",
+        "order_code": "SO-0010",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "1422500.00",
+        "created_at": "2026-10-28T03:00:00.000Z",
+        "confirmed_at": "2026-10-28T03:15:00.000Z"
+      },
+      {
+        "id": "2edf23f2-ebc2-46b3-bf9e-f4b4f4e57209",
+        "order_code": "SO-0008",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W5-SHORT",
+        "customer_id": "7c3abc36-5491-41f5-9f59-955f56913f7a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Cầu Giấy, Hà Nội",
+        "bill_to_address": "Sàn TMĐT TikTok Shop · LNS Official",
+        "total_amount": "1533000.00",
+        "created_at": "2026-10-19T02:10:00.000Z",
+        "confirmed_at": "2026-10-21T08:30:00.000Z"
+      },
+      {
+        "id": "30eecfe9-609d-424c-ad10-8709dbc5eb6a",
+        "order_code": "SO-0007",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W3-02",
+        "customer_id": "7c3abc36-5491-41f5-9f59-955f56913f7a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Cầu Giấy, Hà Nội",
+        "bill_to_address": "Sàn TMĐT TikTok Shop · LNS Official",
+        "total_amount": "747500.00",
+        "created_at": "2026-10-07T03:30:00.000Z",
+        "confirmed_at": "2026-10-07T03:45:00.000Z"
+      },
+      {
+        "id": "32284751-bf86-404c-83c2-037c90bbbf1d",
+        "order_code": "SO-0034",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "DRAFT",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "299250.00",
+        "created_at": "2026-12-08T04:00:00.000Z",
+        "confirmed_at": null
+      },
+      {
+        "id": "3d4b93d0-35b3-43b5-ad6b-b4f50c06583a",
+        "order_code": "SO-0035",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "TT-DRAFT-2",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "DRAFT",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "299000.00",
+        "created_at": "2026-12-08T05:00:00.000Z",
+        "confirmed_at": null
+      },
+      {
+        "id": "3f5c02ce-1e8e-4561-b5a2-77ef4987a983",
+        "order_code": "SO-0024",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "0608fe84-54ab-49dc-9e8a-1b2d0da79c8a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "bill_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "total_amount": "922500.00",
+        "created_at": "2026-11-25T05:30:00.000Z",
+        "confirmed_at": "2026-11-25T05:45:00.000Z"
+      },
+      {
+        "id": "44b1e613-5351-4695-9667-6f3ee197f6c5",
+        "order_code": "SO-0032",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-TODAY-01",
+        "customer_id": "7c3abc36-5491-41f5-9f59-955f56913f7a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "CONFIRMED",
+        "ship_to_address": "Kho giao vận Cầu Giấy, Hà Nội",
+        "bill_to_address": "Sàn TMĐT TikTok Shop · LNS Official",
+        "total_amount": "598000.00",
+        "created_at": "2026-12-09T02:10:00.000Z",
+        "confirmed_at": "2026-12-09T02:20:00.000Z"
+      },
+      {
+        "id": "4ee76c12-de7a-43f8-9d84-b74e4214413a",
+        "order_code": "SO-0033",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "PACKING",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "498750.00",
+        "created_at": "2026-12-09T02:45:00.000Z",
+        "confirmed_at": "2026-12-09T02:50:00.000Z"
+      },
+      {
+        "id": "5228b4f5-dfb0-40a0-b460-1d6637866fb0",
+        "order_code": "SO-0013",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "1197000.00",
+        "created_at": "2026-11-10T02:10:00.000Z",
+        "confirmed_at": "2026-11-10T02:25:00.000Z"
+      },
+      {
+        "id": "5387f666-862d-480c-8a87-e7e21de52e2f",
+        "order_code": "SO-0036",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "0608fe84-54ab-49dc-9e8a-1b2d0da79c8a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "DRAFT",
+        "ship_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "bill_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "total_amount": "1186250.00",
+        "created_at": "2026-12-08T06:00:00.000Z",
+        "confirmed_at": null
+      },
+      {
+        "id": "5f052373-8936-46de-8fec-29737edf78a5",
+        "order_code": "SO-0020",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W9-VOID",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "CANCELLED",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "311250.00",
+        "created_at": "2026-11-19T02:00:00.000Z",
+        "confirmed_at": "2026-11-19T02:20:00.000Z"
+      },
+      {
+        "id": "69b2658b-1379-4ff5-9dd3-cc9d6bf6c0b6",
+        "order_code": "SO-0009",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "507000.00",
+        "created_at": "2026-10-23T02:30:00.000Z",
+        "confirmed_at": "2026-10-23T02:50:00.000Z"
+      },
+      {
+        "id": "6f62fa53-b4ef-4c6f-9851-b98e32d0b329",
+        "order_code": "SO-0030",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W12-LOW",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "1618500.00",
+        "created_at": "2026-12-08T03:00:00.000Z",
+        "confirmed_at": "2026-12-08T03:15:00.000Z"
+      },
+      {
+        "id": "736ad489-447a-49d9-be69-868f3d8b93b4",
+        "order_code": "SO-0004",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "TT-W1-02",
+        "customer_id": "7c3abc36-5491-41f5-9f59-955f56913f7a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Cầu Giấy, Hà Nội",
+        "bill_to_address": "Sàn TMĐT TikTok Shop · LNS Official",
+        "total_amount": "598000.00",
+        "created_at": "2026-09-23T07:00:00.000Z",
+        "confirmed_at": "2026-09-23T07:20:00.000Z"
+      },
+      {
+        "id": "7b2c0f7f-c2a1-4ca5-a2ae-4787f8d2ad74",
+        "order_code": "SO-0028",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W11-RET",
+        "customer_id": "7c3abc36-5491-41f5-9f59-955f56913f7a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "RETURNED",
+        "ship_to_address": "Kho giao vận Cầu Giấy, Hà Nội",
+        "bill_to_address": "Sàn TMĐT TikTok Shop · LNS Official",
+        "total_amount": "328500.00",
+        "created_at": "2026-12-03T02:30:00.000Z",
+        "confirmed_at": "2026-12-03T02:50:00.000Z"
+      },
+      {
+        "id": "7ec898ad-5147-491b-b759-d03c7f36bf77",
+        "order_code": "SO-0017",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W8-03",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "1898000.00",
+        "created_at": "2026-11-13T06:10:00.000Z",
+        "confirmed_at": "2026-11-13T06:25:00.000Z"
+      },
+      {
+        "id": "83559e62-375a-4396-871e-938ce408d712",
+        "order_code": "SO-0037",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-SHORT-LIVE-1",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "DRAFT",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "1245000.00",
+        "created_at": "2026-12-08T09:10:00.000Z",
+        "confirmed_at": null
+      },
+      {
+        "id": "863b438a-82db-4c3f-8bcc-2763de2ad75a",
+        "order_code": "SO-0014",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W8-01",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "897000.00",
+        "created_at": "2026-11-10T03:10:00.000Z",
+        "confirmed_at": "2026-11-10T03:25:00.000Z"
+      },
+      {
+        "id": "894369b3-75d5-46f9-9537-aad9b5a7069b",
+        "order_code": "SO-0003",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W1-01",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "1753500.00",
+        "created_at": "2026-09-23T04:20:00.000Z",
+        "confirmed_at": "2026-09-23T04:30:00.000Z"
+      },
+      {
+        "id": "8e5253f0-e09d-4360-b706-00b63f63c4fb",
+        "order_code": "SO-0018",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "0608fe84-54ab-49dc-9e8a-1b2d0da79c8a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "bill_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "total_amount": "747500.00",
+        "created_at": "2026-11-13T07:10:00.000Z",
+        "confirmed_at": "2026-11-13T07:25:00.000Z"
+      },
+      {
+        "id": "91c0c938-a5ac-4f2d-9811-acda15461a66",
+        "order_code": "SO-0022",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W10-01",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "RETURNED",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "997500.00",
+        "created_at": "2026-11-24T03:30:00.000Z",
+        "confirmed_at": "2026-11-24T03:45:00.000Z"
+      },
+      {
+        "id": "9443fe49-6cb9-4197-9383-bbd21fbc6c0f",
+        "order_code": "SO-0012",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W7-02",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "1121250.00",
+        "created_at": "2026-11-06T07:15:00.000Z",
+        "confirmed_at": "2026-11-06T07:30:00.000Z"
+      },
+      {
+        "id": "9504ad98-4b63-4fa9-aec3-a68db57a3aaa",
+        "order_code": "SO-0025",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W10-03",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "760500.00",
+        "created_at": "2026-11-26T02:30:00.000Z",
+        "confirmed_at": "2026-11-26T02:45:00.000Z"
+      },
+      {
+        "id": "9e63e50f-d81d-4c92-9643-2d0a061f74b8",
+        "order_code": "SO-0031",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "0608fe84-54ab-49dc-9e8a-1b2d0da79c8a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "CONFIRMED",
+        "ship_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "bill_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "total_amount": "598500.00",
+        "created_at": "2026-12-09T01:15:00.000Z",
+        "confirmed_at": "2026-12-09T01:25:00.000Z"
+      },
+      {
+        "id": "a015221d-4f23-4c06-b5a0-2c37da6ece63",
+        "order_code": "SO-0001",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "997500.00",
+        "created_at": "2026-09-21T02:15:00.000Z",
+        "confirmed_at": "2026-09-21T02:40:00.000Z"
+      },
+      {
+        "id": "a01c3d9f-83e3-4953-a9b0-0d3602b4bd23",
+        "order_code": "SO-0005",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "0608fe84-54ab-49dc-9e8a-1b2d0da79c8a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "bill_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "total_amount": "373500.00",
+        "created_at": "2026-09-29T03:15:00.000Z",
+        "confirmed_at": "2026-09-29T03:30:00.000Z"
+      },
+      {
+        "id": "ac55fe56-89bd-4f5c-bc31-36ebc63a5807",
+        "order_code": "SO-0023",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "TT-W10-02",
+        "customer_id": "7c3abc36-5491-41f5-9f59-955f56913f7a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "Kho giao vận Cầu Giấy, Hà Nội",
+        "bill_to_address": "Sàn TMĐT TikTok Shop · LNS Official",
+        "total_amount": "498000.00",
+        "created_at": "2026-11-25T04:30:00.000Z",
+        "confirmed_at": "2026-11-25T04:45:00.000Z"
+      },
+      {
+        "id": "add5c21f-91e6-4bcd-97bb-7536f35ee354",
+        "order_code": "SO-0026",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "1707000.00",
+        "created_at": "2026-11-27T03:30:00.000Z",
+        "confirmed_at": "2026-11-27T03:45:00.000Z"
+      },
+      {
+        "id": "c952f8db-b62d-48c7-b670-754f15f87d70",
+        "order_code": "SO-0011",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "1197000.00",
+        "created_at": "2026-11-04T02:00:00.000Z",
+        "confirmed_at": "2026-11-04T02:20:00.000Z"
+      },
+      {
+        "id": "cceca6e7-e540-4db2-84ff-264d0351e90c",
+        "order_code": "SO-0021",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "386cb594-9de1-4d3f-bad0-100ec9e1dea2",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "RETURNED",
+        "ship_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "bill_to_address": "12 Trần Hưng Đạo, Đồng Hới, Quảng Bình",
+        "total_amount": "1046500.00",
+        "created_at": "2026-11-23T02:30:00.000Z",
+        "confirmed_at": "2026-11-23T02:45:00.000Z"
+      },
+      {
+        "id": "f17f6dc2-99c7-4eb2-830f-c5483b2f6617",
+        "order_code": "SO-0015",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "0608fe84-54ab-49dc-9e8a-1b2d0da79c8a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "COMPLETED",
+        "ship_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "bill_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "total_amount": "600000.00",
+        "created_at": "2026-11-11T04:10:00.000Z",
+        "confirmed_at": "2026-11-11T04:25:00.000Z"
+      },
+      {
+        "id": "f8d47b50-9dc8-48c8-bbcc-aecfdadd31a9",
+        "order_code": "SO-0038",
+        "channel": "WHOLESALE",
+        "external_order_ref": null,
+        "customer_id": "0608fe84-54ab-49dc-9e8a-1b2d0da79c8a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "DRAFT",
+        "ship_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "bill_to_address": "88 Nguyễn Văn Linh, Quận 7, TP.HCM",
+        "total_amount": "1121250.00",
+        "created_at": "2026-12-08T09:30:00.000Z",
+        "confirmed_at": null
+      },
+      {
+        "id": "fc2764e3-bd94-438f-bbdb-81bdeb0aca22",
+        "order_code": "SO-0006",
+        "channel": "ECOMMERCE",
+        "external_order_ref": "SP-W3-01",
+        "customer_id": "d49871d0-415b-4000-9fe2-9d619655b71a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "status": "RETURNED",
+        "ship_to_address": "Kho giao vận Quận 7, TP.HCM",
+        "bill_to_address": "Sàn TMĐT Shopee · LNS Official",
+        "total_amount": "738000.00",
+        "created_at": "2026-10-05T02:00:00.000Z",
+        "confirmed_at": "2026-10-05T02:15:00.000Z"
+      }
+    ],
+    "sales_order_items": [
+      {
+        "id": "00bb57f9-8cd1-4e27-9156-98523e5cd288",
+        "sales_order_id": "4ee76c12-de7a-43f8-9d84-b74e4214413a",
+        "product_unit_id": "98b0cd29-eec5-4aa9-a5d5-749b9be27ebd",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 5,
+        "base_qty": 5,
+        "price_per_input_unit": "99750.00"
+      },
+      {
+        "id": "0988ca66-715a-4eab-8a9b-b477418d974b",
+        "sales_order_id": "7ec898ad-5147-491b-b759-d03c7f36bf77",
+        "product_unit_id": "aff52e15-2b9b-4790-859b-a6813fe10768",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 8,
+        "base_qty": 8,
+        "price_per_input_unit": "237250.00"
+      },
+      {
+        "id": "13795616-0a13-4d4f-b1f6-270006cb7dbc",
+        "sales_order_id": "7b2c0f7f-c2a1-4ca5-a2ae-4787f8d2ad74",
+        "product_unit_id": "2739aff3-b7af-4ce6-9581-b2f2fa910c77",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 6,
+        "base_qty": 6,
+        "price_per_input_unit": "54750.00"
+      },
+      {
+        "id": "16b14d0e-7439-41f2-aa5e-4fc8d2bd78ae",
+        "sales_order_id": "736ad489-447a-49d9-be69-868f3d8b93b4",
+        "product_unit_id": "968631e5-7a38-4d24-b27d-c7cae8d126c2",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 8,
+        "base_qty": 8,
+        "price_per_input_unit": "74750.00"
+      },
+      {
+        "id": "28368352-e56e-48c3-90dc-203097fe580e",
+        "sales_order_id": "5387f666-862d-480c-8a87-e7e21de52e2f",
+        "product_unit_id": "aff52e15-2b9b-4790-859b-a6813fe10768",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 5,
+        "base_qty": 5,
+        "price_per_input_unit": "237250.00"
+      },
+      {
+        "id": "2ff60174-84e7-4ec8-985c-ab4b7b65f2ec",
+        "sales_order_id": "add5c21f-91e6-4bcd-97bb-7536f35ee354",
+        "product_unit_id": "57e4db66-c91d-45c0-863c-d95a2f2ea2a8",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 12,
+        "base_qty": 12,
+        "price_per_input_unit": "142250.00"
+      },
+      {
+        "id": "44aef821-3a9e-478c-b40a-51a3ffd566ed",
+        "sales_order_id": "c952f8db-b62d-48c7-b670-754f15f87d70",
+        "product_unit_id": "4c5795d7-7805-4cee-96ec-1184480c9f10",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 1,
+        "base_qty": 12,
+        "price_per_input_unit": "1197000.00"
+      },
+      {
+        "id": "46a52f12-b383-4dc2-ae88-d26b04f803d1",
+        "sales_order_id": "3d4b93d0-35b3-43b5-ad6b-b4f50c06583a",
+        "product_unit_id": "968631e5-7a38-4d24-b27d-c7cae8d126c2",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 4,
+        "base_qty": 4,
+        "price_per_input_unit": "74750.00"
+      },
+      {
+        "id": "46c7903c-6c45-450e-9c34-0c3d9bbfe3f8",
+        "sales_order_id": "1fea81c3-a995-4431-94e7-14721c796f99",
+        "product_unit_id": "5cc66f4b-913c-4896-9be2-25877c1ff6d6",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 6,
+        "base_qty": 6,
+        "price_per_input_unit": "42250.00"
+      },
+      {
+        "id": "4d18e01b-6f0d-4e46-b8e8-c08d145af3a0",
+        "sales_order_id": "27c63997-8113-4c3d-beb6-ae886aeaaea3",
+        "product_unit_id": "57e4db66-c91d-45c0-863c-d95a2f2ea2a8",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 10,
+        "base_qty": 10,
+        "price_per_input_unit": "142250.00"
+      },
+      {
+        "id": "548f5d3f-afbd-420a-807b-4a4f76fbce8e",
+        "sales_order_id": "44b1e613-5351-4695-9667-6f3ee197f6c5",
+        "product_unit_id": "968631e5-7a38-4d24-b27d-c7cae8d126c2",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 8,
+        "base_qty": 8,
+        "price_per_input_unit": "74750.00"
+      },
+      {
+        "id": "6193ab5f-3823-4667-b656-7338798baed5",
+        "sales_order_id": "9e63e50f-d81d-4c92-9643-2d0a061f74b8",
+        "product_unit_id": "98b0cd29-eec5-4aa9-a5d5-749b9be27ebd",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 6,
+        "base_qty": 6,
+        "price_per_input_unit": "99750.00"
+      },
+      {
+        "id": "6d228c60-3d51-4400-82b4-60fc5ee51c2d",
+        "sales_order_id": "5228b4f5-dfb0-40a0-b460-1d6637866fb0",
+        "product_unit_id": "98b0cd29-eec5-4aa9-a5d5-749b9be27ebd",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 12,
+        "base_qty": 12,
+        "price_per_input_unit": "99750.00"
+      },
+      {
+        "id": "6e437136-8be9-4f24-9693-0f8bc3259ddd",
+        "sales_order_id": "9443fe49-6cb9-4197-9383-bbd21fbc6c0f",
+        "product_unit_id": "968631e5-7a38-4d24-b27d-c7cae8d126c2",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 15,
+        "base_qty": 15,
+        "price_per_input_unit": "74750.00"
+      },
+      {
+        "id": "709f579c-d457-497d-8ff9-ee78cb030591",
+        "sales_order_id": "00bb1f34-8dec-484a-910c-2546b23080ee",
+        "product_unit_id": "bd397c39-0c5b-4fe2-864d-da0373419c82",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 13,
+        "base_qty": 13,
+        "price_per_input_unit": "74750.00"
+      },
+      {
+        "id": "70d1b92f-3a6f-4366-8af2-7e9dd3be5efc",
+        "sales_order_id": "fc2764e3-bd94-438f-bbdb-81bdeb0aca22",
+        "product_unit_id": "48c6d789-9783-4751-8f83-d77c6d71318b",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 8,
+        "base_qty": 8,
+        "price_per_input_unit": "92250.00"
+      },
+      {
+        "id": "7447d889-9381-4eef-901d-a177212a961c",
+        "sales_order_id": "cceca6e7-e540-4db2-84ff-264d0351e90c",
+        "product_unit_id": "968631e5-7a38-4d24-b27d-c7cae8d126c2",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 14,
+        "base_qty": 14,
+        "price_per_input_unit": "74750.00"
+      },
+      {
+        "id": "7b574a5f-8c01-4118-9dd3-cb4e84212348",
+        "sales_order_id": "30eecfe9-609d-424c-ad10-8709dbc5eb6a",
+        "product_unit_id": "968631e5-7a38-4d24-b27d-c7cae8d126c2",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 10,
+        "base_qty": 10,
+        "price_per_input_unit": "74750.00"
+      },
+      {
+        "id": "7e4d2fe6-510f-4ea8-99a0-fb450ed4cb61",
+        "sales_order_id": "8e5253f0-e09d-4360-b706-00b63f63c4fb",
+        "product_unit_id": "bd397c39-0c5b-4fe2-864d-da0373419c82",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 10,
+        "base_qty": 10,
+        "price_per_input_unit": "74750.00"
+      },
+      {
+        "id": "7fd6e047-be44-4928-b0ab-8467400293c9",
+        "sales_order_id": "3f5c02ce-1e8e-4561-b5a2-77ef4987a983",
+        "product_unit_id": "308f4566-0db7-45ba-b5d0-6a58bb6d9b7d",
+        "base_qty_per_unit_snapshot": 10,
+        "input_qty": 1,
+        "base_qty": 10,
+        "price_per_input_unit": "922500.00"
+      },
+      {
+        "id": "85bac93d-680b-4f63-a8e8-a627cf24d9a6",
+        "sales_order_id": "12be7fe8-cfc3-4a32-b32d-592504b50fef",
+        "product_unit_id": "2739aff3-b7af-4ce6-9581-b2f2fa910c77",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 10,
+        "base_qty": 10,
+        "price_per_input_unit": "54750.00"
+      },
+      {
+        "id": "8915e89a-786a-4709-9147-3a0ddd8bc0e6",
+        "sales_order_id": "69b2658b-1379-4ff5-9dd3-cc9d6bf6c0b6",
+        "product_unit_id": "5cc66f4b-913c-4896-9be2-25877c1ff6d6",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 12,
+        "base_qty": 12,
+        "price_per_input_unit": "42250.00"
+      },
+      {
+        "id": "8ace801d-7279-4ce9-acd5-5bf91bb17832",
+        "sales_order_id": "a015221d-4f23-4c06-b5a0-2c37da6ece63",
+        "product_unit_id": "98b0cd29-eec5-4aa9-a5d5-749b9be27ebd",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 10,
+        "base_qty": 10,
+        "price_per_input_unit": "99750.00"
+      },
+      {
+        "id": "8f6854a2-5d36-49f8-82c7-87f98b7fbaca",
+        "sales_order_id": "ac55fe56-89bd-4f5c-bc31-36ebc63a5807",
+        "product_unit_id": "dbba2c43-5414-4570-a4b1-23122d4bcaaf",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 8,
+        "base_qty": 8,
+        "price_per_input_unit": "62250.00"
+      },
+      {
+        "id": "99d4ba4e-5d50-4caa-979b-b70846243e80",
+        "sales_order_id": "83559e62-375a-4396-871e-938ce408d712",
+        "product_unit_id": "dbba2c43-5414-4570-a4b1-23122d4bcaaf",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 20,
+        "base_qty": 20,
+        "price_per_input_unit": "62250.00"
+      },
+      {
+        "id": "9e6677c4-dbad-4689-8ea1-726dc425ad4f",
+        "sales_order_id": "f8d47b50-9dc8-48c8-bbcc-aecfdadd31a9",
+        "product_unit_id": "bd397c39-0c5b-4fe2-864d-da0373419c82",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 15,
+        "base_qty": 15,
+        "price_per_input_unit": "74750.00"
+      },
+      {
+        "id": "9e784c3a-7966-478d-a2b4-522e6d953a3e",
+        "sales_order_id": "32284751-bf86-404c-83c2-037c90bbbf1d",
+        "product_unit_id": "98b0cd29-eec5-4aa9-a5d5-749b9be27ebd",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 3,
+        "base_qty": 3,
+        "price_per_input_unit": "99750.00"
+      },
+      {
+        "id": "a066edaa-18b9-4620-8828-101a3baed934",
+        "sales_order_id": "2edf23f2-ebc2-46b3-bf9e-f4b4f4e57209",
+        "product_unit_id": "2739aff3-b7af-4ce6-9581-b2f2fa910c77",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 28,
+        "base_qty": 28,
+        "price_per_input_unit": "54750.00"
+      },
+      {
+        "id": "af759d69-172f-4df8-ab16-a09e85aad9b5",
+        "sales_order_id": "9504ad98-4b63-4fa9-aec3-a68db57a3aaa",
+        "product_unit_id": "5cc66f4b-913c-4896-9be2-25877c1ff6d6",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 18,
+        "base_qty": 18,
+        "price_per_input_unit": "42250.00"
+      },
+      {
+        "id": "b18405c2-cc50-4bad-8801-11eefbf422ef",
+        "sales_order_id": "0d56476d-5556-40c7-9e9c-d55cd0948774",
+        "product_unit_id": "98b0cd29-eec5-4aa9-a5d5-749b9be27ebd",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 5,
+        "base_qty": 5,
+        "price_per_input_unit": "99750.00"
+      },
+      {
+        "id": "b49da32e-d2d1-4909-b383-b84cb497d117",
+        "sales_order_id": "894369b3-75d5-46f9-9537-aad9b5a7069b",
+        "product_unit_id": "8827c8ce-8053-4a8f-bea2-0a7c471afe1b",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 6,
+        "base_qty": 6,
+        "price_per_input_unit": "292250.00"
+      },
+      {
+        "id": "b878dadc-71ae-468d-96ee-41153f6c3c23",
+        "sales_order_id": "91c0c938-a5ac-4f2d-9811-acda15461a66",
+        "product_unit_id": "98b0cd29-eec5-4aa9-a5d5-749b9be27ebd",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 10,
+        "base_qty": 10,
+        "price_per_input_unit": "99750.00"
+      },
+      {
+        "id": "bbde11ea-8257-4cda-b587-b0109ef51cbc",
+        "sales_order_id": "a01c3d9f-83e3-4953-a9b0-0d3602b4bd23",
+        "product_unit_id": "dbba2c43-5414-4570-a4b1-23122d4bcaaf",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 6,
+        "base_qty": 6,
+        "price_per_input_unit": "62250.00"
+      },
+      {
+        "id": "cd537b98-1657-4db8-875d-11504980d304",
+        "sales_order_id": "f17f6dc2-99c7-4eb2-830f-c5483b2f6617",
+        "product_unit_id": "0b89b056-be49-41b9-b703-5df952fa4261",
+        "base_qty_per_unit_snapshot": 24,
+        "input_qty": 1,
+        "base_qty": 24,
+        "price_per_input_unit": "600000.00"
+      },
+      {
+        "id": "d883329d-a769-405d-bbac-0969fdcaaf89",
+        "sales_order_id": "6f62fa53-b4ef-4c6f-9851-b98e32d0b329",
+        "product_unit_id": "dbba2c43-5414-4570-a4b1-23122d4bcaaf",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 26,
+        "base_qty": 26,
+        "price_per_input_unit": "62250.00"
+      },
+      {
+        "id": "d9066762-b775-48b9-bdff-b77e73e532cd",
+        "sales_order_id": "1c4aff66-788a-4747-b32c-25eb2e009314",
+        "product_unit_id": "1faaa052-dca9-4ca4-b988-54f687bf0862",
+        "base_qty_per_unit_snapshot": 6,
+        "input_qty": 2,
+        "base_qty": 12,
+        "price_per_input_unit": "150000.00"
+      },
+      {
+        "id": "e3115e91-a68d-4584-9487-b6c150311e17",
+        "sales_order_id": "5f052373-8936-46de-8fec-29737edf78a5",
+        "product_unit_id": "dbba2c43-5414-4570-a4b1-23122d4bcaaf",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 5,
+        "base_qty": 5,
+        "price_per_input_unit": "62250.00"
+      },
+      {
+        "id": "e72eac94-5adb-4b44-8e64-ef68c4116b54",
+        "sales_order_id": "863b438a-82db-4c3f-8bcc-2763de2ad75a",
+        "product_unit_id": "968631e5-7a38-4d24-b27d-c7cae8d126c2",
+        "base_qty_per_unit_snapshot": 1,
+        "input_qty": 12,
+        "base_qty": 12,
+        "price_per_input_unit": "74750.00"
+      }
+    ],
+    "purchase_orders": [
+      {
+        "id": "064f7912-800d-4a29-b2cf-aa24247d22e8",
+        "po_code": "PO-0001",
+        "supplier_id": "fba5e77e-5d86-4052-8844-f535a7dd0483",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "status": "CLOSED",
+        "created_at": "2026-09-11T01:15:00.000Z",
+        "sent_at": "2026-09-11T02:00:00.000Z",
+        "closed_at": "2026-09-11T06:30:00.000Z",
+        "reason": "Nhập tồn đầu kỳ theo thùng · Đồ uống Color Man & Hillway",
+        "review_note": "Duyệt tồn đầu kỳ",
+        "approved_at": "2026-09-11T01:45:00.000Z"
+      },
+      {
+        "id": "1190ea60-c952-4a16-bfee-d8b72354ae98",
+        "po_code": "PO-0009",
+        "supplier_id": "bce26b3e-c4d9-414c-ae20-b1343c169c50",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": null,
+        "status": "PENDING_APPROVAL",
+        "created_at": "2026-12-08T08:00:00.000Z",
+        "sent_at": null,
+        "closed_at": null,
+        "reason": "Mua bù 2 Thùng 12 gói LNS264 thiếu giữ và dưới ngưỡng",
+        "review_note": null,
+        "approved_at": null
+      },
+      {
+        "id": "3a8a3df8-0016-4da9-a91e-5ca5364a1544",
+        "po_code": "PO-0006",
+        "supplier_id": "bce26b3e-c4d9-414c-ae20-b1343c169c50",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "status": "CLOSED",
+        "created_at": "2026-11-02T01:30:00.000Z",
+        "sent_at": "2026-11-02T02:30:00.000Z",
+        "closed_at": "2026-11-03T06:30:00.000Z",
+        "reason": "Nhập theo thùng chuẩn bị cao điểm: Nui Meizan (Thùng 12 gói) & Bột chiên giòn (Thùng 10 gói)",
+        "review_note": null,
+        "approved_at": "2026-11-02T02:00:00.000Z"
+      },
+      {
+        "id": "4e483a54-336e-4e6b-a323-6187539d9992",
+        "po_code": "PO-0010",
+        "supplier_id": "bce26b3e-c4d9-414c-ae20-b1343c169c50",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": null,
+        "status": "PENDING_APPROVAL",
+        "created_at": "2026-12-09T01:00:00.000Z",
+        "sent_at": null,
+        "closed_at": null,
+        "reason": "Nhập 3 Thùng 12 chai LNS247 do tồn dưới ngưỡng (H - Q < 15)",
+        "review_note": null,
+        "approved_at": null
+      },
+      {
+        "id": "6f26e10f-b3d1-4e7c-8819-afe4494c5bfc",
+        "po_code": "PO-0002",
+        "supplier_id": "bcf48c82-7b26-4f7d-92b9-7642c602aa2b",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "status": "CLOSED",
+        "created_at": "2026-09-11T02:15:00.000Z",
+        "sent_at": "2026-09-11T03:00:00.000Z",
+        "closed_at": "2026-09-11T07:30:00.000Z",
+        "reason": "Nhập tồn đầu kỳ theo thùng · Thực phẩm sức khỏe Jayon Tree & Hoàng Linh",
+        "review_note": "Duyệt tồn đầu kỳ",
+        "approved_at": "2026-09-11T02:45:00.000Z"
+      },
+      {
+        "id": "756980a6-9ac2-4707-8a3b-0fec63e180c3",
+        "po_code": "PO-0008",
+        "supplier_id": "bce26b3e-c4d9-414c-ae20-b1343c169c50",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "status": "CLOSED",
+        "created_at": "2026-11-30T01:00:00.000Z",
+        "sent_at": "2026-11-30T02:30:00.000Z",
+        "closed_at": "2026-12-02T07:00:00.000Z",
+        "reason": "Nhập bổ sung theo thùng chuẩn bị tuần 12",
+        "review_note": null,
+        "approved_at": "2026-11-30T02:00:00.000Z"
+      },
+      {
+        "id": "87773e2f-606e-4df9-8afd-d65b80553995",
+        "po_code": "PO-0005",
+        "supplier_id": "bce26b3e-c4d9-414c-ae20-b1343c169c50",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "status": "CLOSED",
+        "created_at": "2026-10-20T01:45:00.000Z",
+        "sent_at": "2026-10-20T03:30:00.000Z",
+        "closed_at": "2026-10-21T07:00:00.000Z",
+        "reason": "Mua bù theo thùng (Thùng 24 gói) cho đơn thiếu SO-0008",
+        "review_note": null,
+        "approved_at": "2026-10-20T03:00:00.000Z"
+      },
+      {
+        "id": "9221e804-0a29-4bcd-a325-f4bea3fc868b",
+        "po_code": "PO-0003",
+        "supplier_id": "bce26b3e-c4d9-414c-ae20-b1343c169c50",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "status": "CLOSED",
+        "created_at": "2026-09-11T03:15:00.000Z",
+        "sent_at": "2026-09-11T04:00:00.000Z",
+        "closed_at": "2026-09-11T08:30:00.000Z",
+        "reason": "Nhập tồn đầu kỳ theo thùng · Thực phẩm & Gia vị Meizan & Nam Dương",
+        "review_note": "Duyệt tồn đầu kỳ",
+        "approved_at": "2026-09-11T03:45:00.000Z"
+      },
+      {
+        "id": "aa11c58b-5756-463f-919a-f80d71b00ab6",
+        "po_code": "PO-0004",
+        "supplier_id": "bce26b3e-c4d9-414c-ae20-b1343c169c50",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "status": "CLOSED",
+        "created_at": "2026-09-28T01:30:00.000Z",
+        "sent_at": "2026-09-28T03:00:00.000Z",
+        "closed_at": "2026-10-06T04:00:00.000Z",
+        "reason": "Nhập theo thùng Nui Meizan (Thùng 12 gói) & Tương ớt Nam Dương (Thùng 12 chai) — giao 2 đợt",
+        "review_note": null,
+        "approved_at": "2026-09-28T02:15:00.000Z"
+      },
+      {
+        "id": "b1aa96ed-9af0-4662-9290-95c19213063e",
+        "po_code": "PO-0012",
+        "supplier_id": "fba5e77e-5d86-4052-8844-f535a7dd0483",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "status": "OPEN",
+        "created_at": "2026-12-08T04:00:00.000Z",
+        "sent_at": "2026-12-08T05:00:00.000Z",
+        "closed_at": null,
+        "reason": "Đặt bổ sung 2 Thùng 24 lon Nước mát Sài Gòn LNS217",
+        "review_note": null,
+        "approved_at": "2026-12-08T04:30:00.000Z"
+      },
+      {
+        "id": "e4972c04-e3b6-45b2-82ec-c926299763cf",
+        "po_code": "PO-0011",
+        "supplier_id": "bce26b3e-c4d9-414c-ae20-b1343c169c50",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "status": "PARTIALLY_RECEIVED",
+        "created_at": "2026-12-07T02:00:00.000Z",
+        "sent_at": "2026-12-07T03:30:00.000Z",
+        "closed_at": null,
+        "reason": "Nhập bổ sung Nui Meizan theo Thùng 12 gói (giao 2 đợt)",
+        "review_note": null,
+        "approved_at": "2026-12-07T03:00:00.000Z"
+      },
+      {
+        "id": "fe343e9c-a452-43ed-8eef-90e3233ae86b",
+        "po_code": "PO-0007",
+        "supplier_id": "fba5e77e-5d86-4052-8844-f535a7dd0483",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "status": "CLOSED",
+        "created_at": "2026-11-09T01:15:00.000Z",
+        "sent_at": "2026-11-09T02:00:00.000Z",
+        "closed_at": "2026-11-09T07:30:00.000Z",
+        "reason": "Nhập đồ uống cao điểm tuần 8 (Thùng 24 lon & Thùng 48 ly)",
+        "review_note": null,
+        "approved_at": "2026-11-09T01:45:00.000Z"
+      }
+    ],
+    "purchase_order_items": [
+      {
+        "id": "061c29cb-4550-4457-9423-39c84401b799",
+        "purchase_order_id": "9221e804-0a29-4bcd-a325-f4bea3fc868b",
+        "product_unit_id": "4c5795d7-7805-4cee-96ec-1184480c9f10",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 4,
+        "ordered_base_qty": 48
+      },
+      {
+        "id": "189f66f4-2a14-40d8-82ec-28e778d4442d",
+        "purchase_order_id": "756980a6-9ac2-4707-8a3b-0fec63e180c3",
+        "product_unit_id": "4c5795d7-7805-4cee-96ec-1184480c9f10",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "ordered_base_qty": 24
+      },
+      {
+        "id": "202c966d-4ff2-494f-9589-b8b795402ad4",
+        "purchase_order_id": "9221e804-0a29-4bcd-a325-f4bea3fc868b",
+        "product_unit_id": "27f71b40-851a-4f63-a557-7ad272404178",
+        "base_qty_per_unit_snapshot": 24,
+        "input_qty": 1,
+        "ordered_base_qty": 24
+      },
+      {
+        "id": "235bb5d9-28a1-43ad-9161-2372ac5bff6e",
+        "purchase_order_id": "3a8a3df8-0016-4da9-a91e-5ca5364a1544",
+        "product_unit_id": "308f4566-0db7-45ba-b5d0-6a58bb6d9b7d",
+        "base_qty_per_unit_snapshot": 10,
+        "input_qty": 2,
+        "ordered_base_qty": 20
+      },
+      {
+        "id": "2f7beb89-eb08-4090-9292-a532cca827c6",
+        "purchase_order_id": "e4972c04-e3b6-45b2-82ec-c926299763cf",
+        "product_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 3,
+        "ordered_base_qty": 36
+      },
+      {
+        "id": "2febfc1b-6ade-4340-9b94-846f3201dfa8",
+        "purchase_order_id": "756980a6-9ac2-4707-8a3b-0fec63e180c3",
+        "product_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "ordered_base_qty": 24
+      },
+      {
+        "id": "331a671b-58ef-4d0c-95ef-6642386bce7a",
+        "purchase_order_id": "4e483a54-336e-4e6b-a323-6187539d9992",
+        "product_unit_id": "6f0f1c31-e0d6-4498-b49c-3f7b7113adf4",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 3,
+        "ordered_base_qty": 36
+      },
+      {
+        "id": "3606caea-faaa-47fc-abf0-c9fd137fa9ed",
+        "purchase_order_id": "b1aa96ed-9af0-4662-9290-95c19213063e",
+        "product_unit_id": "0b89b056-be49-41b9-b703-5df952fa4261",
+        "base_qty_per_unit_snapshot": 24,
+        "input_qty": 2,
+        "ordered_base_qty": 48
+      },
+      {
+        "id": "482fbb12-b1a8-4d92-8d1e-32b2f03f4825",
+        "purchase_order_id": "6f26e10f-b3d1-4e7c-8819-afe4494c5bfc",
+        "product_unit_id": "f1e09075-85ec-4607-b012-5ef424739823",
+        "base_qty_per_unit_snapshot": 10,
+        "input_qty": 2,
+        "ordered_base_qty": 20
+      },
+      {
+        "id": "586d8916-2986-4169-84ae-2880ba2af731",
+        "purchase_order_id": "6f26e10f-b3d1-4e7c-8819-afe4494c5bfc",
+        "product_unit_id": "a4bd7429-47e8-4c2f-b146-f87cbcef272b",
+        "base_qty_per_unit_snapshot": 35,
+        "input_qty": 2,
+        "ordered_base_qty": 70
+      },
+      {
+        "id": "5b91a02f-dbdc-4dd6-b36f-59c598c48146",
+        "purchase_order_id": "6f26e10f-b3d1-4e7c-8819-afe4494c5bfc",
+        "product_unit_id": "57a80a76-24b2-425e-972c-71cb501a6baa",
+        "base_qty_per_unit_snapshot": 10,
+        "input_qty": 1,
+        "ordered_base_qty": 10
+      },
+      {
+        "id": "5d776f7f-c9b3-465b-b766-6d9e50049d21",
+        "purchase_order_id": "3a8a3df8-0016-4da9-a91e-5ca5364a1544",
+        "product_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 3,
+        "ordered_base_qty": 36
+      },
+      {
+        "id": "60ec358b-081e-4c61-bad2-10cc028c04d2",
+        "purchase_order_id": "aa11c58b-5756-463f-919a-f80d71b00ab6",
+        "product_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 3,
+        "ordered_base_qty": 36
+      },
+      {
+        "id": "7d3d3831-7aef-4d00-84ac-9ae26084696b",
+        "purchase_order_id": "87773e2f-606e-4df9-8afd-d65b80553995",
+        "product_unit_id": "27f71b40-851a-4f63-a557-7ad272404178",
+        "base_qty_per_unit_snapshot": 24,
+        "input_qty": 2,
+        "ordered_base_qty": 48
+      },
+      {
+        "id": "7d6a8f57-4b3e-48fd-809b-43a5601cc8fd",
+        "purchase_order_id": "064f7912-800d-4a29-b2cf-aa24247d22e8",
+        "product_unit_id": "e24b712d-f9e8-4a60-8854-daf492f95048",
+        "base_qty_per_unit_snapshot": 48,
+        "input_qty": 2,
+        "ordered_base_qty": 96
+      },
+      {
+        "id": "80ffcc30-ecdb-4b9d-bedb-ff70a24d4058",
+        "purchase_order_id": "064f7912-800d-4a29-b2cf-aa24247d22e8",
+        "product_unit_id": "0b89b056-be49-41b9-b703-5df952fa4261",
+        "base_qty_per_unit_snapshot": 24,
+        "input_qty": 3,
+        "ordered_base_qty": 72
+      },
+      {
+        "id": "8112353b-2532-4498-9224-a4b900ad1817",
+        "purchase_order_id": "9221e804-0a29-4bcd-a325-f4bea3fc868b",
+        "product_unit_id": "6f0f1c31-e0d6-4498-b49c-3f7b7113adf4",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 3,
+        "ordered_base_qty": 36
+      },
+      {
+        "id": "843d3117-6729-4054-87f0-61723f83bd75",
+        "purchase_order_id": "fe343e9c-a452-43ed-8eef-90e3233ae86b",
+        "product_unit_id": "e24b712d-f9e8-4a60-8854-daf492f95048",
+        "base_qty_per_unit_snapshot": 48,
+        "input_qty": 1,
+        "ordered_base_qty": 48
+      },
+      {
+        "id": "990cd168-bc80-4edb-b9c5-c5ace1032380",
+        "purchase_order_id": "9221e804-0a29-4bcd-a325-f4bea3fc868b",
+        "product_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "ordered_base_qty": 24
+      },
+      {
+        "id": "adb2e572-6c75-486c-a727-e19c2975a66b",
+        "purchase_order_id": "1190ea60-c952-4a16-bfee-d8b72354ae98",
+        "product_unit_id": "6148c96f-f8dc-48f5-8b7e-8708f5ee1283",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "ordered_base_qty": 24
+      },
+      {
+        "id": "c8936854-a34a-4fd8-b47a-a45e7ddafa57",
+        "purchase_order_id": "aa11c58b-5756-463f-919a-f80d71b00ab6",
+        "product_unit_id": "4c5795d7-7805-4cee-96ec-1184480c9f10",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 3,
+        "ordered_base_qty": 36
+      },
+      {
+        "id": "d249f238-d357-487b-bcc9-f229bf3029aa",
+        "purchase_order_id": "756980a6-9ac2-4707-8a3b-0fec63e180c3",
+        "product_unit_id": "6f0f1c31-e0d6-4498-b49c-3f7b7113adf4",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 1,
+        "ordered_base_qty": 12
+      },
+      {
+        "id": "e3f1921a-ede9-4f2d-a54c-31f10a547ab6",
+        "purchase_order_id": "9221e804-0a29-4bcd-a325-f4bea3fc868b",
+        "product_unit_id": "6148c96f-f8dc-48f5-8b7e-8708f5ee1283",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "ordered_base_qty": 24
+      },
+      {
+        "id": "fad23ea7-bdbb-47b9-bb3d-2d65fa93ae76",
+        "purchase_order_id": "6f26e10f-b3d1-4e7c-8819-afe4494c5bfc",
+        "product_unit_id": "d897741d-4e6b-4e5a-9aeb-390c54bbe459",
+        "base_qty_per_unit_snapshot": 30,
+        "input_qty": 1,
+        "ordered_base_qty": 30
+      },
+      {
+        "id": "fb3562bf-fad2-40a6-ba4e-4eba8287f596",
+        "purchase_order_id": "fe343e9c-a452-43ed-8eef-90e3233ae86b",
+        "product_unit_id": "0b89b056-be49-41b9-b703-5df952fa4261",
+        "base_qty_per_unit_snapshot": 24,
+        "input_qty": 2,
+        "ordered_base_qty": 48
+      },
+      {
+        "id": "fddbf0ca-0a46-4dc8-9041-f78c01f12244",
+        "purchase_order_id": "9221e804-0a29-4bcd-a325-f4bea3fc868b",
+        "product_unit_id": "308f4566-0db7-45ba-b5d0-6a58bb6d9b7d",
+        "base_qty_per_unit_snapshot": 10,
+        "input_qty": 3,
+        "ordered_base_qty": 30
+      }
+    ],
+    "goods_receipts": [
+      {
+        "id": "17866ba8-161c-4ad9-94e2-c233335bfcc8",
+        "receipt_code": "GR-0008",
+        "purchase_order_id": "fe343e9c-a452-43ed-8eef-90e3233ae86b",
+        "received_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "received_at": "2026-11-09T07:30:00.000Z",
+        "note": "Nhập cao điểm W8 (2 Thùng LNS217, 1 Thùng LNS233)",
+        "idempotency_key": null
+      },
+      {
+        "id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "receipt_code": "GR-0003",
+        "purchase_order_id": "9221e804-0a29-4bcd-a325-f4bea3fc868b",
+        "received_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "received_at": "2026-09-11T08:30:00.000Z",
+        "note": "Phiếu nhập tồn đầu kỳ theo thùng · Thực phẩm & Gia vị Meizan & Nam Dương",
+        "idempotency_key": null
+      },
+      {
+        "id": "4b1e351b-d5c0-435e-a4ce-ccd33ca984be",
+        "receipt_code": "GR-0010",
+        "purchase_order_id": "e4972c04-e3b6-45b2-82ec-c926299763cf",
+        "received_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "received_at": "2026-12-08T08:30:00.000Z",
+        "note": "Đã nhận 1/3 Thùng 12 gói LNS259 (+12 gói), còn 2 Thùng (24 gói) chờ giao",
+        "idempotency_key": null
+      },
+      {
+        "id": "7688a636-0eb8-455a-86cb-60922542fc5d",
+        "receipt_code": "GR-0005",
+        "purchase_order_id": "aa11c58b-5756-463f-919a-f80d71b00ab6",
+        "received_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "received_at": "2026-10-06T04:00:00.000Z",
+        "note": "Đợt 2/2: nhận 1 Thùng 12 gói LNS259 (+12 gói) & 1 Thùng 12 chai LNS246 (+12 chai)",
+        "idempotency_key": null
+      },
+      {
+        "id": "940cb379-2340-4c35-88b8-318a53f38f96",
+        "receipt_code": "GR-0007",
+        "purchase_order_id": "3a8a3df8-0016-4da9-a91e-5ca5364a1544",
+        "received_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "received_at": "2026-11-03T06:30:00.000Z",
+        "note": "Nhập 3 Thùng LNS259 (+36 gói) & 2 Thùng LNS274 (+20 gói)",
+        "idempotency_key": null
+      },
+      {
+        "id": "94fe1d01-af1f-42ec-a987-ca782253c2f1",
+        "receipt_code": "GR-0009",
+        "purchase_order_id": "756980a6-9ac2-4707-8a3b-0fec63e180c3",
+        "received_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "received_at": "2026-12-02T07:00:00.000Z",
+        "note": "Nhập 2 Thùng LNS246, 2 Thùng LNS259 & 1 Thùng LNS247",
+        "idempotency_key": null
+      },
+      {
+        "id": "a75a6009-3521-41e3-99b8-86494c34d7d5",
+        "receipt_code": "GR-0002",
+        "purchase_order_id": "6f26e10f-b3d1-4e7c-8819-afe4494c5bfc",
+        "received_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "received_at": "2026-09-11T07:30:00.000Z",
+        "note": "Phiếu nhập tồn đầu kỳ theo thùng · Thực phẩm sức khỏe Jayon Tree & Hoàng Linh",
+        "idempotency_key": null
+      },
+      {
+        "id": "bed6df4a-3d28-46f4-aa6b-b76055020ce3",
+        "receipt_code": "GR-0004",
+        "purchase_order_id": "aa11c58b-5756-463f-919a-f80d71b00ab6",
+        "received_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "received_at": "2026-10-01T07:20:00.000Z",
+        "note": "Đợt 1/2: nhận 2 Thùng 12 gói LNS259 (+24 gói) & 2 Thùng 12 chai LNS246 (+24 chai)",
+        "idempotency_key": null
+      },
+      {
+        "id": "c316eb84-ccc4-4b21-9ab6-78edf749bd37",
+        "receipt_code": "GR-0006",
+        "purchase_order_id": "87773e2f-606e-4df9-8afd-d65b80553995",
+        "received_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "received_at": "2026-10-21T07:00:00.000Z",
+        "note": "Nhập 2 Thùng 24 gói Bún tươi Meizan (+48 gói)",
+        "idempotency_key": null
+      },
+      {
+        "id": "d7a46d2c-cf86-4c80-a338-67be4bd7d48d",
+        "receipt_code": "GR-0001",
+        "purchase_order_id": "064f7912-800d-4a29-b2cf-aa24247d22e8",
+        "received_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "received_at": "2026-09-11T06:30:00.000Z",
+        "note": "Phiếu nhập tồn đầu kỳ theo thùng · Đồ uống Color Man & Hillway",
+        "idempotency_key": null
+      }
+    ],
+    "goods_receipt_items": [
+      {
+        "id": "07b71a46-c549-46d8-bb35-2ef4c2eb5654",
+        "goods_receipt_id": "a75a6009-3521-41e3-99b8-86494c34d7d5",
+        "po_item_id": "586d8916-2986-4169-84ae-2880ba2af731",
+        "received_unit_id": "a4bd7429-47e8-4c2f-b146-f87cbcef272b",
+        "base_qty_per_unit_snapshot": 35,
+        "input_qty": 2,
+        "received_base_qty": 70
+      },
+      {
+        "id": "0f9391a4-c374-44f2-9e35-2626d65d856e",
+        "goods_receipt_id": "7688a636-0eb8-455a-86cb-60922542fc5d",
+        "po_item_id": "60ec358b-081e-4c61-bad2-10cc028c04d2",
+        "received_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 1,
+        "received_base_qty": 12
+      },
+      {
+        "id": "12eac91c-2bef-4a75-9194-4375486f3bb9",
+        "goods_receipt_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "po_item_id": "990cd168-bc80-4edb-b9c5-c5ace1032380",
+        "received_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "received_base_qty": 24
+      },
+      {
+        "id": "1a976cc9-19db-4117-a3a5-b814818a42ca",
+        "goods_receipt_id": "940cb379-2340-4c35-88b8-318a53f38f96",
+        "po_item_id": "5d776f7f-c9b3-465b-b766-6d9e50049d21",
+        "received_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 3,
+        "received_base_qty": 36
+      },
+      {
+        "id": "23cfbc66-386c-4994-9506-9a6a79e6ff11",
+        "goods_receipt_id": "a75a6009-3521-41e3-99b8-86494c34d7d5",
+        "po_item_id": "5b91a02f-dbdc-4dd6-b36f-59c598c48146",
+        "received_unit_id": "57a80a76-24b2-425e-972c-71cb501a6baa",
+        "base_qty_per_unit_snapshot": 10,
+        "input_qty": 1,
+        "received_base_qty": 10
+      },
+      {
+        "id": "318841f7-24e2-4d3c-8e3f-849530291fa7",
+        "goods_receipt_id": "940cb379-2340-4c35-88b8-318a53f38f96",
+        "po_item_id": "235bb5d9-28a1-43ad-9161-2372ac5bff6e",
+        "received_unit_id": "308f4566-0db7-45ba-b5d0-6a58bb6d9b7d",
+        "base_qty_per_unit_snapshot": 10,
+        "input_qty": 2,
+        "received_base_qty": 20
+      },
+      {
+        "id": "40c0b8ad-4490-47f4-af45-dc0b4ed2f62b",
+        "goods_receipt_id": "4b1e351b-d5c0-435e-a4ce-ccd33ca984be",
+        "po_item_id": "2f7beb89-eb08-4090-9292-a532cca827c6",
+        "received_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 1,
+        "received_base_qty": 12
+      },
+      {
+        "id": "4432a283-fa43-4d45-af21-e03d7c6e7cdd",
+        "goods_receipt_id": "a75a6009-3521-41e3-99b8-86494c34d7d5",
+        "po_item_id": "482fbb12-b1a8-4d92-8d1e-32b2f03f4825",
+        "received_unit_id": "f1e09075-85ec-4607-b012-5ef424739823",
+        "base_qty_per_unit_snapshot": 10,
+        "input_qty": 2,
+        "received_base_qty": 20
+      },
+      {
+        "id": "4bde0588-dc81-425e-a660-ca9cc649f405",
+        "goods_receipt_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "po_item_id": "061c29cb-4550-4457-9423-39c84401b799",
+        "received_unit_id": "4c5795d7-7805-4cee-96ec-1184480c9f10",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 4,
+        "received_base_qty": 48
+      },
+      {
+        "id": "5168c99b-dd61-478e-877c-495cb02022be",
+        "goods_receipt_id": "d7a46d2c-cf86-4c80-a338-67be4bd7d48d",
+        "po_item_id": "7d6a8f57-4b3e-48fd-809b-43a5601cc8fd",
+        "received_unit_id": "e24b712d-f9e8-4a60-8854-daf492f95048",
+        "base_qty_per_unit_snapshot": 48,
+        "input_qty": 2,
+        "received_base_qty": 96
+      },
+      {
+        "id": "6875e778-3199-4b31-ae1f-9540773fcb6e",
+        "goods_receipt_id": "a75a6009-3521-41e3-99b8-86494c34d7d5",
+        "po_item_id": "fad23ea7-bdbb-47b9-bb3d-2d65fa93ae76",
+        "received_unit_id": "d897741d-4e6b-4e5a-9aeb-390c54bbe459",
+        "base_qty_per_unit_snapshot": 30,
+        "input_qty": 1,
+        "received_base_qty": 30
+      },
+      {
+        "id": "7be7e459-b715-41f6-93b2-bc729b8057be",
+        "goods_receipt_id": "94fe1d01-af1f-42ec-a987-ca782253c2f1",
+        "po_item_id": "189f66f4-2a14-40d8-82ec-28e778d4442d",
+        "received_unit_id": "4c5795d7-7805-4cee-96ec-1184480c9f10",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "received_base_qty": 24
+      },
+      {
+        "id": "80c5e7ad-c4c5-4c09-871e-4a0c8d1ae2b8",
+        "goods_receipt_id": "17866ba8-161c-4ad9-94e2-c233335bfcc8",
+        "po_item_id": "fb3562bf-fad2-40a6-ba4e-4eba8287f596",
+        "received_unit_id": "0b89b056-be49-41b9-b703-5df952fa4261",
+        "base_qty_per_unit_snapshot": 24,
+        "input_qty": 2,
+        "received_base_qty": 48
+      },
+      {
+        "id": "91b6de85-f8af-4927-849e-527dca7f63a6",
+        "goods_receipt_id": "94fe1d01-af1f-42ec-a987-ca782253c2f1",
+        "po_item_id": "d249f238-d357-487b-bcc9-f229bf3029aa",
+        "received_unit_id": "6f0f1c31-e0d6-4498-b49c-3f7b7113adf4",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 1,
+        "received_base_qty": 12
+      },
+      {
+        "id": "9bab7cc8-29a4-4390-92a3-ccf38a0a981f",
+        "goods_receipt_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "po_item_id": "e3f1921a-ede9-4f2d-a54c-31f10a547ab6",
+        "received_unit_id": "6148c96f-f8dc-48f5-8b7e-8708f5ee1283",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "received_base_qty": 24
+      },
+      {
+        "id": "9f6672da-cbf7-4c93-97d9-85244e080b05",
+        "goods_receipt_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "po_item_id": "202c966d-4ff2-494f-9589-b8b795402ad4",
+        "received_unit_id": "27f71b40-851a-4f63-a557-7ad272404178",
+        "base_qty_per_unit_snapshot": 24,
+        "input_qty": 1,
+        "received_base_qty": 24
+      },
+      {
+        "id": "b0204577-ff0c-4340-aac1-73a629a3ab3f",
+        "goods_receipt_id": "bed6df4a-3d28-46f4-aa6b-b76055020ce3",
+        "po_item_id": "c8936854-a34a-4fd8-b47a-a45e7ddafa57",
+        "received_unit_id": "4c5795d7-7805-4cee-96ec-1184480c9f10",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "received_base_qty": 24
+      },
+      {
+        "id": "b4d7533e-e9c9-4c04-91fe-2d43b607551c",
+        "goods_receipt_id": "bed6df4a-3d28-46f4-aa6b-b76055020ce3",
+        "po_item_id": "60ec358b-081e-4c61-bad2-10cc028c04d2",
+        "received_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "received_base_qty": 24
+      },
+      {
+        "id": "b4fe56da-e08b-4485-9ae9-df98d45255d2",
+        "goods_receipt_id": "17866ba8-161c-4ad9-94e2-c233335bfcc8",
+        "po_item_id": "843d3117-6729-4054-87f0-61723f83bd75",
+        "received_unit_id": "e24b712d-f9e8-4a60-8854-daf492f95048",
+        "base_qty_per_unit_snapshot": 48,
+        "input_qty": 1,
+        "received_base_qty": 48
+      },
+      {
+        "id": "b58785d3-6fd0-428e-97d7-f7de608b2a24",
+        "goods_receipt_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "po_item_id": "fddbf0ca-0a46-4dc8-9041-f78c01f12244",
+        "received_unit_id": "308f4566-0db7-45ba-b5d0-6a58bb6d9b7d",
+        "base_qty_per_unit_snapshot": 10,
+        "input_qty": 3,
+        "received_base_qty": 30
+      },
+      {
+        "id": "beea240c-45f1-42bf-9b7d-a189687f98e8",
+        "goods_receipt_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "po_item_id": "8112353b-2532-4498-9224-a4b900ad1817",
+        "received_unit_id": "6f0f1c31-e0d6-4498-b49c-3f7b7113adf4",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 3,
+        "received_base_qty": 36
+      },
+      {
+        "id": "dae4197a-abc4-4625-9b69-589561c2a80b",
+        "goods_receipt_id": "7688a636-0eb8-455a-86cb-60922542fc5d",
+        "po_item_id": "c8936854-a34a-4fd8-b47a-a45e7ddafa57",
+        "received_unit_id": "4c5795d7-7805-4cee-96ec-1184480c9f10",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 1,
+        "received_base_qty": 12
+      },
+      {
+        "id": "e05b1c5b-fcf2-4917-90ab-d692728e1f4f",
+        "goods_receipt_id": "94fe1d01-af1f-42ec-a987-ca782253c2f1",
+        "po_item_id": "2febfc1b-6ade-4340-9b94-846f3201dfa8",
+        "received_unit_id": "71defa2a-64a4-4388-a5b9-9ae45f618c31",
+        "base_qty_per_unit_snapshot": 12,
+        "input_qty": 2,
+        "received_base_qty": 24
+      },
+      {
+        "id": "e59eb006-b31d-4b80-b075-5ad70dcd8016",
+        "goods_receipt_id": "c316eb84-ccc4-4b21-9ab6-78edf749bd37",
+        "po_item_id": "7d3d3831-7aef-4d00-84ac-9ae26084696b",
+        "received_unit_id": "27f71b40-851a-4f63-a557-7ad272404178",
+        "base_qty_per_unit_snapshot": 24,
+        "input_qty": 2,
+        "received_base_qty": 48
+      },
+      {
+        "id": "f9b49a33-a97d-4b2d-848a-e8a8e24c99bd",
+        "goods_receipt_id": "d7a46d2c-cf86-4c80-a338-67be4bd7d48d",
+        "po_item_id": "80ffcc30-ecdb-4b9d-bedb-ff70a24d4058",
+        "received_unit_id": "0b89b056-be49-41b9-b703-5df952fa4261",
+        "base_qty_per_unit_snapshot": 24,
+        "input_qty": 3,
+        "received_base_qty": 72
+      }
+    ],
+    "invoices": [
+      {
+        "id": "051ff889-b640-4aa2-9f71-8bcac77e2742",
+        "invoice_code": "INV-0002",
+        "sales_order_id": "1c4aff66-788a-4747-b32c-25eb2e009314",
+        "status": "ISSUED",
+        "total_amount": "300000.00",
+        "issued_at": "2026-09-22T03:20:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "0a0cf974-dfc3-4767-a3d5-394ac50eea56",
+        "invoice_code": "INV-0005",
+        "sales_order_id": "a01c3d9f-83e3-4953-a9b0-0d3602b4bd23",
+        "status": "ISSUED",
+        "total_amount": "373500.00",
+        "issued_at": "2026-09-29T03:30:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "11aa0add-6662-469d-a2fd-b1db039f3d89",
+        "invoice_code": "INV-0009",
+        "sales_order_id": "69b2658b-1379-4ff5-9dd3-cc9d6bf6c0b6",
+        "status": "ISSUED",
+        "total_amount": "507000.00",
+        "issued_at": "2026-10-23T02:50:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "1286c822-b176-42c4-b758-435f1e21458a",
+        "invoice_code": "INV-0004",
+        "sales_order_id": "736ad489-447a-49d9-be69-868f3d8b93b4",
+        "status": "ISSUED",
+        "total_amount": "598000.00",
+        "issued_at": "2026-09-23T07:20:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "1d6abc97-96b0-462f-924b-190c339df981",
+        "invoice_code": "INV-0003",
+        "sales_order_id": "894369b3-75d5-46f9-9537-aad9b5a7069b",
+        "status": "ISSUED",
+        "total_amount": "1753500.00",
+        "issued_at": "2026-09-23T04:30:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "1eb97a9f-108d-4bbf-8f48-e99d01535d1b",
+        "invoice_code": "INV-0024",
+        "sales_order_id": "9504ad98-4b63-4fa9-aec3-a68db57a3aaa",
+        "status": "ISSUED",
+        "total_amount": "760500.00",
+        "issued_at": "2026-11-26T02:45:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "220d1b72-73ef-4bca-b4a2-86819b208f47",
+        "invoice_code": "INV-0014",
+        "sales_order_id": "863b438a-82db-4c3f-8bcc-2763de2ad75a",
+        "status": "ISSUED",
+        "total_amount": "897000.00",
+        "issued_at": "2026-11-10T03:25:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "2439ff10-f360-4b65-b54c-771e03ea4c42",
+        "invoice_code": "INV-0020",
+        "sales_order_id": "cceca6e7-e540-4db2-84ff-264d0351e90c",
+        "status": "ISSUED",
+        "total_amount": "1046500.00",
+        "issued_at": "2026-11-23T02:45:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "34029e64-aace-4dcd-bb97-9db8b863ea72",
+        "invoice_code": "INV-0025",
+        "sales_order_id": "add5c21f-91e6-4bcd-97bb-7536f35ee354",
+        "status": "ISSUED",
+        "total_amount": "1707000.00",
+        "issued_at": "2026-11-27T03:45:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "38aac417-f4d1-472d-99a0-d0dda2f91ff4",
+        "invoice_code": "INV-0006",
+        "sales_order_id": "fc2764e3-bd94-438f-bbdb-81bdeb0aca22",
+        "status": "ISSUED",
+        "total_amount": "738000.00",
+        "issued_at": "2026-10-05T02:15:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "3b108def-8454-4573-a828-9fdc448354d1",
+        "invoice_code": "INV-0013",
+        "sales_order_id": "5228b4f5-dfb0-40a0-b460-1d6637866fb0",
+        "status": "ISSUED",
+        "total_amount": "1197000.00",
+        "issued_at": "2026-11-10T02:25:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "3ec5655e-c0c9-4d7b-b8e0-338dfaa96261",
+        "invoice_code": "INV-0028",
+        "sales_order_id": "00bb1f34-8dec-484a-910c-2546b23080ee",
+        "status": "ISSUED",
+        "total_amount": "971750.00",
+        "issued_at": "2026-12-08T02:00:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "3f3f872a-f896-49ee-8e6a-0eb723a13dfd",
+        "invoice_code": "INV-0008",
+        "sales_order_id": "2edf23f2-ebc2-46b3-bf9e-f4b4f4e57209",
+        "status": "ISSUED",
+        "total_amount": "1533000.00",
+        "issued_at": "2026-10-21T08:30:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "412a8693-74ba-49e5-9576-6896fd3752e6",
+        "invoice_code": "INV-0016",
+        "sales_order_id": "12be7fe8-cfc3-4a32-b32d-592504b50fef",
+        "status": "ISSUED",
+        "total_amount": "547500.00",
+        "issued_at": "2026-11-12T05:25:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "49675f48-dc6d-4953-9850-751ed3cd5b23",
+        "invoice_code": "INV-0029",
+        "sales_order_id": "6f62fa53-b4ef-4c6f-9851-b98e32d0b329",
+        "status": "ISSUED",
+        "total_amount": "1618500.00",
+        "issued_at": "2026-12-08T03:15:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "4f3a9738-9a85-45d8-b6fe-fc0bb4f38f75",
+        "invoice_code": "INV-0027",
+        "sales_order_id": "7b2c0f7f-c2a1-4ca5-a2ae-4787f8d2ad74",
+        "status": "ISSUED",
+        "total_amount": "328500.00",
+        "issued_at": "2026-12-03T02:50:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "59bb8998-63ff-422e-bfa1-9a20bd42efb3",
+        "invoice_code": "INV-0026",
+        "sales_order_id": "0d56476d-5556-40c7-9e9c-d55cd0948774",
+        "status": "VOID",
+        "total_amount": "498750.00",
+        "issued_at": "2026-11-30T15:15:00.000Z",
+        "voided_at": "2026-12-01T01:30:00.000Z"
+      },
+      {
+        "id": "5f41d6f1-0f35-4acb-a40c-de02f0bd95cf",
+        "invoice_code": "INV-0017",
+        "sales_order_id": "7ec898ad-5147-491b-b759-d03c7f36bf77",
+        "status": "ISSUED",
+        "total_amount": "1898000.00",
+        "issued_at": "2026-11-13T06:25:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "67a798d8-327c-4792-9ec2-85b92c52b800",
+        "invoice_code": "INV-0032",
+        "sales_order_id": "4ee76c12-de7a-43f8-9d84-b74e4214413a",
+        "status": "ISSUED",
+        "total_amount": "498750.00",
+        "issued_at": "2026-12-09T02:50:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "698faeae-8e6d-44c6-ba12-aae2c3bbf68c",
+        "invoice_code": "INV-0011",
+        "sales_order_id": "c952f8db-b62d-48c7-b670-754f15f87d70",
+        "status": "ISSUED",
+        "total_amount": "1197000.00",
+        "issued_at": "2026-11-04T02:20:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "69d49802-1de0-4511-93b2-a0aae3970f4c",
+        "invoice_code": "INV-0001",
+        "sales_order_id": "a015221d-4f23-4c06-b5a0-2c37da6ece63",
+        "status": "ISSUED",
+        "total_amount": "997500.00",
+        "issued_at": "2026-09-21T02:40:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "7ee409d7-6ab3-4ade-af23-49a4d5a12ef9",
+        "invoice_code": "INV-0015",
+        "sales_order_id": "f17f6dc2-99c7-4eb2-830f-c5483b2f6617",
+        "status": "ISSUED",
+        "total_amount": "600000.00",
+        "issued_at": "2026-11-11T04:25:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "9e95355e-e252-4b8d-9067-ec99114421f9",
+        "invoice_code": "INV-0010",
+        "sales_order_id": "27c63997-8113-4c3d-beb6-ae886aeaaea3",
+        "status": "ISSUED",
+        "total_amount": "1422500.00",
+        "issued_at": "2026-10-28T03:15:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "9f87e7b1-6166-4e2a-9f87-4b90f7289b49",
+        "invoice_code": "INV-0021",
+        "sales_order_id": "91c0c938-a5ac-4f2d-9811-acda15461a66",
+        "status": "ISSUED",
+        "total_amount": "997500.00",
+        "issued_at": "2026-11-24T03:45:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "abccd6db-9119-4bfb-9610-c1650ce7c44b",
+        "invoice_code": "INV-0031",
+        "sales_order_id": "44b1e613-5351-4695-9667-6f3ee197f6c5",
+        "status": "ISSUED",
+        "total_amount": "598000.00",
+        "issued_at": "2026-12-09T02:20:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "af0772fc-2e00-4edb-87a8-c3874c938ee0",
+        "invoice_code": "INV-0012",
+        "sales_order_id": "9443fe49-6cb9-4197-9383-bbd21fbc6c0f",
+        "status": "ISSUED",
+        "total_amount": "1121250.00",
+        "issued_at": "2026-11-06T07:30:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "b5d1bddf-f1d5-477c-a2bd-af270a85a1df",
+        "invoice_code": "INV-0019",
+        "sales_order_id": "5f052373-8936-46de-8fec-29737edf78a5",
+        "status": "VOID",
+        "total_amount": "311250.00",
+        "issued_at": "2026-11-19T02:20:00.000Z",
+        "voided_at": "2026-11-20T07:00:00.000Z"
+      },
+      {
+        "id": "b95d89d5-839f-44e1-b8c8-86552fa37512",
+        "invoice_code": "INV-0022",
+        "sales_order_id": "ac55fe56-89bd-4f5c-bc31-36ebc63a5807",
+        "status": "ISSUED",
+        "total_amount": "498000.00",
+        "issued_at": "2026-11-25T04:45:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "d635a011-3d82-4494-b851-9fff634b746d",
+        "invoice_code": "INV-0023",
+        "sales_order_id": "3f5c02ce-1e8e-4561-b5a2-77ef4987a983",
+        "status": "ISSUED",
+        "total_amount": "922500.00",
+        "issued_at": "2026-11-25T05:45:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "e5455c6c-b579-4eb4-8388-c390f5f9c2c9",
+        "invoice_code": "INV-0030",
+        "sales_order_id": "9e63e50f-d81d-4c92-9643-2d0a061f74b8",
+        "status": "ISSUED",
+        "total_amount": "598500.00",
+        "issued_at": "2026-12-09T01:25:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "e8a013f5-4960-41c0-b704-f49f64a1b705",
+        "invoice_code": "INV-0007",
+        "sales_order_id": "30eecfe9-609d-424c-ad10-8709dbc5eb6a",
+        "status": "ISSUED",
+        "total_amount": "747500.00",
+        "issued_at": "2026-10-07T03:45:00.000Z",
+        "voided_at": null
+      },
+      {
+        "id": "f9f02d64-b90f-45ae-88c3-a7bef2b3945f",
+        "invoice_code": "INV-0018",
+        "sales_order_id": "8e5253f0-e09d-4360-b706-00b63f63c4fb",
+        "status": "ISSUED",
+        "total_amount": "747500.00",
+        "issued_at": "2026-11-13T07:25:00.000Z",
+        "voided_at": null
+      }
+    ],
+    "shipments": [
+      {
+        "id": "00c23e7e-8549-4767-a85d-bc45302a3aad",
+        "shipment_code": "SHP-0011",
+        "sales_order_id": "c952f8db-b62d-48c7-b670-754f15f87d70",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0011",
+        "dispatched_at": "2026-11-04T09:00:00.000Z"
+      },
+      {
+        "id": "034b8f87-3e5c-45b3-8c63-49a63e5f001e",
+        "shipment_code": "SHP-0021",
+        "sales_order_id": "ac55fe56-89bd-4f5c-bc31-36ebc63a5807",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0023",
+        "dispatched_at": "2026-11-25T09:15:00.000Z"
+      },
+      {
+        "id": "1ea6a29f-cc1c-4878-9594-eae71972f868",
+        "shipment_code": "SHP-0019",
+        "sales_order_id": "cceca6e7-e540-4db2-84ff-264d0351e90c",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0021",
+        "dispatched_at": "2026-11-23T09:15:00.000Z"
+      },
+      {
+        "id": "2ea67d97-217e-4824-8602-566517fc8496",
+        "shipment_code": "SHP-0012",
+        "sales_order_id": "9443fe49-6cb9-4197-9383-bbd21fbc6c0f",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0012",
+        "dispatched_at": "2026-11-06T10:00:00.000Z"
+      },
+      {
+        "id": "30925bbd-99fc-4385-94fc-d3675054c93c",
+        "shipment_code": "SHP-0003",
+        "sales_order_id": "894369b3-75d5-46f9-9537-aad9b5a7069b",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0003",
+        "dispatched_at": "2026-09-23T09:10:00.000Z"
+      },
+      {
+        "id": "4d31bd84-e0d6-414f-a871-6e29019a1ce5",
+        "shipment_code": "SHP-0020",
+        "sales_order_id": "91c0c938-a5ac-4f2d-9811-acda15461a66",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0022",
+        "dispatched_at": "2026-11-24T09:15:00.000Z"
+      },
+      {
+        "id": "58df04ce-d98d-4bdd-95a8-12e3b90cb634",
+        "shipment_code": "SHP-0025",
+        "sales_order_id": "7b2c0f7f-c2a1-4ca5-a2ae-4787f8d2ad74",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0028",
+        "dispatched_at": "2026-12-03T08:45:00.000Z"
+      },
+      {
+        "id": "64cb4c9c-a03a-49e5-b8d1-a5eb58dc704a",
+        "shipment_code": "SHP-0013",
+        "sales_order_id": "5228b4f5-dfb0-40a0-b460-1d6637866fb0",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0013",
+        "dispatched_at": "2026-11-10T09:30:00.000Z"
+      },
+      {
+        "id": "6617c206-d2e1-4eb4-92fe-9e8f70d3e068",
+        "shipment_code": "SHP-0015",
+        "sales_order_id": "f17f6dc2-99c7-4eb2-830f-c5483b2f6617",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0015",
+        "dispatched_at": "2026-11-11T09:30:00.000Z"
+      },
+      {
+        "id": "6f25d03c-51f3-45a3-a20e-7e4d7517dda7",
+        "shipment_code": "SHP-0004",
+        "sales_order_id": "736ad489-447a-49d9-be69-868f3d8b93b4",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0004",
+        "dispatched_at": "2026-09-24T03:30:00.000Z"
+      },
+      {
+        "id": "80c8cce4-ea64-44bf-b85e-750bd40d0f13",
+        "shipment_code": "SHP-0026",
+        "sales_order_id": "6f62fa53-b4ef-4c6f-9851-b98e32d0b329",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0030",
+        "dispatched_at": "2026-12-08T08:00:00.000Z"
+      },
+      {
+        "id": "8b67a5fd-569f-4eff-bc6a-ec1b53e1594f",
+        "shipment_code": "SHP-0023",
+        "sales_order_id": "9504ad98-4b63-4fa9-aec3-a68db57a3aaa",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0025",
+        "dispatched_at": "2026-11-26T09:15:00.000Z"
+      },
+      {
+        "id": "8fd4d581-fcfa-403b-8f54-1be130e1b0ea",
+        "shipment_code": "SHP-0017",
+        "sales_order_id": "7ec898ad-5147-491b-b759-d03c7f36bf77",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0017",
+        "dispatched_at": "2026-11-13T09:30:00.000Z"
+      },
+      {
+        "id": "a32e1a6d-89ff-4f6c-b81f-2b4513828e13",
+        "shipment_code": "SHP-0014",
+        "sales_order_id": "863b438a-82db-4c3f-8bcc-2763de2ad75a",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0014",
+        "dispatched_at": "2026-11-10T09:30:00.000Z"
+      },
+      {
+        "id": "a3574b85-fd6e-4ceb-9ddf-5f31d2156f01",
+        "shipment_code": "SHP-0009",
+        "sales_order_id": "69b2658b-1379-4ff5-9dd3-cc9d6bf6c0b6",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0009",
+        "dispatched_at": "2026-10-23T08:40:00.000Z"
+      },
+      {
+        "id": "a5fcc7e1-4bb9-4b19-9a5c-ba6eb6fcf7e3",
+        "shipment_code": "SHP-0002",
+        "sales_order_id": "1c4aff66-788a-4747-b32c-25eb2e009314",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0002",
+        "dispatched_at": "2026-09-22T09:15:00.000Z"
+      },
+      {
+        "id": "afdf7ba4-7434-4ccc-a265-81bda7518999",
+        "shipment_code": "SHP-0022",
+        "sales_order_id": "3f5c02ce-1e8e-4561-b5a2-77ef4987a983",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0024",
+        "dispatched_at": "2026-11-25T09:15:00.000Z"
+      },
+      {
+        "id": "b3a11344-3131-43ab-89ac-da31738915bb",
+        "shipment_code": "SHP-0001",
+        "sales_order_id": "a015221d-4f23-4c06-b5a0-2c37da6ece63",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0001",
+        "dispatched_at": "2026-09-21T08:00:00.000Z"
+      },
+      {
+        "id": "b3a46ddb-cf02-43ee-b3dc-7b78c6ab2ad5",
+        "shipment_code": "SHP-0006",
+        "sales_order_id": "fc2764e3-bd94-438f-bbdb-81bdeb0aca22",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0006",
+        "dispatched_at": "2026-10-05T08:20:00.000Z"
+      },
+      {
+        "id": "b5f35e3d-3a54-4e18-837c-48d0e6f4f98a",
+        "shipment_code": "SHP-0008",
+        "sales_order_id": "2edf23f2-ebc2-46b3-bf9e-f4b4f4e57209",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-W5-SHORT",
+        "dispatched_at": "2026-10-22T04:00:00.000Z"
+      },
+      {
+        "id": "c0e19f09-0843-46ce-82dc-6d621e0e1235",
+        "shipment_code": "SHP-0007",
+        "sales_order_id": "30eecfe9-609d-424c-ad10-8709dbc5eb6a",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0007",
+        "dispatched_at": "2026-10-07T09:15:00.000Z"
+      },
+      {
+        "id": "c4adc9e4-c15a-4049-a1f7-363c395b7198",
+        "shipment_code": "SHP-0010",
+        "sales_order_id": "27c63997-8113-4c3d-beb6-ae886aeaaea3",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0010",
+        "dispatched_at": "2026-10-28T08:30:00.000Z"
+      },
+      {
+        "id": "db051853-9130-4036-98fd-82621d090f19",
+        "shipment_code": "SHP-0018",
+        "sales_order_id": "8e5253f0-e09d-4360-b706-00b63f63c4fb",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0018",
+        "dispatched_at": "2026-11-13T09:30:00.000Z"
+      },
+      {
+        "id": "e159143b-2234-4802-b572-735b34301c41",
+        "shipment_code": "SHP-0016",
+        "sales_order_id": "12be7fe8-cfc3-4a32-b32d-592504b50fef",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Giao hàng nhanh",
+        "tracking_code": "TRK-SO-0016",
+        "dispatched_at": "2026-11-12T09:30:00.000Z"
+      },
+      {
+        "id": "ed931294-c2a3-4501-9515-c5666e472e69",
+        "shipment_code": "SHP-0005",
+        "sales_order_id": "a01c3d9f-83e3-4953-a9b0-0d3602b4bd23",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0005",
+        "dispatched_at": "2026-09-29T09:40:00.000Z"
+      },
+      {
+        "id": "ef3aa229-733c-4368-926f-cc8d1910b162",
+        "shipment_code": "SHP-0024",
+        "sales_order_id": "add5c21f-91e6-4bcd-97bb-7536f35ee354",
+        "dispatched_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "carrier_method": "Xe tải LNS Logistics",
+        "tracking_code": "TRK-SO-0026",
+        "dispatched_at": "2026-11-27T09:15:00.000Z"
+      }
+    ],
+    "shipment_items": [
+      {
+        "id": "0804a2f8-53ef-41b8-be23-0def4716043c",
+        "shipment_id": "ef3aa229-733c-4368-926f-cc8d1910b162",
+        "sales_order_item_id": "2ff60174-84e7-4ec8-985c-ab4b7b65f2ec",
+        "shipped_base_qty": 12
+      },
+      {
+        "id": "12a8002f-2ef1-43ec-8c61-d0c393cdac91",
+        "shipment_id": "c4adc9e4-c15a-4049-a1f7-363c395b7198",
+        "sales_order_item_id": "4d18e01b-6f0d-4e46-b8e8-c08d145af3a0",
+        "shipped_base_qty": 10
+      },
+      {
+        "id": "1f5fab4d-14e4-445e-9df9-75bba1dc6c9d",
+        "shipment_id": "a3574b85-fd6e-4ceb-9ddf-5f31d2156f01",
+        "sales_order_item_id": "8915e89a-786a-4709-9147-3a0ddd8bc0e6",
+        "shipped_base_qty": 12
+      },
+      {
+        "id": "342d97a6-efb5-49c2-9210-6c7395a4d78d",
+        "shipment_id": "00c23e7e-8549-4767-a85d-bc45302a3aad",
+        "sales_order_item_id": "44aef821-3a9e-478c-b40a-51a3ffd566ed",
+        "shipped_base_qty": 12
+      },
+      {
+        "id": "37cd9b49-c978-4eb6-9b1b-4c82b696d993",
+        "shipment_id": "034b8f87-3e5c-45b3-8c63-49a63e5f001e",
+        "sales_order_item_id": "8f6854a2-5d36-49f8-82c7-87f98b7fbaca",
+        "shipped_base_qty": 8
+      },
+      {
+        "id": "3936e57e-7780-4ce3-9912-9ee48b8aece1",
+        "shipment_id": "b3a46ddb-cf02-43ee-b3dc-7b78c6ab2ad5",
+        "sales_order_item_id": "70d1b92f-3a6f-4366-8af2-7e9dd3be5efc",
+        "shipped_base_qty": 8
+      },
+      {
+        "id": "39c1f2a7-086e-4ab2-b00e-fe7b62ef3d73",
+        "shipment_id": "c0e19f09-0843-46ce-82dc-6d621e0e1235",
+        "sales_order_item_id": "7b574a5f-8c01-4118-9dd3-cb4e84212348",
+        "shipped_base_qty": 10
+      },
+      {
+        "id": "42c4cf56-5a95-41a0-974b-185fbeedb46c",
+        "shipment_id": "8fd4d581-fcfa-403b-8f54-1be130e1b0ea",
+        "sales_order_item_id": "0988ca66-715a-4eab-8a9b-b477418d974b",
+        "shipped_base_qty": 8
+      },
+      {
+        "id": "46df9180-ed00-4b61-adf6-9c23f694f6bc",
+        "shipment_id": "db051853-9130-4036-98fd-82621d090f19",
+        "sales_order_item_id": "7e4d2fe6-510f-4ea8-99a0-fb450ed4cb61",
+        "shipped_base_qty": 10
+      },
+      {
+        "id": "47482f7c-4563-43d4-a199-002c7d530ec0",
+        "shipment_id": "58df04ce-d98d-4bdd-95a8-12e3b90cb634",
+        "sales_order_item_id": "13795616-0a13-4d4f-b1f6-270006cb7dbc",
+        "shipped_base_qty": 6
+      },
+      {
+        "id": "543fe8ea-75c6-4ab7-bfd3-e424b78831cf",
+        "shipment_id": "e159143b-2234-4802-b572-735b34301c41",
+        "sales_order_item_id": "85bac93d-680b-4f63-a8e8-a627cf24d9a6",
+        "shipped_base_qty": 10
+      },
+      {
+        "id": "5c2ceb4f-561a-44af-b122-dae4e64afd6d",
+        "shipment_id": "afdf7ba4-7434-4ccc-a265-81bda7518999",
+        "sales_order_item_id": "7fd6e047-be44-4928-b0ab-8467400293c9",
+        "shipped_base_qty": 10
+      },
+      {
+        "id": "5c63e891-7c5d-44ef-8235-ca03c3837b26",
+        "shipment_id": "b5f35e3d-3a54-4e18-837c-48d0e6f4f98a",
+        "sales_order_item_id": "a066edaa-18b9-4620-8828-101a3baed934",
+        "shipped_base_qty": 28
+      },
+      {
+        "id": "69aef9fb-0dfc-4484-9782-fd8dae5878f0",
+        "shipment_id": "1ea6a29f-cc1c-4878-9594-eae71972f868",
+        "sales_order_item_id": "7447d889-9381-4eef-901d-a177212a961c",
+        "shipped_base_qty": 14
+      },
+      {
+        "id": "7faab73a-b4ac-494f-b737-4a0f31ac0884",
+        "shipment_id": "30925bbd-99fc-4385-94fc-d3675054c93c",
+        "sales_order_item_id": "b49da32e-d2d1-4909-b383-b84cb497d117",
+        "shipped_base_qty": 6
+      },
+      {
+        "id": "84846d45-ccbf-475b-9018-ae6d6c49a511",
+        "shipment_id": "80c8cce4-ea64-44bf-b85e-750bd40d0f13",
+        "sales_order_item_id": "d883329d-a769-405d-bbac-0969fdcaaf89",
+        "shipped_base_qty": 26
+      },
+      {
+        "id": "8ce0da52-eb68-49ad-a26c-2d1993c78d6d",
+        "shipment_id": "6f25d03c-51f3-45a3-a20e-7e4d7517dda7",
+        "sales_order_item_id": "16b14d0e-7439-41f2-aa5e-4fc8d2bd78ae",
+        "shipped_base_qty": 8
+      },
+      {
+        "id": "8f16a79c-2cbf-4708-953a-acd92923526e",
+        "shipment_id": "64cb4c9c-a03a-49e5-b8d1-a5eb58dc704a",
+        "sales_order_item_id": "6d228c60-3d51-4400-82b4-60fc5ee51c2d",
+        "shipped_base_qty": 12
+      },
+      {
+        "id": "98101163-1560-4b73-973c-ad4ddb410097",
+        "shipment_id": "a5fcc7e1-4bb9-4b19-9a5c-ba6eb6fcf7e3",
+        "sales_order_item_id": "d9066762-b775-48b9-bdff-b77e73e532cd",
+        "shipped_base_qty": 12
+      },
+      {
+        "id": "b816b32c-b669-492b-8d76-befecb1fc485",
+        "shipment_id": "2ea67d97-217e-4824-8602-566517fc8496",
+        "sales_order_item_id": "6e437136-8be9-4f24-9693-0f8bc3259ddd",
+        "shipped_base_qty": 15
+      },
+      {
+        "id": "c3601967-63ec-4f6b-9c11-a8a7510826f8",
+        "shipment_id": "6617c206-d2e1-4eb4-92fe-9e8f70d3e068",
+        "sales_order_item_id": "cd537b98-1657-4db8-875d-11504980d304",
+        "shipped_base_qty": 24
+      },
+      {
+        "id": "ca9e7941-bee5-456c-a9c7-ea6397680de8",
+        "shipment_id": "a32e1a6d-89ff-4f6c-b81f-2b4513828e13",
+        "sales_order_item_id": "e72eac94-5adb-4b44-8e64-ef68c4116b54",
+        "shipped_base_qty": 12
+      },
+      {
+        "id": "cacef68e-d465-489e-ab46-59d1ec89729e",
+        "shipment_id": "4d31bd84-e0d6-414f-a871-6e29019a1ce5",
+        "sales_order_item_id": "b878dadc-71ae-468d-96ee-41153f6c3c23",
+        "shipped_base_qty": 10
+      },
+      {
+        "id": "d23e9e2d-35fb-4a60-9c5f-7af9b4eef680",
+        "shipment_id": "b3a11344-3131-43ab-89ac-da31738915bb",
+        "sales_order_item_id": "8ace801d-7279-4ce9-acd5-5bf91bb17832",
+        "shipped_base_qty": 10
+      },
+      {
+        "id": "de409541-ca10-4592-8a83-7531c99bdbe1",
+        "shipment_id": "ed931294-c2a3-4501-9515-c5666e472e69",
+        "sales_order_item_id": "bbde11ea-8257-4cda-b587-b0109ef51cbc",
+        "shipped_base_qty": 6
+      },
+      {
+        "id": "f03c086e-c0c5-4a7d-8b29-38d21197a18d",
+        "shipment_id": "8b67a5fd-569f-4eff-bc6a-ec1b53e1594f",
+        "sales_order_item_id": "af759d69-172f-4df8-ab16-a09e85aad9b5",
+        "shipped_base_qty": 18
+      }
+    ],
+    "damage_records": [
+      {
+        "id": "23faf903-55e9-4585-95d9-993464f967de",
+        "damage_code": "DMG-0002",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "reported_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "qty_base": 2,
+        "reason": "Rách bao bì Nui Meizan tại kho tuần 9",
+        "status": "WRITTEN_OFF",
+        "idempotency_key": null,
+        "created_at": "2026-11-18T02:30:00.000Z",
+        "resolved_at": "2026-11-18T07:00:00.000Z",
+        "resolution_note": "Duyệt hủy 2 gói LNS259 rách bao"
+      },
+      {
+        "id": "8a1eaf92-90ff-428d-a347-5de8a5863e16",
+        "damage_code": "DMG-0001",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "reported_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "qty_base": 4,
+        "reason": "Vỡ chai tương ớt Nam Dương khi bốc xếp tuần 9",
+        "status": "WRITTEN_OFF",
+        "idempotency_key": null,
+        "created_at": "2026-11-17T03:00:00.000Z",
+        "resolved_at": "2026-11-17T08:00:00.000Z",
+        "resolution_note": "Duyệt hủy 4 chai LNS246 hỏng W9"
+      },
+      {
+        "id": "e5e709d2-2379-4d78-9c9f-aeb136931322",
+        "damage_code": "DMG-0003",
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "reported_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "approved_by": null,
+        "qty_base": 3,
+        "reason": "Móp vỡ gói mì trứng khi soạn đơn SO-0029",
+        "status": "QUARANTINED",
+        "idempotency_key": null,
+        "created_at": "2026-12-08T07:10:00.000Z",
+        "resolved_at": null,
+        "resolution_note": null
+      }
+    ],
+    "sales_returns": [
+      {
+        "id": "1addb465-1d7c-4418-9173-881fd66235bd",
+        "return_code": "RET-0002",
+        "shipment_id": "1ea6a29f-cc1c-4878-9594-eae71972f868",
+        "processed_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "status": "PROCESSED",
+        "note": "Hoàn 2 gói Nui Meizan còn nguyên tem",
+        "idempotency_key": null,
+        "created_at": "2026-11-28T03:15:00.000Z",
+        "damaged_written_off_by": null,
+        "damaged_written_off_at": null,
+        "damaged_write_off_note": null
+      },
+      {
+        "id": "47a24d6f-3f84-41b0-9c03-2d6b86ce75e8",
+        "return_code": "RET-0003",
+        "shipment_id": "4d31bd84-e0d6-414f-a871-6e29019a1ce5",
+        "processed_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "status": "PROCESSED",
+        "note": "Hoàn 2 chai Tương ớt Sriracha còn nguyên niêm phong",
+        "idempotency_key": null,
+        "created_at": "2026-11-28T04:00:00.000Z",
+        "damaged_written_off_by": null,
+        "damaged_written_off_at": null,
+        "damaged_write_off_note": null
+      },
+      {
+        "id": "991a8ddc-a673-437e-a08d-b7c6408865b3",
+        "return_code": "RET-0001",
+        "shipment_id": "b3a46ddb-cf02-43ee-b3dc-7b78c6ab2ad5",
+        "processed_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "status": "PROCESSED",
+        "note": "Khách trả lại 3 gói Bột chiên giòn Meizan (2 tốt, 1 rách bao bì)",
+        "idempotency_key": null,
+        "created_at": "2026-10-08T06:15:00.000Z",
+        "damaged_written_off_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "damaged_written_off_at": "2026-10-09T02:45:00.000Z",
+        "damaged_write_off_note": "Duyệt hủy 1 gói LNS274 hoàn hỏng"
+      },
+      {
+        "id": "cbac2e8e-80ba-4398-9975-7bdf481e5049",
+        "return_code": "RET-0004",
+        "shipment_id": "58df04ce-d98d-4bdd-95a8-12e3b90cb634",
+        "processed_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "status": "PROCESSED",
+        "note": "Hoàn trả Bún tươi Meizan có 2 gói rách túi chờ Quản lý duyệt hủy",
+        "idempotency_key": null,
+        "created_at": "2026-12-05T04:20:00.000Z",
+        "damaged_written_off_by": null,
+        "damaged_written_off_at": null,
+        "damaged_write_off_note": null
+      }
+    ],
+    "sales_return_items": [
+      {
+        "id": "08aee6a6-0a9c-4d23-97b8-5fdf62aefd3c",
+        "sales_return_id": "991a8ddc-a673-437e-a08d-b7c6408865b3",
+        "shipment_item_id": "3936e57e-7780-4ce3-9912-9ee48b8aece1",
+        "sellable_base_qty": 2,
+        "damaged_base_qty": 1,
+        "reason": "Rách bao bì vận chuyển"
+      },
+      {
+        "id": "0b601323-d87b-4697-9c1a-2545ab82ae9f",
+        "sales_return_id": "47a24d6f-3f84-41b0-9c03-2d6b86ce75e8",
+        "shipment_item_id": "cacef68e-d465-489e-ab46-59d1ec89729e",
+        "sellable_base_qty": 2,
+        "damaged_base_qty": 0,
+        "reason": "Khách đặt nhầm dung tích"
+      },
+      {
+        "id": "ae528092-0ddc-43f6-a192-0e67545b7d76",
+        "sales_return_id": "cbac2e8e-80ba-4398-9975-7bdf481e5049",
+        "shipment_item_id": "47482f7c-4563-43d4-a199-002c7d530ec0",
+        "sellable_base_qty": 1,
+        "damaged_base_qty": 2,
+        "reason": "Ẩm rách bao bì khi vận chuyển"
+      },
+      {
+        "id": "ce633a59-9ae6-4066-8ea4-5c831f03ee87",
+        "sales_return_id": "1addb465-1d7c-4418-9173-881fd66235bd",
+        "shipment_item_id": "69aef9fb-0dfc-4484-9782-fd8dae5878f0",
+        "sellable_base_qty": 2,
+        "damaged_base_qty": 0,
+        "reason": "Khách đổi quy cách"
+      }
+    ],
+    "inventory_balances": [
+      {
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "on_hand_qty": 84,
+        "reserved_qty": 0,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-11-11T09:30:00.000Z"
+      },
+      {
+        "product_id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "on_hand_qty": 48,
+        "reserved_qty": 0,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-11-27T09:15:00.000Z"
+      },
+      {
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "on_hand_qty": 114,
+        "reserved_qty": 0,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-11-26T09:15:00.000Z"
+      },
+      {
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "on_hand_qty": 34,
+        "reserved_qty": 0,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-11-25T09:15:00.000Z"
+      },
+      {
+        "product_id": "81c19d8f-d509-4c74-8357-d384250a665e",
+        "on_hand_qty": 10,
+        "reserved_qty": 0,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-12-09T17:17:41.419Z"
+      },
+      {
+        "product_id": "8bbd6b87-ff8a-4723-b627-bb4a6b76b416",
+        "on_hand_qty": 14,
+        "reserved_qty": 0,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-09-23T09:10:00.000Z"
+      },
+      {
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "on_hand_qty": 73,
+        "reserved_qty": 8,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-12-09T17:17:42.098Z"
+      },
+      {
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "on_hand_qty": 62,
+        "reserved_qty": 11,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-12-09T17:17:42.060Z"
+      },
+      {
+        "product_id": "cbcc47df-1bd0-40b6-9e5c-92203757a3a4",
+        "on_hand_qty": 22,
+        "reserved_qty": 0,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-11-13T09:30:00.000Z"
+      },
+      {
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "on_hand_qty": 14,
+        "reserved_qty": 11,
+        "quarantine_qty": 3,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-12-09T17:17:42.020Z"
+      },
+      {
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "on_hand_qty": 29,
+        "reserved_qty": 0,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 2,
+        "updated_at": "2026-12-09T17:17:42.005Z"
+      },
+      {
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "on_hand_qty": 8,
+        "reserved_qty": 0,
+        "quarantine_qty": 0,
+        "returned_damaged_qty": 0,
+        "updated_at": "2026-12-08T08:00:00.000Z"
+      }
+    ],
+    "stock_movements": [
+      {
+        "id": "005f046a-2b3e-4643-92f8-7c8a3b037ddd",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 12,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "4b1e351b-d5c0-435e-a4ce-ccd33ca984be",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-08T08:30:00.000Z"
+      },
+      {
+        "id": "019a596f-af11-4894-9081-aa1a5b2b7429",
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 48,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "17866ba8-161c-4ad9-94e2-c233335bfcc8",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-09T07:30:00.000Z"
+      },
+      {
+        "id": "029a2317-0cca-4ae3-aa51-a3d90c37526a",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "RESERVE",
+        "qty_delta": 6,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "13795616-0a13-4d4f-b1f6-270006cb7dbc",
+        "ref_id": "7b2c0f7f-c2a1-4ca5-a2ae-4787f8d2ad74",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-12-03T02:50:00.000Z"
+      },
+      {
+        "id": "0364e2c4-913b-43d4-ac3f-b88a01a05e91",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "RESERVE",
+        "qty_delta": 10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "7fd6e047-be44-4928-b0ab-8467400293c9",
+        "ref_id": "3f5c02ce-1e8e-4561-b5a2-77ef4987a983",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-25T05:45:00.000Z"
+      },
+      {
+        "id": "040c30a3-22c1-4298-a7b4-445e5a139dcc",
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "8915e89a-786a-4709-9147-3a0ddd8bc0e6",
+        "ref_id": "a3574b85-fd6e-4ceb-9ddf-5f31d2156f01",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-23T08:40:00.000Z"
+      },
+      {
+        "id": "044dff8f-e677-410f-845c-11827552585c",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "RESERVE",
+        "qty_delta": 8,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "8f6854a2-5d36-49f8-82c7-87f98b7fbaca",
+        "ref_id": "ac55fe56-89bd-4f5c-bc31-36ebc63a5807",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-25T04:45:00.000Z"
+      },
+      {
+        "id": "09d58089-60b0-4215-8027-22b33d9f5bdd",
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 96,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "d7a46d2c-cf86-4c80-a338-67be4bd7d48d",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T06:30:00.000Z"
+      },
+      {
+        "id": "0dae7527-3eee-45e2-bb38-8f5809662b47",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "d9066762-b775-48b9-bdff-b77e73e532cd",
+        "ref_id": "a5fcc7e1-4bb9-4b19-9a5c-ba6eb6fcf7e3",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-22T09:15:00.000Z"
+      },
+      {
+        "id": "0de3575a-652a-4c80-af7e-7d74e70e4679",
+        "product_id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "movement_type": "RESERVE",
+        "qty_delta": 10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "4d18e01b-6f0d-4e46-b8e8-c08d145af3a0",
+        "ref_id": "27c63997-8113-4c3d-beb6-ae886aeaaea3",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-10-28T03:15:00.000Z"
+      },
+      {
+        "id": "0e860426-6b22-4a7b-91df-872917d26473",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "85bac93d-680b-4f63-a8e8-a627cf24d9a6",
+        "ref_id": "e159143b-2234-4802-b572-735b34301c41",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-12T09:30:00.000Z"
+      },
+      {
+        "id": "17eaa30b-dfe4-470b-b3f1-ff188593e0f6",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "RESERVE",
+        "qty_delta": 8,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "16b14d0e-7439-41f2-aa5e-4fc8d2bd78ae",
+        "ref_id": "736ad489-447a-49d9-be69-868f3d8b93b4",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-09-23T07:20:00.000Z"
+      },
+      {
+        "id": "1ab6fa0b-d2e0-4dc5-95d6-b7c042686d30",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "7fd6e047-be44-4928-b0ab-8467400293c9",
+        "ref_id": "afdf7ba4-7434-4ccc-a265-81bda7518999",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-25T09:15:00.000Z"
+      },
+      {
+        "id": "1acf8fd9-3f5a-4d1b-9bc8-da4ee5256dfa",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "RETURN_DAMAGED",
+        "qty_delta": 2,
+        "balance_bucket": "RETURNED_DAMAGED",
+        "ref_type": "SALES_RETURN",
+        "sales_order_item_id": null,
+        "ref_id": "cbac2e8e-80ba-4398-9975-7bdf481e5049",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-05T04:20:00.000Z"
+      },
+      {
+        "id": "1b23a3b8-735f-4cb6-917c-2ef6fe350a6d",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -8,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "8f6854a2-5d36-49f8-82c7-87f98b7fbaca",
+        "ref_id": "034b8f87-3e5c-45b3-8c63-49a63e5f001e",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-25T09:15:00.000Z"
+      },
+      {
+        "id": "1c72f21d-ea42-4df6-836e-1bb7c4960599",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "RETURN_RESTOCK",
+        "qty_delta": 2,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SALES_RETURN",
+        "sales_order_item_id": null,
+        "ref_id": "1addb465-1d7c-4418-9173-881fd66235bd",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-28T03:15:00.000Z"
+      },
+      {
+        "id": "1f0bff4a-65e5-477a-89ea-c82a4c1a9ada",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -28,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "a066edaa-18b9-4620-8828-101a3baed934",
+        "ref_id": "b5f35e3d-3a54-4e18-837c-48d0e6f4f98a",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-22T04:00:00.000Z"
+      },
+      {
+        "id": "2199f233-a300-447f-8531-b0d09420b178",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "RESERVE",
+        "qty_delta": 26,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "d883329d-a769-405d-bbac-0969fdcaaf89",
+        "ref_id": "6f62fa53-b4ef-4c6f-9851-b98e32d0b329",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-12-08T03:15:00.000Z"
+      },
+      {
+        "id": "24ffb391-de88-4312-9a14-4e56a130f88d",
+        "product_id": "cbcc47df-1bd0-40b6-9e5c-92203757a3a4",
+        "movement_type": "RESERVE",
+        "qty_delta": 8,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "0988ca66-715a-4eab-8a9b-b477418d974b",
+        "ref_id": "7ec898ad-5147-491b-b759-d03c7f36bf77",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-13T06:25:00.000Z"
+      },
+      {
+        "id": "259473b8-bf0b-42e6-bba2-6b16c207a193",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -6,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "bbde11ea-8257-4cda-b587-b0109ef51cbc",
+        "ref_id": "ed931294-c2a3-4501-9515-c5666e472e69",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-29T09:40:00.000Z"
+      },
+      {
+        "id": "29982e23-86fb-408d-9523-faf9f255e8bc",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "7b574a5f-8c01-4118-9dd3-cb4e84212348",
+        "ref_id": "c0e19f09-0843-46ce-82dc-6d621e0e1235",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-07T09:15:00.000Z"
+      },
+      {
+        "id": "2b533ceb-a4fb-4fbc-b5fb-dbfaa13ce41f",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "e72eac94-5adb-4b44-8e64-ef68c4116b54",
+        "ref_id": "a32e1a6d-89ff-4f6c-b81f-2b4513828e13",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-10T09:30:00.000Z"
+      },
+      {
+        "id": "2e8cbaf9-d979-41e9-b94c-b5037381b23b",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "RELEASE",
+        "qty_delta": -5,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "e3115e91-a68d-4584-9487-b6c150311e17",
+        "ref_id": "5f052373-8936-46de-8fec-29737edf78a5",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-20T07:00:00.000Z"
+      },
+      {
+        "id": "2e9729b6-0663-4404-9e4a-2bbc421343f8",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "WRITE_OFF",
+        "qty_delta": -4,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "DAMAGE_RECORD",
+        "sales_order_item_id": null,
+        "ref_id": "8a1eaf92-90ff-428d-a347-5de8a5863e16",
+        "created_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "created_at": "2026-11-17T08:00:00.000Z"
+      },
+      {
+        "id": "2fa71d1b-142e-42f3-a1f8-5a4c33bc209c",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -8,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "16b14d0e-7439-41f2-aa5e-4fc8d2bd78ae",
+        "ref_id": "6f25d03c-51f3-45a3-a20e-7e4d7517dda7",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-24T03:30:00.000Z"
+      },
+      {
+        "id": "338524c7-bb83-4f46-ad89-bb0f94f243ec",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -15,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "6e437136-8be9-4f24-9693-0f8bc3259ddd",
+        "ref_id": "2ea67d97-217e-4824-8602-566517fc8496",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-06T10:00:00.000Z"
+      },
+      {
+        "id": "348de031-18c9-4363-b095-bb720bcc801b",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 24,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "bed6df4a-3d28-46f4-aa6b-b76055020ce3",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-01T07:20:00.000Z"
+      },
+      {
+        "id": "37ad9e91-ff50-44a7-9ae3-46c496e3d8bc",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "QUARANTINE",
+        "qty_delta": 2,
+        "balance_bucket": "QUARANTINE",
+        "ref_type": "DAMAGE_RECORD",
+        "sales_order_item_id": null,
+        "ref_id": "23faf903-55e9-4585-95d9-993464f967de",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-18T02:30:00.000Z"
+      },
+      {
+        "id": "38218681-6a55-41c5-941e-c0b221dd2f59",
+        "product_id": "cbcc47df-1bd0-40b6-9e5c-92203757a3a4",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -8,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "0988ca66-715a-4eab-8a9b-b477418d974b",
+        "ref_id": "8fd4d581-fcfa-403b-8f54-1be130e1b0ea",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-13T09:30:00.000Z"
+      },
+      {
+        "id": "38b96be3-d1ef-4e00-bd4a-32bf341c1539",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "RESERVE",
+        "qty_delta": 14,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "7447d889-9381-4eef-901d-a177212a961c",
+        "ref_id": "cceca6e7-e540-4db2-84ff-264d0351e90c",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-23T02:45:00.000Z"
+      },
+      {
+        "id": "3957c418-219b-49fb-b171-ac87e78830fa",
+        "product_id": "8bbd6b87-ff8a-4723-b627-bb4a6b76b416",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 20,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "a75a6009-3521-41e3-99b8-86494c34d7d5",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T07:30:00.000Z"
+      },
+      {
+        "id": "3a9ca1f4-129f-4cba-b24e-841547ba7874",
+        "product_id": "cbcc47df-1bd0-40b6-9e5c-92203757a3a4",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 30,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "a75a6009-3521-41e3-99b8-86494c34d7d5",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T07:30:00.000Z"
+      },
+      {
+        "id": "434b3a1d-f952-4a9c-8331-c396333783bb",
+        "product_id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "2ff60174-84e7-4ec8-985c-ab4b7b65f2ec",
+        "ref_id": "ef3aa229-733c-4368-926f-cc8d1910b162",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-27T09:15:00.000Z"
+      },
+      {
+        "id": "4c645a5b-77a5-419d-ab7e-6b94e494f92a",
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 24,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T08:30:00.000Z"
+      },
+      {
+        "id": "4fc16fba-6cf5-495b-8764-08f41beb7bd3",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -14,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "7447d889-9381-4eef-901d-a177212a961c",
+        "ref_id": "1ea6a29f-cc1c-4878-9594-eae71972f868",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-23T09:15:00.000Z"
+      },
+      {
+        "id": "50e81ce2-0d1e-4af6-966f-7943d8cdd334",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "RESERVE",
+        "qty_delta": 12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "44aef821-3a9e-478c-b40a-51a3ffd566ed",
+        "ref_id": "c952f8db-b62d-48c7-b670-754f15f87d70",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-04T02:20:00.000Z"
+      },
+      {
+        "id": "51245a33-829f-4785-86ca-3fe0e7a1b367",
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "movement_type": "RESERVE",
+        "qty_delta": 18,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "af759d69-172f-4df8-ab16-a09e85aad9b5",
+        "ref_id": "9504ad98-4b63-4fa9-aec3-a68db57a3aaa",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-26T02:45:00.000Z"
+      },
+      {
+        "id": "55557c96-81fd-4d65-82c8-1c669dc5d9fe",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -8,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "16b14d0e-7439-41f2-aa5e-4fc8d2bd78ae",
+        "ref_id": "6f25d03c-51f3-45a3-a20e-7e4d7517dda7",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-24T03:30:00.000Z"
+      },
+      {
+        "id": "57a0075d-c6ea-40ad-8454-f92e05ac61e9",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -8,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "70d1b92f-3a6f-4366-8af2-7e9dd3be5efc",
+        "ref_id": "b3a46ddb-cf02-43ee-b3dc-7b78c6ab2ad5",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-05T08:20:00.000Z"
+      },
+      {
+        "id": "57fa0ff0-d794-49ec-aaba-dcdbfcf7fcf4",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 12,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "7688a636-0eb8-455a-86cb-60922542fc5d",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-06T04:00:00.000Z"
+      },
+      {
+        "id": "59f45708-7bd6-4e8e-b0f5-29ae02ef0670",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 24,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "94fe1d01-af1f-42ec-a987-ca782253c2f1",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-02T07:00:00.000Z"
+      },
+      {
+        "id": "5a3be64a-d819-443b-98c2-331a246d25cc",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "RESERVE",
+        "qty_delta": 15,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "6e437136-8be9-4f24-9693-0f8bc3259ddd",
+        "ref_id": "9443fe49-6cb9-4197-9383-bbd21fbc6c0f",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-06T07:30:00.000Z"
+      },
+      {
+        "id": "5bb4a9a7-cc5a-4e70-9f21-cd2236f3b7aa",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 36,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "940cb379-2340-4c35-88b8-318a53f38f96",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-03T06:30:00.000Z"
+      },
+      {
+        "id": "5f60b0c7-621c-490a-8f59-39ad4917c412",
+        "product_id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "movement_type": "RESERVE",
+        "qty_delta": 12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "2ff60174-84e7-4ec8-985c-ab4b7b65f2ec",
+        "ref_id": "add5c21f-91e6-4bcd-97bb-7536f35ee354",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-27T03:45:00.000Z"
+      },
+      {
+        "id": "646fce48-af8e-46a9-9062-cb7ed269544f",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "b878dadc-71ae-468d-96ee-41153f6c3c23",
+        "ref_id": "4d31bd84-e0d6-414f-a871-6e29019a1ce5",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-24T09:15:00.000Z"
+      },
+      {
+        "id": "649f4a1b-a2d4-463e-8a1d-4104c40c8dd1",
+        "product_id": "8bbd6b87-ff8a-4723-b627-bb4a6b76b416",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -6,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "b49da32e-d2d1-4909-b383-b84cb497d117",
+        "ref_id": "30925bbd-99fc-4385-94fc-d3675054c93c",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-23T09:10:00.000Z"
+      },
+      {
+        "id": "65d8c16c-905e-4cb4-90ea-c33aca0e3336",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "RESERVE",
+        "qty_delta": 10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "b878dadc-71ae-468d-96ee-41153f6c3c23",
+        "ref_id": "91c0c938-a5ac-4f2d-9811-acda15461a66",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-24T03:45:00.000Z"
+      },
+      {
+        "id": "67de3e57-1e32-4ee0-b2eb-8652e220677d",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 12,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "7688a636-0eb8-455a-86cb-60922542fc5d",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-06T04:00:00.000Z"
+      },
+      {
+        "id": "68033b38-8b23-4752-b303-e16a1b5227ce",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "RESERVE",
+        "qty_delta": 5,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "e3115e91-a68d-4584-9487-b6c150311e17",
+        "ref_id": "5f052373-8936-46de-8fec-29737edf78a5",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-19T02:20:00.000Z"
+      },
+      {
+        "id": "6c1c745a-717f-4fb8-8c77-8813f5f6f51a",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -8,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "8f6854a2-5d36-49f8-82c7-87f98b7fbaca",
+        "ref_id": "034b8f87-3e5c-45b3-8c63-49a63e5f001e",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-25T09:15:00.000Z"
+      },
+      {
+        "id": "6d38ada7-43c6-402b-85f5-06e304b34fc4",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -15,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "6e437136-8be9-4f24-9693-0f8bc3259ddd",
+        "ref_id": "2ea67d97-217e-4824-8602-566517fc8496",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-06T10:00:00.000Z"
+      },
+      {
+        "id": "6d59d285-dd14-4fe8-b3c7-19c5355135c4",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "movement_type": "RESERVE",
+        "qty_delta": 12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "d9066762-b775-48b9-bdff-b77e73e532cd",
+        "ref_id": "1c4aff66-788a-4747-b32c-25eb2e009314",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-09-22T03:20:00.000Z"
+      },
+      {
+        "id": "6e67eb59-3721-4103-b598-be3e897fea6d",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "RESERVE",
+        "qty_delta": 10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "8ace801d-7279-4ce9-acd5-5bf91bb17832",
+        "ref_id": "a015221d-4f23-4c06-b5a0-2c37da6ece63",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-09-21T02:40:00.000Z"
+      },
+      {
+        "id": "6eae3222-8149-4c36-bbcb-877ed8d4916f",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "85bac93d-680b-4f63-a8e8-a627cf24d9a6",
+        "ref_id": "e159143b-2234-4802-b572-735b34301c41",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-12T09:30:00.000Z"
+      },
+      {
+        "id": "7001cb85-3f1c-443a-94e4-c0f24d8f5b28",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "RESERVE",
+        "qty_delta": 12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "6d228c60-3d51-4400-82b4-60fc5ee51c2d",
+        "ref_id": "5228b4f5-dfb0-40a0-b460-1d6637866fb0",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-10T02:25:00.000Z"
+      },
+      {
+        "id": "700d08c0-d515-49e6-ac5f-79e1c3ce9876",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 24,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "bed6df4a-3d28-46f4-aa6b-b76055020ce3",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-01T07:20:00.000Z"
+      },
+      {
+        "id": "7019158a-abd1-417e-ac50-bf74143563e6",
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "movement_type": "RELEASE",
+        "qty_delta": -2,
+        "balance_bucket": "RESERVED",
+        "ref_type": "DAMAGE_RECORD",
+        "sales_order_item_id": "709f579c-d457-497d-8ff9-ee78cb030591",
+        "ref_id": "e5e709d2-2379-4d78-9c9f-aeb136931322",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-08T07:10:00.000Z"
+      },
+      {
+        "id": "71862dc3-85c5-4c49-91e6-fd57d95a2d68",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "WRITE_OFF",
+        "qty_delta": -2,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "DAMAGE_RECORD",
+        "sales_order_item_id": null,
+        "ref_id": "23faf903-55e9-4585-95d9-993464f967de",
+        "created_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "created_at": "2026-11-18T07:00:00.000Z"
+      },
+      {
+        "id": "71d3df3b-7e99-4340-9f3e-caadb4f5b6ff",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 48,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "c316eb84-ccc4-4b21-9ab6-78edf749bd37",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-21T07:00:00.000Z"
+      },
+      {
+        "id": "736c9fc5-7442-4f72-89d6-6d156b98d758",
+        "product_id": "8bbd6b87-ff8a-4723-b627-bb4a6b76b416",
+        "movement_type": "RESERVE",
+        "qty_delta": 6,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "b49da32e-d2d1-4909-b383-b84cb497d117",
+        "ref_id": "894369b3-75d5-46f9-9537-aad9b5a7069b",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-09-23T04:30:00.000Z"
+      },
+      {
+        "id": "7547df4c-8dfd-4005-b858-aba62fd0bb21",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "44aef821-3a9e-478c-b40a-51a3ffd566ed",
+        "ref_id": "00c23e7e-8549-4767-a85d-bc45302a3aad",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-04T09:00:00.000Z"
+      },
+      {
+        "id": "75677a30-aa3f-4b2c-8479-3917e41e7dc8",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "RETURN_DAMAGED",
+        "qty_delta": 1,
+        "balance_bucket": "RETURNED_DAMAGED",
+        "ref_type": "SALES_RETURN",
+        "sales_order_item_id": null,
+        "ref_id": "991a8ddc-a673-437e-a08d-b7c6408865b3",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-08T06:15:00.000Z"
+      },
+      {
+        "id": "762c30fb-b3e3-46d7-9aed-e73382b713be",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "RESERVE",
+        "qty_delta": 8,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "548f5d3f-afbd-420a-807b-4a4f76fbce8e",
+        "ref_id": "44b1e613-5351-4695-9667-6f3ee197f6c5",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-12-09T02:20:00.000Z"
+      },
+      {
+        "id": "78a3bde2-ff94-4f1c-9255-1b99c9c03835",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 12,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "94fe1d01-af1f-42ec-a987-ca782253c2f1",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-02T07:00:00.000Z"
+      },
+      {
+        "id": "78d0632b-c6e3-4a84-aa1b-4776d0eaa28a",
+        "product_id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "4d18e01b-6f0d-4e46-b8e8-c08d145af3a0",
+        "ref_id": "c4adc9e4-c15a-4049-a1f7-363c395b7198",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-28T08:30:00.000Z"
+      },
+      {
+        "id": "7908da2a-4515-4b1c-882f-256b3fd7a7ac",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "d9066762-b775-48b9-bdff-b77e73e532cd",
+        "ref_id": "a5fcc7e1-4bb9-4b19-9a5c-ba6eb6fcf7e3",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-22T09:15:00.000Z"
+      },
+      {
+        "id": "799d5da4-aef1-4d29-8794-ebe940f9b49e",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "b878dadc-71ae-468d-96ee-41153f6c3c23",
+        "ref_id": "4d31bd84-e0d6-414f-a871-6e29019a1ce5",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-24T09:15:00.000Z"
+      },
+      {
+        "id": "7b9e99ae-aefe-4bd2-add7-8968c8e42c17",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 20,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "940cb379-2340-4c35-88b8-318a53f38f96",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-03T06:30:00.000Z"
+      },
+      {
+        "id": "7c564e38-0b4b-4748-a4ab-4989dc025b36",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -14,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "7447d889-9381-4eef-901d-a177212a961c",
+        "ref_id": "1ea6a29f-cc1c-4878-9594-eae71972f868",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-23T09:15:00.000Z"
+      },
+      {
+        "id": "7cfd3a58-469e-40c7-9abc-f583d4f7df19",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "e72eac94-5adb-4b44-8e64-ef68c4116b54",
+        "ref_id": "a32e1a6d-89ff-4f6c-b81f-2b4513828e13",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-10T09:30:00.000Z"
+      },
+      {
+        "id": "7deb6849-63dd-4768-b9eb-dd1b007c4e8f",
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "7e4d2fe6-510f-4ea8-99a0-fb450ed4cb61",
+        "ref_id": "db051853-9130-4036-98fd-82621d090f19",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-13T09:30:00.000Z"
+      },
+      {
+        "id": "7e726e25-740d-437d-b69a-fb163d87fc90",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -6,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "bbde11ea-8257-4cda-b587-b0109ef51cbc",
+        "ref_id": "ed931294-c2a3-4501-9515-c5666e472e69",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-29T09:40:00.000Z"
+      },
+      {
+        "id": "817b3ec3-bc2f-4dbc-af65-a02b1d4f39e9",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "QUARANTINE",
+        "qty_delta": 4,
+        "balance_bucket": "QUARANTINE",
+        "ref_type": "DAMAGE_RECORD",
+        "sales_order_item_id": null,
+        "ref_id": "8a1eaf92-90ff-428d-a347-5de8a5863e16",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-17T03:00:00.000Z"
+      },
+      {
+        "id": "8551dd93-e53a-4dd8-ac2c-15c75e614be5",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "RESERVE",
+        "qty_delta": 8,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "70d1b92f-3a6f-4366-8af2-7e9dd3be5efc",
+        "ref_id": "fc2764e3-bd94-438f-bbdb-81bdeb0aca22",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-10-05T02:15:00.000Z"
+      },
+      {
+        "id": "86fe406d-df31-4e0c-8b9a-f012c07f296d",
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -18,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "af759d69-172f-4df8-ab16-a09e85aad9b5",
+        "ref_id": "8b67a5fd-569f-4eff-bc6a-ec1b53e1594f",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-26T09:15:00.000Z"
+      },
+      {
+        "id": "87de63fb-041e-4080-85ee-96e5da42b221",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -26,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "d883329d-a769-405d-bbac-0969fdcaaf89",
+        "ref_id": "80c8cce4-ea64-44bf-b85e-750bd40d0f13",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-08T08:00:00.000Z"
+      },
+      {
+        "id": "8b60d22f-42fe-4a98-aab4-e904f992b842",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 24,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T08:30:00.000Z"
+      },
+      {
+        "id": "9060a1d0-9d42-46a5-bcb0-865da8798921",
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "movement_type": "RESERVE",
+        "qty_delta": 12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "8915e89a-786a-4709-9147-3a0ddd8bc0e6",
+        "ref_id": "69b2658b-1379-4ff5-9dd3-cc9d6bf6c0b6",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-10-23T02:50:00.000Z"
+      },
+      {
+        "id": "90799b27-4871-492c-a49c-02fdb8376af8",
+        "product_id": "cbcc47df-1bd0-40b6-9e5c-92203757a3a4",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -8,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "0988ca66-715a-4eab-8a9b-b477418d974b",
+        "ref_id": "8fd4d581-fcfa-403b-8f54-1be130e1b0ea",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-13T09:30:00.000Z"
+      },
+      {
+        "id": "917d855a-4624-4a11-afc5-b7dd6c45a914",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -6,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "13795616-0a13-4d4f-b1f6-270006cb7dbc",
+        "ref_id": "58df04ce-d98d-4bdd-95a8-12e3b90cb634",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-03T08:45:00.000Z"
+      },
+      {
+        "id": "95a297de-4ea6-4bdc-8c10-7c3aa9a464e8",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "WRITE_OFF",
+        "qty_delta": -1,
+        "balance_bucket": "RETURNED_DAMAGED",
+        "ref_type": "SALES_RETURN",
+        "sales_order_item_id": null,
+        "ref_id": "991a8ddc-a673-437e-a08d-b7c6408865b3",
+        "created_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "created_at": "2026-10-09T02:45:00.000Z"
+      },
+      {
+        "id": "96219388-1bf0-4150-a08e-8abfc1a10785",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 24,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "94fe1d01-af1f-42ec-a987-ca782253c2f1",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-02T07:00:00.000Z"
+      },
+      {
+        "id": "9d19f844-86d4-4400-99c4-4e5335fcac46",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -26,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "d883329d-a769-405d-bbac-0969fdcaaf89",
+        "ref_id": "80c8cce4-ea64-44bf-b85e-750bd40d0f13",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-08T08:00:00.000Z"
+      },
+      {
+        "id": "a0a0e2c0-e601-4f86-ae7d-278e0d10d330",
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "8915e89a-786a-4709-9147-3a0ddd8bc0e6",
+        "ref_id": "a3574b85-fd6e-4ceb-9ddf-5f31d2156f01",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-23T08:40:00.000Z"
+      },
+      {
+        "id": "a24c7e57-b42a-4b4f-b1f3-76421658f420",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 48,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "17866ba8-161c-4ad9-94e2-c233335bfcc8",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-09T07:30:00.000Z"
+      },
+      {
+        "id": "a5095a99-469b-4ee1-909a-fdea82d8efc7",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "44aef821-3a9e-478c-b40a-51a3ffd566ed",
+        "ref_id": "00c23e7e-8549-4767-a85d-bc45302a3aad",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-04T09:00:00.000Z"
+      },
+      {
+        "id": "a80b8ef3-272e-4071-b019-4ca85102d8a1",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "RELEASE",
+        "qty_delta": -5,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "b18405c2-cc50-4bad-8801-11eefbf422ef",
+        "ref_id": "0d56476d-5556-40c7-9e9c-d55cd0948774",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-12-01T01:30:00.000Z"
+      },
+      {
+        "id": "ae21ff5c-0714-4dd9-8380-ac981ff64f5e",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -8,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "70d1b92f-3a6f-4366-8af2-7e9dd3be5efc",
+        "ref_id": "b3a46ddb-cf02-43ee-b3dc-7b78c6ab2ad5",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-05T08:20:00.000Z"
+      },
+      {
+        "id": "b810ee02-4d84-4fae-a1b6-32dd69158eae",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "RESERVE",
+        "qty_delta": 10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "7b574a5f-8c01-4118-9dd3-cb4e84212348",
+        "ref_id": "30eecfe9-609d-424c-ad10-8709dbc5eb6a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-10-07T03:45:00.000Z"
+      },
+      {
+        "id": "ba2b324f-72b9-457c-962e-01fbe83597bb",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "7b574a5f-8c01-4118-9dd3-cb4e84212348",
+        "ref_id": "c0e19f09-0843-46ce-82dc-6d621e0e1235",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-07T09:15:00.000Z"
+      },
+      {
+        "id": "ba46fa71-2bcf-4f34-a4ec-ef5d703591c6",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -24,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "cd537b98-1657-4db8-875d-11504980d304",
+        "ref_id": "6617c206-d2e1-4eb4-92fe-9e8f70d3e068",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-11T09:30:00.000Z"
+      },
+      {
+        "id": "bbb58ed2-2f5c-44cf-a9c3-ebdb7eedc501",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "RESERVE",
+        "qty_delta": 5,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "00bb57f9-8cd1-4e27-9156-98523e5cd288",
+        "ref_id": "4ee76c12-de7a-43f8-9d84-b74e4214413a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-12-09T02:50:00.000Z"
+      },
+      {
+        "id": "bcaafeb6-d09d-4909-9474-786104580ec8",
+        "product_id": "81c19d8f-d509-4c74-8357-d384250a665e",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 10,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "a75a6009-3521-41e3-99b8-86494c34d7d5",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T07:30:00.000Z"
+      },
+      {
+        "id": "bfa5f788-667c-4e08-a192-ade3cf68c91c",
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "movement_type": "QUARANTINE",
+        "qty_delta": 3,
+        "balance_bucket": "QUARANTINE",
+        "ref_type": "DAMAGE_RECORD",
+        "sales_order_item_id": null,
+        "ref_id": "e5e709d2-2379-4d78-9c9f-aeb136931322",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-08T07:10:00.000Z"
+      },
+      {
+        "id": "c30f3082-1541-4c37-ad43-6ee79f52904b",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "RESERVE",
+        "qty_delta": 28,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "a066edaa-18b9-4620-8828-101a3baed934",
+        "ref_id": "2edf23f2-ebc2-46b3-bf9e-f4b4f4e57209",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-10-21T08:30:00.000Z"
+      },
+      {
+        "id": "c33fa05b-4f57-4839-a21a-c5d3c245ecf4",
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "7e4d2fe6-510f-4ea8-99a0-fb450ed4cb61",
+        "ref_id": "db051853-9130-4036-98fd-82621d090f19",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-13T09:30:00.000Z"
+      },
+      {
+        "id": "c4b897b9-b385-4cb1-b750-3b63a94427a8",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -6,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "13795616-0a13-4d4f-b1f6-270006cb7dbc",
+        "ref_id": "58df04ce-d98d-4bdd-95a8-12e3b90cb634",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-03T08:45:00.000Z"
+      },
+      {
+        "id": "c4b92fac-91ae-4487-8ca1-1cdd7f17819d",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "movement_type": "RESERVE",
+        "qty_delta": 24,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "cd537b98-1657-4db8-875d-11504980d304",
+        "ref_id": "f17f6dc2-99c7-4eb2-830f-c5483b2f6617",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-11T04:25:00.000Z"
+      },
+      {
+        "id": "c5dc0257-1d6f-4dd4-bdc7-227c5e6df65a",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 36,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T08:30:00.000Z"
+      },
+      {
+        "id": "c75a70d8-28c3-40db-8bc3-124127f73304",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 30,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T08:30:00.000Z"
+      },
+      {
+        "id": "c7dabc6e-de6c-4cbb-b8fa-9569bbc6834e",
+        "product_id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "4d18e01b-6f0d-4e46-b8e8-c08d145af3a0",
+        "ref_id": "c4adc9e4-c15a-4049-a1f7-363c395b7198",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-28T08:30:00.000Z"
+      },
+      {
+        "id": "cdead3ce-79c1-4e97-9447-ad5734170472",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 24,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T08:30:00.000Z"
+      },
+      {
+        "id": "cfc27600-02a3-4501-99d3-2f51adcf6f7a",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 72,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "d7a46d2c-cf86-4c80-a338-67be4bd7d48d",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T06:30:00.000Z"
+      },
+      {
+        "id": "cff1b8d9-f5e7-46b8-b96f-73db16c163c3",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "RETURN_RESTOCK",
+        "qty_delta": 2,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SALES_RETURN",
+        "sales_order_item_id": null,
+        "ref_id": "47a24d6f-3f84-41b0-9c03-2d6b86ce75e8",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-28T04:00:00.000Z"
+      },
+      {
+        "id": "d1e21013-dd3f-4d83-8ff9-568348000310",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "WRITE_OFF",
+        "qty_delta": -2,
+        "balance_bucket": "QUARANTINE",
+        "ref_type": "DAMAGE_RECORD",
+        "sales_order_item_id": null,
+        "ref_id": "23faf903-55e9-4585-95d9-993464f967de",
+        "created_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "created_at": "2026-11-18T07:00:00.000Z"
+      },
+      {
+        "id": "d54471b3-3f90-4143-88d2-aad6277fb2c3",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "RESERVE",
+        "qty_delta": 10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "85bac93d-680b-4f63-a8e8-a627cf24d9a6",
+        "ref_id": "12be7fe8-cfc3-4a32-b32d-592504b50fef",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-12T05:25:00.000Z"
+      },
+      {
+        "id": "d59befd5-ff01-48b6-8a3f-8efded37d407",
+        "product_id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 70,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "a75a6009-3521-41e3-99b8-86494c34d7d5",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T07:30:00.000Z"
+      },
+      {
+        "id": "da244848-31d8-44b1-8a35-19ec7c660bb4",
+        "product_id": "1b94f9d8-acd2-4ef1-acf0-4f67b3c77504",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -24,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "cd537b98-1657-4db8-875d-11504980d304",
+        "ref_id": "6617c206-d2e1-4eb4-92fe-9e8f70d3e068",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-11T09:30:00.000Z"
+      },
+      {
+        "id": "dffd6515-3803-4d76-a04e-4a5a022f5d11",
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "movement_type": "RESERVE",
+        "qty_delta": 13,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "709f579c-d457-497d-8ff9-ee78cb030591",
+        "ref_id": "00bb1f34-8dec-484a-910c-2546b23080ee",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-12-08T02:00:00.000Z"
+      },
+      {
+        "id": "e0364238-0308-4fed-ba3a-baa55cf49f8e",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "8ace801d-7279-4ce9-acd5-5bf91bb17832",
+        "ref_id": "b3a11344-3131-43ab-89ac-da31738915bb",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-21T08:00:00.000Z"
+      },
+      {
+        "id": "e23afd9f-226e-415e-9cc8-23557d79bfb5",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "RESERVE",
+        "qty_delta": 5,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "b18405c2-cc50-4bad-8801-11eefbf422ef",
+        "ref_id": "0d56476d-5556-40c7-9e9c-d55cd0948774",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-30T15:15:00.000Z"
+      },
+      {
+        "id": "e2f2e408-095e-4e35-a2e0-43399c3f9d50",
+        "product_id": "4c06dbab-9dfb-403e-8139-22cb594105a0",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "2ff60174-84e7-4ec8-985c-ab4b7b65f2ec",
+        "ref_id": "ef3aa229-733c-4368-926f-cc8d1910b162",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-27T09:15:00.000Z"
+      },
+      {
+        "id": "e60e7bc6-f166-489c-ab5c-7d31b8a48fa4",
+        "product_id": "8bbd6b87-ff8a-4723-b627-bb4a6b76b416",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -6,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "b49da32e-d2d1-4909-b383-b84cb497d117",
+        "ref_id": "30925bbd-99fc-4385-94fc-d3675054c93c",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-23T09:10:00.000Z"
+      },
+      {
+        "id": "e973b018-3cd2-46d6-aae7-3e25f5f3892b",
+        "product_id": "a80c78b8-fef9-4966-a990-5ab3251472a8",
+        "movement_type": "RESERVE",
+        "qty_delta": 12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "e72eac94-5adb-4b44-8e64-ef68c4116b54",
+        "ref_id": "863b438a-82db-4c3f-8bcc-2763de2ad75a",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-10T03:25:00.000Z"
+      },
+      {
+        "id": "ea804682-eaf8-4a3a-ad61-380caff6383f",
+        "product_id": "ed5323ef-0ff4-45b2-b042-f7435c29cab0",
+        "movement_type": "RESERVE",
+        "qty_delta": 10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "7e4d2fe6-510f-4ea8-99a0-fb450ed4cb61",
+        "ref_id": "8e5253f0-e09d-4360-b706-00b63f63c4fb",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-11-13T07:25:00.000Z"
+      },
+      {
+        "id": "ec53524f-c398-4ac8-8ffe-25a7e12914c1",
+        "product_id": "fbd088cf-6777-4d80-9c14-bbc74cdd7fce",
+        "movement_type": "RESERVE",
+        "qty_delta": 6,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "bbde11ea-8257-4cda-b587-b0109ef51cbc",
+        "ref_id": "a01c3d9f-83e3-4953-a9b0-0d3602b4bd23",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-09-29T03:30:00.000Z"
+      },
+      {
+        "id": "f11993f3-93a5-4c8d-adc2-956aad444647",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "STOCK_IN",
+        "qty_delta": 48,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "GOODS_RECEIPT",
+        "sales_order_item_id": null,
+        "ref_id": "1e118518-a5a8-426f-bbcf-66f82b47db22",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-11T08:30:00.000Z"
+      },
+      {
+        "id": "f48da359-87bc-4194-906a-4eaf4c947006",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "6d228c60-3d51-4400-82b4-60fc5ee51c2d",
+        "ref_id": "64cb4c9c-a03a-49e5-b8d1-a5eb58dc704a",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-10T09:30:00.000Z"
+      },
+      {
+        "id": "f6937994-635f-4943-997b-bb1732b7ff39",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "8ace801d-7279-4ce9-acd5-5bf91bb17832",
+        "ref_id": "b3a11344-3131-43ab-89ac-da31738915bb",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-09-21T08:00:00.000Z"
+      },
+      {
+        "id": "f7115885-60e9-495c-b56e-efa4c89b1897",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "RESERVE",
+        "qty_delta": 6,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SALES_ORDER",
+        "sales_order_item_id": "6193ab5f-3823-4667-b656-7338798baed5",
+        "ref_id": "9e63e50f-d81d-4c92-9643-2d0a061f74b8",
+        "created_by": "a532daf9-adcf-4ff9-ac58-66fe66a1b642",
+        "created_at": "2026-12-09T01:25:00.000Z"
+      },
+      {
+        "id": "f77b6c73-6b56-438a-84ad-66d0c1efe3d6",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "RETURN_RESTOCK",
+        "qty_delta": 1,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SALES_RETURN",
+        "sales_order_item_id": null,
+        "ref_id": "cbac2e8e-80ba-4398-9975-7bdf481e5049",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-12-05T04:20:00.000Z"
+      },
+      {
+        "id": "f815f0c2-f4b3-4027-8d82-832acface2c1",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "RETURN_RESTOCK",
+        "qty_delta": 2,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SALES_RETURN",
+        "sales_order_item_id": null,
+        "ref_id": "991a8ddc-a673-437e-a08d-b7c6408865b3",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-08T06:15:00.000Z"
+      },
+      {
+        "id": "f9b65003-aae3-401f-89f4-83e0d1dcfd55",
+        "product_id": "f01dbd05-8cb6-4975-87e7-d5ebc6b1c9e6",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -28,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "a066edaa-18b9-4620-8828-101a3baed934",
+        "ref_id": "b5f35e3d-3a54-4e18-837c-48d0e6f4f98a",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-10-22T04:00:00.000Z"
+      },
+      {
+        "id": "fb74a0ea-41ce-4fb0-b9df-5714a6a30057",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -12,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "6d228c60-3d51-4400-82b4-60fc5ee51c2d",
+        "ref_id": "64cb4c9c-a03a-49e5-b8d1-a5eb58dc704a",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-10T09:30:00.000Z"
+      },
+      {
+        "id": "fefa527a-660b-4762-ad04-c88065165a2b",
+        "product_id": "56cbcf95-2236-4675-ae62-478b3a3b9c57",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -18,
+        "balance_bucket": "ON_HAND",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "af759d69-172f-4df8-ab16-a09e85aad9b5",
+        "ref_id": "8b67a5fd-569f-4eff-bc6a-ec1b53e1594f",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-26T09:15:00.000Z"
+      },
+      {
+        "id": "ff53c279-c277-480f-9bf2-2f5aa9910746",
+        "product_id": "c3ee88bb-0df0-454d-b26f-75ddbbfa2637",
+        "movement_type": "WRITE_OFF",
+        "qty_delta": -4,
+        "balance_bucket": "QUARANTINE",
+        "ref_type": "DAMAGE_RECORD",
+        "sales_order_item_id": null,
+        "ref_id": "8a1eaf92-90ff-428d-a347-5de8a5863e16",
+        "created_by": "b5c257b2-a688-4763-8e3e-c3f28d425d17",
+        "created_at": "2026-11-17T08:00:00.000Z"
+      },
+      {
+        "id": "ffe7fbd1-1b93-4dcd-a2a9-cc9413c5d630",
+        "product_id": "695dd7a4-5d22-493a-83f3-fb5f1bced5b2",
+        "movement_type": "SHIP_OUT",
+        "qty_delta": -10,
+        "balance_bucket": "RESERVED",
+        "ref_type": "SHIPMENT",
+        "sales_order_item_id": "7fd6e047-be44-4928-b0ab-8467400293c9",
+        "ref_id": "afdf7ba4-7434-4ccc-a265-81bda7518999",
+        "created_by": "7db65fd5-d6d3-4063-8d7d-330797fb3a68",
+        "created_at": "2026-11-25T09:15:00.000Z"
+      }
+    ]
+  }
+}

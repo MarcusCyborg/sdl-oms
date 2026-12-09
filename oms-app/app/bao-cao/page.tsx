@@ -8,6 +8,7 @@ import { ReportFilters } from '@/components/reports/report-filters';
 import { buildReportHref, type ReportUrlState } from '@/components/reports/url';
 import { Empty, PageHead, Panel, ProductMark, Status } from '@/components/ui';
 import { currency, qty, skuUrl, unitLabel } from '@/lib/format';
+import { getDemoPeriodConfig } from '@/lib/demo-reset/state';
 import {
   formatVnDateTime,
   resolveGrain,
@@ -54,20 +55,32 @@ export default async function ReportsPage({
     redirect('/');
   }
 
-  const params = await searchParams;
+  const [params, demoPeriod] = await Promise.all([searchParams, getDemoPeriodConfig()]);
   const tab: ReportTab = strParam(params.tab) === 'ton-kho' ? 'ton-kho' : 'dieu-hanh';
-  const periodResolution = resolveReportPeriod({
-    preset: strParam(params.period) || null,
-    from: strParam(params.from) || null,
-    to: strParam(params.to) || null,
-  });
+  const rawPreset = strParam(params.period);
+  const rawParamFrom = strParam(params.from);
+  const rawParamTo = strParam(params.to);
+  const hasUrlPeriod = Boolean(rawPreset || rawParamFrom || rawParamTo);
+  const periodResolution = resolveReportPeriod(
+    {
+      preset: rawPreset || null,
+      from: rawParamFrom || null,
+      to: rawParamTo || null,
+    },
+    undefined,
+    demoPeriod,
+  );
 
   const period = periodResolution.ok ? periodResolution.period : periodResolution.fallbackPeriod;
   const periodError = periodResolution.ok ? null : periodResolution.error;
   const rawFrom = periodResolution.ok ? period.from : periodResolution.rawFrom;
   const rawTo = periodResolution.ok ? period.to : periodResolution.rawTo;
 
-  const grain = resolveGrain(strParam(params.grain) || null, period.dayCount);
+  const rawGrain = strParam(params.grain);
+  const grain =
+    !rawGrain && !hasUrlPeriod && demoPeriod
+      ? demoPeriod.grain
+      : resolveGrain(rawGrain || null, period.dayCount);
   const chart = strParam(params.chart) === 'flow' ? 'flow' : 'orders';
   const rawChannel = strParam(params.channel);
   const channel: ReportChannelFilter =
@@ -127,7 +140,7 @@ export default async function ReportsPage({
               {period.isOpen ? `Tính đến ${formatVnDateTime(executive.readAt)}` : 'Kỳ đã chốt'}
             </Status>
           }
-          back={{ href: '/', label: 'Đối chiếu tồn kho' }}
+          back={{ href: '/', label: 'Tổng quan quản trị' }}
         />
 
         <div className="detail-stack">
@@ -163,6 +176,7 @@ export default async function ReportsPage({
             rawFrom={rawFrom}
             rawTo={rawTo}
             periodError={periodError}
+            demoPeriod={demoPeriod}
           />
 
           <section className="kpi-strip" aria-labelledby="exec-kpi-heading">
@@ -439,7 +453,7 @@ export default async function ReportsPage({
             {period.isOpen ? `Tính đến ${formatVnDateTime(ledger.readAt)}` : 'Kỳ đã chốt'}
           </Status>
         }
-        back={{ href: '/', label: 'Đối chiếu tồn kho' }}
+        back={{ href: '/', label: 'Tổng quan quản trị' }}
       />
 
       <div className="detail-stack">
@@ -473,6 +487,7 @@ export default async function ReportsPage({
           rawFrom={rawFrom}
           rawTo={rawTo}
           periodError={periodError}
+          demoPeriod={demoPeriod}
         />
 
         <Panel

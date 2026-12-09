@@ -5,19 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { currency, qty, unitLabel } from '@/lib/format';
 import type { ExecutiveReportData } from '@/lib/reporting/queries';
+import { niceChartMax, OrdersTrendChart } from './orders-trend-chart';
 import { buildReportHref, type ReportUrlState } from './url';
-
-function niceMax(value: number): number {
-  if (value <= 0) return 4;
-  if (value <= 4) return 4;
-  const exp = Math.floor(Math.log10(value));
-  const base = 10 ** exp;
-  const frac = value / base;
-  if (frac <= 1.2) return Math.ceil(1.2 * base);
-  if (frac <= 2) return 2 * base;
-  if (frac <= 5) return 5 * base;
-  return 10 * base;
-}
 
 export function ExecutiveCharts({
   report,
@@ -33,16 +22,6 @@ export function ExecutiveCharts({
   const isFlow = state.chart === 'flow';
   const flowUnitLabel = unitLabel(report.flowScope.selectedUnit);
 
-  const orderTotals = useMemo(() => {
-    let w = 0;
-    let e = 0;
-    for (const p of report.orderTrend) {
-      w += p.wholesale;
-      e += p.ecommerce;
-    }
-    return { wholesale: w, ecommerce: e, total: w + e };
-  }, [report.orderTrend]);
-
   const flowTotals = useMemo(() => {
     let inbound = 0;
     let outbound = 0;
@@ -53,30 +32,15 @@ export function ExecutiveCharts({
     return { inbound, outbound };
   }, [report.flowTrend]);
 
-  const activeBucketOrder =
-    activeIndex !== null && report.orderTrend[activeIndex]
-      ? report.orderTrend[activeIndex]
-      : report.orderTrend[report.orderTrend.length - 1] ?? null;
-
   const activeBucketFlow =
     activeIndex !== null && report.flowTrend[activeIndex]
       ? report.flowTrend[activeIndex]
       : report.flowTrend[report.flowTrend.length - 1] ?? null;
 
-  // Orders SVG geometry
-  const orderCount = Math.max(1, report.orderTrend.length);
-  const slotWidth = Math.max(46, Math.min(78, Math.floor(660 / orderCount)));
   const svgPadLeft = 46;
   const svgPadRight = 16;
   const svgPadTop = 18;
   const svgPadBottom = 40;
-  const orderPlotHeight = 200;
-  const orderSvgWidth = Math.max(460, svgPadLeft + svgPadRight + orderCount * slotWidth);
-  const orderSvgHeight = svgPadTop + orderPlotHeight + svgPadBottom;
-  const orderMaxVal = niceMax(
-    Math.max(1, ...report.orderTrend.map(p => Math.max(p.wholesale, p.ecommerce))),
-  );
-  const orderTicks = [0, 0.25, 0.5, 0.75, 1].map(f => Math.round(orderMaxVal * f));
 
   // Diverging flow SVG geometry
   const flowCount = Math.max(1, report.flowTrend.length);
@@ -85,7 +49,7 @@ export function ExecutiveCharts({
   const flowSvgWidth = Math.max(460, svgPadLeft + svgPadRight + flowCount * flowSlotWidth);
   const flowZeroY = svgPadTop + flowHalfHeight;
   const flowSvgHeight = svgPadTop + flowHalfHeight * 2 + svgPadBottom;
-  const flowMaxVal = niceMax(
+  const flowMaxVal = niceChartMax(
     Math.max(1, ...report.flowTrend.map(p => Math.max(p.inboundTotal, p.outboundTotal))),
   );
   const flowTicks = [flowMaxVal, Math.round(flowMaxVal / 2), 0, Math.round(flowMaxVal / 2), flowMaxVal];
@@ -95,41 +59,47 @@ export function ExecutiveCharts({
   const wholesalePct = report.channelMix.wholesaleSharePct ?? 0;
   const ecommercePct = report.channelMix.ecommerceSharePct ?? 0;
 
+  const chartModeSwitcher = (
+    <div className="preset-pills" role="group" aria-label="Chế độ biểu đồ chính">
+      <Link
+        href={buildReportHref(state, { chart: 'orders' })}
+        className={`pill-link${!isFlow ? ' is-active' : ''}`}
+        aria-current={!isFlow ? 'true' : undefined}
+      >
+        Đơn bán
+      </Link>
+      <Link
+        href={buildReportHref(state, { chart: 'flow' })}
+        className={`pill-link${isFlow ? ' is-active' : ''}`}
+        aria-current={isFlow ? 'true' : undefined}
+      >
+        Luồng kho
+      </Link>
+    </div>
+  );
+
   return (
     <div className="report-grid">
-      <section className="panel chart-card" aria-labelledby="trend-chart-title">
-        <div className="panel-head">
-          <div>
-            <h2 id="trend-chart-title">
-              {isFlow
-                ? `Luồng nhập – xuất kho qua trục 0 (${report.flowScope.selectedSku ? `SKU ${report.flowScope.selectedSku}` : `ĐVT: ${flowUnitLabel}`})`
-                : 'Xu hướng đơn bán theo kênh (Sỉ / Sàn)'}
-            </h2>
-            <p>
-              {isFlow
-                ? `Chỉ tính bucket tồn vật lý (ON_HAND) bằng ${flowUnitLabel}. Bấm vào cột trên/dưới để mở danh sách giao dịch.`
-                : 'Đếm số đơn bán theo ngày lập. Bấm vào cột bất kỳ để xem danh sách đơn trong khoảng thời gian đó.'}
-            </p>
+      {!isFlow ? (
+        <OrdersTrendChart
+          orderTrend={report.orderTrend}
+          state={state}
+          headerAction={chartModeSwitcher}
+        />
+      ) : (
+        <section className="panel chart-card" aria-labelledby="trend-chart-title">
+          <div className="panel-head">
+            <div>
+              <h2 id="trend-chart-title">
+                {`Luồng nhập – xuất kho qua trục 0 (${report.flowScope.selectedSku ? `SKU ${report.flowScope.selectedSku}` : `ĐVT: ${flowUnitLabel}`})`}
+              </h2>
+              <p>
+                {`Chỉ tính bucket tồn vật lý (ON_HAND) bằng ${flowUnitLabel}. Bấm vào cột trên/dưới để mở danh sách giao dịch.`}
+              </p>
+            </div>
+            {chartModeSwitcher}
           </div>
-          <div className="preset-pills" role="group" aria-label="Chế độ biểu đồ chính">
-            <Link
-              href={buildReportHref(state, { chart: 'orders' })}
-              className={`pill-link${!isFlow ? ' is-active' : ''}`}
-              aria-current={!isFlow ? 'true' : undefined}
-            >
-              Đơn bán
-            </Link>
-            <Link
-              href={buildReportHref(state, { chart: 'flow' })}
-              className={`pill-link${isFlow ? ' is-active' : ''}`}
-              aria-current={isFlow ? 'true' : undefined}
-            >
-              Luồng kho
-            </Link>
-          </div>
-        </div>
 
-        {isFlow && (
           <div className="flow-scope-bar">
             <div className="flow-scope-units" role="group" aria-label="Chọn đơn vị cơ sở cho biểu đồ luồng kho">
               <span className="control-label">ĐVT cơ sở:</span>
@@ -177,22 +147,9 @@ export function ExecutiveCharts({
               </select>
             </div>
           </div>
-        )}
 
-        <div className="chart-body">
-          <div className="chart-legend-row">
-            {!isFlow ? (
-              <div className="chart-legend">
-                <span className="legend-item">
-                  <span className="legend-swatch swatch-wholesale" aria-hidden="true" />
-                  Bán sỉ: <strong>{qty(orderTotals.wholesale)}</strong> đơn
-                </span>
-                <span className="legend-item">
-                  <span className="legend-swatch swatch-ecom" aria-hidden="true" />
-                  Đơn sàn: <strong>{qty(orderTotals.ecommerce)}</strong> đơn
-                </span>
-              </div>
-            ) : (
+          <div className="chart-body">
+            <div className="chart-legend-row">
               <div className="chart-legend">
                 <span className="legend-item">
                   <span className="legend-swatch swatch-in" aria-hidden="true" />
@@ -203,186 +160,64 @@ export function ExecutiveCharts({
                   Ra (Xuất + Hủy kho): <strong className="warning-text">−{qty(flowTotals.outbound)} {flowUnitLabel}</strong>
                 </span>
               </div>
+
+              <button
+                type="button"
+                className="btn btn-secondary chart-table-toggle"
+                aria-expanded={showTable}
+                onClick={() => setShowTable(prev => !prev)}
+              >
+                {showTable ? 'Ẩn bảng số liệu' : 'Xem bảng số liệu'}
+              </button>
+            </div>
+
+            {activeBucketFlow && (
+              <div className="chart-readout" aria-live="polite">
+                <span>
+                  <strong>{activeBucketFlow.fullLabel}</strong>
+                  {' · '}
+                  Vào: <strong className="positive">+{qty(activeBucketFlow.inboundTotal)} {flowUnitLabel}</strong>
+                  {' '}(Nhập {qty(activeBucketFlow.stockIn)}, Hoàn tốt {qty(activeBucketFlow.returnRestock)})
+                  {' · '}
+                  Ra: <strong className="warning-text">−{qty(activeBucketFlow.outboundTotal)} {flowUnitLabel}</strong>
+                  {' '}(Xuất {qty(activeBucketFlow.shipOut)}, Hủy {qty(activeBucketFlow.writeOff)})
+                </span>
+                <span className="inline-actions">
+                  <Link
+                    href={buildReportHref(
+                      state,
+                      {
+                        metric: 'flow_in',
+                        drillFrom: activeBucketFlow.from,
+                        drillTo: activeBucketFlow.to,
+                        drillPage: 1,
+                      },
+                      'chi-tiet-bao-cao',
+                    )}
+                    className="text-link"
+                  >
+                    Xem nhập
+                  </Link>
+                  <Link
+                    href={buildReportHref(
+                      state,
+                      {
+                        metric: 'flow_out',
+                        drillFrom: activeBucketFlow.from,
+                        drillTo: activeBucketFlow.to,
+                        drillPage: 1,
+                      },
+                      'chi-tiet-bao-cao',
+                    )}
+                    className="text-link"
+                  >
+                    Xem xuất/hủy
+                  </Link>
+                </span>
+              </div>
             )}
 
-            <button
-              type="button"
-              className="btn btn-secondary chart-table-toggle"
-              aria-expanded={showTable}
-              onClick={() => setShowTable(prev => !prev)}
-            >
-              {showTable ? 'Ẩn bảng số liệu' : 'Xem bảng số liệu'}
-            </button>
-          </div>
-
-          {/* Interactive Readout (accessible via hover, focus, or tap) */}
-          {!isFlow && activeBucketOrder && (
-            <div className="chart-readout" aria-live="polite">
-              <span>
-                <strong>{activeBucketOrder.fullLabel}</strong>
-                {' · '}
-                Bán sỉ: <strong>{qty(activeBucketOrder.wholesale)}</strong> đơn
-                {' · '}
-                Đơn sàn: <strong>{qty(activeBucketOrder.ecommerce)}</strong> đơn
-                {' · '}
-                Tổng: <strong>{qty(activeBucketOrder.total)}</strong> đơn
-              </span>
-              <Link
-                href={buildReportHref(
-                  state,
-                  {
-                    metric: 'so',
-                    drillFrom: activeBucketOrder.from,
-                    drillTo: activeBucketOrder.to,
-                    drillChannel: state.channel,
-                    drillPage: 1,
-                  },
-                  'chi-tiet-bao-cao',
-                )}
-                className="text-link"
-              >
-                Mở danh sách đơn kỳ này
-              </Link>
-            </div>
-          )}
-
-          {isFlow && activeBucketFlow && (
-            <div className="chart-readout" aria-live="polite">
-              <span>
-                <strong>{activeBucketFlow.fullLabel}</strong>
-                {' · '}
-                Vào: <strong className="positive">+{qty(activeBucketFlow.inboundTotal)} {flowUnitLabel}</strong>
-                {' '}(Nhập {qty(activeBucketFlow.stockIn)}, Hoàn tốt {qty(activeBucketFlow.returnRestock)})
-                {' · '}
-                Ra: <strong className="warning-text">−{qty(activeBucketFlow.outboundTotal)} {flowUnitLabel}</strong>
-                {' '}(Xuất {qty(activeBucketFlow.shipOut)}, Hủy {qty(activeBucketFlow.writeOff)})
-              </span>
-              <span className="inline-actions">
-                <Link
-                  href={buildReportHref(
-                    state,
-                    {
-                      metric: 'flow_in',
-                      drillFrom: activeBucketFlow.from,
-                      drillTo: activeBucketFlow.to,
-                      drillPage: 1,
-                    },
-                    'chi-tiet-bao-cao',
-                  )}
-                  className="text-link"
-                >
-                  Xem nhập
-                </Link>
-                <Link
-                  href={buildReportHref(
-                    state,
-                    {
-                      metric: 'flow_out',
-                      drillFrom: activeBucketFlow.from,
-                      drillTo: activeBucketFlow.to,
-                      drillPage: 1,
-                    },
-                    'chi-tiet-bao-cao',
-                  )}
-                  className="text-link"
-                >
-                  Xem xuất/hủy
-                </Link>
-              </span>
-            </div>
-          )}
-
-          <div className="chart-scroll">
-            {!isFlow ? (
-              <svg
-                className="chart-svg"
-                style={{ minWidth: orderSvgWidth }}
-                viewBox={`0 0 ${orderSvgWidth} ${orderSvgHeight}`}
-                role="group"
-                aria-label="Biểu đồ cột so sánh số đơn bán sỉ và đơn sàn theo thời gian"
-              >
-                <defs>
-                  <pattern id="pattern-ecom" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <rect width="6" height="6" fill="var(--chart-ecom)" />
-                    <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,0.45)" strokeWidth="2" />
-                  </pattern>
-                </defs>
-                {orderTicks.map((tick, idx) => {
-                  const y = svgPadTop + orderPlotHeight - (tick / orderMaxVal) * orderPlotHeight;
-                  return (
-                    <g key={`tick-${idx}`}>
-                      <line x1={svgPadLeft} y1={y} x2={orderSvgWidth - svgPadRight} y2={y} className="chart-gridline" />
-                      <text x={svgPadLeft - 8} y={y + 4} textAnchor="end" className="chart-axis-text">
-                        {qty(tick)}
-                      </text>
-                    </g>
-                  );
-                })}
-                {report.orderTrend.map((point, idx) => {
-                  const xCenter = svgPadLeft + idx * slotWidth + slotWidth / 2;
-                  const barW = Math.min(20, Math.max(10, Math.floor(slotWidth * 0.28)));
-                  const gap = 4;
-                  const hW = (point.wholesale / orderMaxVal) * orderPlotHeight;
-                  const hE = (point.ecommerce / orderMaxVal) * orderPlotHeight;
-                  const baseY = svgPadTop + orderPlotHeight;
-                  const barHref = (channel: 'WHOLESALE' | 'ECOMMERCE') => buildReportHref(
-                    state, { metric: 'so', drillFrom: point.from, drillTo: point.to, drillChannel: channel, drillPage: 1 },
-                    'chi-tiet-bao-cao',
-                  );
-                  const isFocused = activeIndex === idx;
-                  return (
-                    <g key={point.key} className={`chart-slot${isFocused ? ' is-active' : ''}`}
-                      onMouseEnter={() => setActiveIndex(idx)} onFocus={() => setActiveIndex(idx)}>
-                      <rect
-                        x={svgPadLeft + idx * slotWidth + 2}
-                        y={svgPadTop}
-                        width={slotWidth - 4}
-                        height={orderPlotHeight}
-                        rx="6"
-                        className="chart-slot-bg"
-                      />
-                      {point.wholesale > 0 && (
-                        <a href={barHref('WHOLESALE')} aria-label={`${point.fullLabel} · Bán sỉ: ${point.wholesale} đơn`}>
-                        <rect
-                          x={xCenter - barW - gap / 2}
-                          y={baseY - Math.max(3, hW)}
-                          width={barW}
-                          height={Math.max(3, hW)}
-                          rx="3"
-                          className="bar-wholesale"
-                        />
-                        </a>
-                      )}
-                      {point.ecommerce > 0 && (
-                        <a href={barHref('ECOMMERCE')} aria-label={`${point.fullLabel} · Đơn sàn: ${point.ecommerce} đơn`}>
-                        <rect
-                          x={xCenter + gap / 2}
-                          y={baseY - Math.max(3, hE)}
-                          width={barW}
-                          height={Math.max(3, hE)}
-                          rx="3"
-                          fill="url(#pattern-ecom)"
-                        />
-                        </a>
-                      )}
-                      {point.total > 0 && (
-                        <text
-                          x={xCenter}
-                          y={Math.min(baseY - Math.max(hW, hE) - 5, baseY - 8)}
-                          textAnchor="middle"
-                          className="chart-value-label"
-                        >
-                          {qty(point.total)}
-                        </text>
-                      )}
-                      <text x={xCenter} y={baseY + 18} textAnchor="middle" className="chart-axis-text">
-                        {point.label}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            ) : (
+            <div className="chart-scroll">
               <svg
                 className="chart-svg"
                 style={{ minWidth: flowSvgWidth }}
@@ -534,52 +369,10 @@ export function ExecutiveCharts({
                   );
                 })}
               </svg>
-            )}
-          </div>
+            </div>
 
-          {showTable && (
-            <div className="chart-alt-table">
-              {!isFlow ? (
-                <table className="data-table stack-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Nhóm thời gian</th>
-                      <th scope="col">Bán sỉ</th>
-                      <th scope="col">Đơn sàn</th>
-                      <th scope="col">Tổng đơn</th>
-                      <th scope="col"><span className="sr-only">Chi tiết</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.orderTrend.map(point => (
-                      <tr key={point.key}>
-                        <th scope="row">{point.fullLabel}</th>
-                        <td data-label="Bán sỉ">{qty(point.wholesale)} đơn</td>
-                        <td data-label="Đơn sàn">{qty(point.ecommerce)} đơn</td>
-                        <td data-label="Tổng đơn"><strong>{qty(point.total)}</strong> đơn</td>
-                        <td className="open-cell">
-                          <Link
-                            href={buildReportHref(
-                              state,
-                              {
-                                metric: 'so',
-                                drillFrom: point.from,
-                                drillTo: point.to,
-                                drillChannel: state.channel,
-                                drillPage: 1,
-                              },
-                              'chi-tiet-bao-cao',
-                            )}
-                            className="text-link"
-                          >
-                            Xem đơn
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
+            {showTable && (
+              <div className="chart-alt-table">
                 <table className="data-table stack-table">
                   <thead>
                     <tr>
@@ -631,11 +424,11 @@ export function ExecutiveCharts({
                     ))}
                   </tbody>
                 </table>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="panel share-card" aria-labelledby="channel-share-title">
         <div className="panel-head">

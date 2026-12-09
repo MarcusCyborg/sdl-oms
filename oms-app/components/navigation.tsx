@@ -14,14 +14,24 @@ export function Navigation({
 }) {
   const path = usePathname();
   if (!path) return null;
-  const links = [
-    { href: '/', label: roles[role].nav, active: path === '/' || path.startsWith('/sku/'), icon: role === 'MANAGER' ? Layers3 : role === 'SALES' ? PackageSearch : Warehouse },
+  const operationalLinks = [
     { href: '/don-ban', label: role === 'WAREHOUSE' ? 'Hàng chờ soạn' : 'Đơn bán', active: /^\/(don-ban|hoa-don|phieu-xuat)(\/|$)/.test(path), icon: ClipboardList },
     { href: '/don-mua', label: 'Đơn mua', active: /^\/don-mua(\/|$)/.test(path), icon: PackagePlus },
     { href: '/phieu-nhap', label: 'Phiếu nhập', active: /^\/phieu-nhap(\/|$)/.test(path), icon: ReceiptText },
     { href: '/hang-hong', label: 'Hàng hỏng & trả', active: /^\/(hang-hong|phieu-tra)(\/|$)/.test(path), icon: AlertTriangle },
-    ...(role === 'MANAGER' ? [{ href: '/bao-cao', label: 'Báo cáo', active: path.startsWith('/bao-cao'), icon: BarChart3 }] : []),
   ];
+
+  const links =
+    role === 'MANAGER'
+      ? [
+          { href: '/', label: roles[role].nav, active: path === '/' || path.startsWith('/sku/'), icon: Layers3 },
+          { href: '/bao-cao', label: 'Báo cáo chi tiết', active: path.startsWith('/bao-cao'), icon: BarChart3 },
+          ...operationalLinks,
+        ]
+      : [
+          { href: '/', label: roles[role].nav, active: path === '/' || path.startsWith('/sku/'), icon: role === 'SALES' ? PackageSearch : Warehouse },
+          ...operationalLinks,
+        ];
 
   return (
     <nav className="sidebar-nav" aria-label="Màn hình làm việc">
