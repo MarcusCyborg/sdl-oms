@@ -1,0 +1,23 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { ClipboardList, Layers3, PackageSearch, ReceiptText, Warehouse } from 'lucide-react';
+import { roles, type Role } from '@/lib/roles';
+
+export function Navigation({ role }: { role: Role }) {
+  const path = usePathname();
+  if (!path) return null;
+  const links = [
+    { href: '/', label: roles[role].nav, active: path === '/' || path.startsWith('/sku/'), icon: role === 'MANAGER' ? Layers3 : role === 'SALES' ? PackageSearch : Warehouse },
+    { href: '/phieu-nhap', label: 'Phiếu nhập', active: /^\/(phieu-nhap|don-mua)(\/|$)/.test(path), icon: ReceiptText },
+    { href: '/don-ban', label: role === 'WAREHOUSE' ? 'Hàng chờ soạn' : 'Đơn bán', active: path === '/don-ban', icon: ClipboardList },
+  ];
+  if (role === 'SALES') [links[1], links[2]] = [links[2], links[1]];
+  return <nav className="sidebar-nav" aria-label="Màn hình làm việc">
+    <div className="nav-label">Nghiệp vụ</div>
+    {links.map(({ icon: Icon, href, label, active }) => <Link className="nav-link" key={href} href={href} aria-current={active ? 'page' : undefined}>
+      <Icon size={19} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
+    </Link>)}
+  </nav>;
+}

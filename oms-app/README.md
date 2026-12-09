@@ -1,0 +1,35 @@
+# OMS SDL · Bản local V0
+
+Ứng dụng Next.js App Router, TypeScript và PostgreSQL. V0 cho phép đổi giữa ba giao diện, tra SKU, xem số dư và lần từ nhật ký sang phiếu nhập và đơn mua nguồn. Không có đăng nhập: bộ chọn mô phỏng giao diện làm việc, không cấp quyền truy cập thật.
+
+## Dựng từ đầu trên Windows x64
+
+Cần Node.js 22 trở lên và npm. PostgreSQL portable tải theo `npm ci`. Nó chạy riêng tại `127.0.0.1:55432`, lưu dữ liệu trong `oms-app/.postgres/`, không cần Docker hoặc cài dịch vụ toàn máy. `db:start` tạo `.env.local` với mật khẩu sinh tự động. Các tệp này nằm ngoài Git.
+
+```powershell
+Set-Location 'F:\SonDoongLab\oms-app'
+npm ci
+npm run db:start
+npm run db:migrate
+npm run db:seed
+npm run db:seed
+npm run db:verify
+npm run typecheck
+npm run build
+npm run start
+```
+
+Mở [http://localhost:3000](http://localhost:3000). Nếu đang sửa code, dùng `npm run dev` thay cho `build` và `start`. Dừng tiến trình web đang chạy trong terminal bằng `Ctrl+C`; dừng DB riêng bằng `npm run db:stop`. `db:start` mở lại dữ liệu cũ; `db:seed` chỉ áp dụng bộ mẫu một lần.
+
+Nếu `55432` đã được dùng, đặt `$env:OMS_DB_PORT = '55433'` **trước lần khởi tạo đầu tiên**. Khi dùng PostgreSQL đã có hoặc nền tảng khác, tạo một DB trống dành riêng cho demo, sao chép `.env.example` thành `.env.local` và đặt `DATABASE_URL` về DB đó. Bỏ qua `db:start` và `db:stop`; các lệnh migration, seed, kiểm và khởi động vẫn như trên. Nếu cổng web `3000` đã được dùng, chạy `npm run start -- --port 3001` và đặt `$env:OMS_TEST_URL = 'http://localhost:3001'` khi chạy kiểm thử.
+
+## Tự kiểm V0
+
+1. Mở URL trong cửa sổ riêng tư: vào thẳng **Admin/Manager**. Thử **Sales Staff** rồi **Warehouse Staff** bằng bộ chọn **Vai trò demo**. Sales có mục **Đơn bán**; Kho có mục **Hàng chờ soạn**. Cả hai hiển thị lý do danh sách trống và đường quay lại tra hàng.
+2. Ở từng vai trò, về màn hình chính, tìm `S-NUOC` và mở **Nước uống đóng chai**. Đối chiếu tồn vật lý (H) **10 chai**, giữ (R), cách ly (Q), hoàn hỏng (D) đều **0**, khả dụng **10**, đang về **0**.
+3. Ở **Nhật ký kho**, mở `GR-OPEN-S` từ dòng `STOCK_IN / ON_HAND` **+10 chai**. Phiếu nhận **10 chai** từ `PO-OPEN-S` đã đóng. Từ phiếu có thể quay lại nhật ký SKU.
+4. Tải lại khi đang ở Kho: vẫn là **Warehouse Staff**. Mở một phiên riêng tư độc lập với phiên vừa thử: mặc định **Admin/Manager**. Nhật ký vẫn có **1 dòng**.
+
+Khi app đã chạy, dùng `npm run test:v0` để chạy bằng Microsoft Edge cài trên máy, ở màn hình desktop và màn hình hẹp. Lệnh test chỉ đọc PostgreSQL và dùng phiên trình duyệt mới. `npm run db:verify` kiểm trực tiếp DB: migration, bộ seed, vai trò, phiếu đầu kỳ, biến động và số dư.
+
+Mốc này chưa có thao tác tạo đơn bán, nhập bổ sung, hủy hoặc trả hàng. Không có deployment preview. Xem [biên bản V0](./V0.md) để biết phạm vi và kết quả đã kiểm.
