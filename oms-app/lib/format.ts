@@ -1,9 +1,11 @@
 const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 const number = new Intl.NumberFormat('vi-VN');
+const sharePct = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const timestamp = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 
 export const currency = (amount: number | string) => money.format(Number(amount));
 export const qty = (amount: number) => number.format(amount);
+export const formatSharePct = (pct: number) => `${sharePct.format(pct)}%`;
 export const signed = (amount: number) => (amount > 0 ? '+' : '') + qty(amount);
 export const dateTime = (date: Date | string) => timestamp.format(typeof date === 'string' ? new Date(date) : date);
 export const unitLabel = (unit: string) => ({ BOTTLE: 'chai', PACK: 'gói', UNIT: 'đơn vị' }[unit] ?? unit);

@@ -27,25 +27,53 @@ async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
+async function assertNoAxisLabelOverlap(page: Page, chartSelector: string) {
+  const result = await page.evaluate(sel => {
+    const labels = [...document.querySelectorAll(`${sel} svg text[data-axis="x"]`)];
+    const boxes = labels
+      .map(el => {
+        const rect = el.getBoundingClientRect();
+        return { text: el.textContent?.trim() ?? '', left: rect.left, right: rect.right, width: rect.width };
+      })
+      .filter(b => b.width > 0);
+    for (let i = 1; i < boxes.length; i += 1) {
+      if (boxes[i - 1].right + 1 > boxes[i].left) {
+        return { ok: false, prev: boxes[i - 1], next: boxes[i] };
+      }
+    }
+    return { ok: true, count: boxes.length };
+  }, chartSelector);
+  expect(result.ok, `Overlapping axis labels: ${JSON.stringify(result)}`).toBe(true);
+}
+
 test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu khôi phục demo 2 vòng', async ({ page, browser }, testInfo) => {
   test.setTimeout(180000);
   const errors: string[] = [];
   page.on('pageerror', err => errors.push(err.message));
 
-  await test.step('1. Dashboard Manager mặc định kỳ 21/09–09/12/2026 theo tuần, 38=20+18, tuần 4 trống, drilldown và mobile', async () => {
+  await test.step('1. Dashboard Manager mặc định kỳ 21/09–09/12/2026 theo tuần, 38=20+18, tỷ trọng 47,2%/52,8%, drilldown và responsive', async () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Tổng quan quản trị' })).toBeVisible();
-    await expect(page.getByText(/Kỳ 21\/09\/2026 – 09\/12\/2026/)).toBeVisible();
+    await expect(page.getByText(/Kỳ 21\/09\/2026 – 09\/12\/2026/).first()).toBeVisible();
 
     await expect(page.locator('[data-kpi-id="dash-so-total"]')).toContainText('38');
     await expect(page.locator('[data-kpi-id="dash-so-wholesale"]')).toContainText('20');
     await expect(page.locator('[data-kpi-id="dash-so-ecommerce"]')).toContainText('18');
-    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('2');
-    await expect(page.locator('[data-kpi-id="mgr-pending-exceptions"]')).toContainText('2');
-    await expect(page.locator('[data-kpi-id="mgr-blocked-orders"]')).toContainText('1');
-    await expect(page.locator('[data-kpi-id="mgr-mismatch-skus"]')).toContainText('0');
+    await expect(page.locator('[data-kpi-id="dash-invoice-value"]')).toContainText(/27\.721\.750\s*₫/);
+    await expect(page.locator('[data-kpi-id="dash-invoice-wholesale"]')).toContainText('47,2%');
+    await expect(page.locator('[data-kpi-id="dash-invoice-wholesale"]')).toContainText('15 hóa đơn');
+    await expect(page.locator('[data-kpi-id="dash-invoice-ecommerce"]')).toContainText('52,8%');
+    await expect(page.locator('[data-kpi-id="dash-invoice-ecommerce"]')).toContainText('15 hóa đơn');
 
-    // Mở bảng số liệu trên dashboard -> đủ 12 tuần, tuần 4 trống vẫn có dòng = 0
+    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('2 PO');
+    await expect(page.locator('[data-kpi-id="mgr-pending-exceptions"]')).toContainText('2 hồ sơ');
+    await expect(page.locator('[data-kpi-id="mgr-blocked-orders"]')).toContainText('1 đơn');
+    await expect(page.locator('#queue-pending-po')).toHaveCount(0);
+
+    // Nhãn tuần không chồng nhau ở 1440px và bảng số liệu có đủ 12 tuần (tuần 4 = 0 đơn)
+    await assertNoAxisLabelOverlap(page, '.chart-card');
+    await expect(page.locator('svg text.chart-axis-caption')).toContainText('Tuần bắt đầu');
+
     await page.getByRole('button', { name: 'Xem bảng số liệu' }).click();
     const chartTable = page.locator('.chart-alt-table');
     await expect(chartTable).toBeVisible();
@@ -53,26 +81,44 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
     await expect(chartTable.locator('tbody tr').nth(3)).toContainText('12/10/2026 – 18/10/2026');
     await expect(chartTable.locator('tbody tr').nth(3)).toContainText('0 đơn');
 
-    // Bấm vào 1 cột trên biểu đồ (hoặc dòng tuần 1) -> mở Báo cáo chi tiết khớp đúng kỳ & chứng từ
-    await chartTable.locator('tbody tr').first().getByRole('link', { name: 'Xem đơn' }).click();
-    await expect(page).toHaveURL(/\/bao-cao\?.*from=2026-09-21&to=2026-12-09.*metric=so/);
+    // Bấm "Xem đơn tuần này" của tuần 1 -> mở thẳng Chứng từ khớp đúng tuần 1 (4 bản ghi)
+    await chartTable.locator('tbody tr').first().getByRole('link', { name: 'Xem đơn tuần này' }).click();
+    await expect(page).toHaveURL(/\/bao-cao\?tab=chung-tu.*from=2026-09-21&to=2026-12-09.*metric=so.*drillFrom=2026-09-21&drillTo=2026-09-27/);
     await expect(page.locator('#chi-tiet-bao-cao')).toContainText('4 bản ghi');
+
+    // Bấm "20 đơn sỉ" trên dashboard -> ra đúng 20 đơn sỉ
+    await page.goto('/');
+    await page.locator('[data-kpi-id="dash-so-wholesale"]').click();
+    await expect(page.locator('#chi-tiet-bao-cao')).toContainText('20 bản ghi');
+
+    // Bấm dòng "Đơn sàn" trong tỷ trọng hóa đơn -> ra đúng 15 hóa đơn sàn
+    await page.goto('/');
+    await page.locator('[data-kpi-id="dash-invoice-ecommerce"]').click();
+    await expect(page.locator('#chi-tiet-bao-cao')).toContainText('15 bản ghi');
+    await expect(page.locator('#chi-tiet-bao-cao')).toContainText(/14\.634\.750\s*₫/);
 
     // Thử kỳ trống trên Dashboard -> hiện thông báo trống, nhưng hàng đợi Hiện tại vẫn giữ 2 PO
     await page.goto('/?period=custom&from=2026-09-01&to=2026-09-15&grain=week');
     await expect(page.getByText('Không có giao dịch đơn bán trong kỳ đã chọn')).toBeVisible();
-    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('2');
+    await expect(page.getByText('Chưa có giá trị hóa đơn trong kỳ')).toBeVisible();
+    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('2 PO');
 
-    // Kiểm tra mobile 390x844 không tràn ngang
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
-    await noOverflow(page);
+    // Kiểm tra 1024px và mobile 390x844 không tràn ngang và không chồng nhãn tuần
+    for (const vp of [
+      { width: 1024, height: 768 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/');
+      await noOverflow(page);
+      await assertNoAxisLabelOverlap(page, '.chart-card');
+    }
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 
-  await test.step('2. Sang Nhập–xuất–tồn giữ nguyên kỳ, đủ 12 SKU, LNS259 = 73 gói trên web & CSV', async () => {
+  await test.step('2. Sang Đối soát tồn kho giữ nguyên kỳ, đủ 12 SKU, LNS259 = 73 gói trên web & CSV', async () => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Nhập–xuất–tồn', exact: true }).click();
+    await page.getByRole('link', { name: 'Đối soát tồn kho', exact: true }).first().click();
     await expect(page).toHaveURL(/\/bao-cao\?tab=ton-kho&period=custom&from=2026-09-21&to=2026-12-09/);
 
     await page.getByLabel(/Hiện cả SKU bằng 0/).check();
@@ -128,14 +174,12 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
     expect(noCsrfRes.status()).toBe(403);
   });
 
-  await test.step('4. Diễn lại 2 lần: duyệt PO-0009 & PO-0010 -> 0 -> reset -> duyệt lại; tạo đơn thử & reset lần 2', async () => {
+  await test.step('4. Diễn lại 2 lần: mở hàng đợi PO -> duyệt PO-0009 & PO-0010 -> reset -> duyệt lại; tạo đơn thử & reset lần 2', async () => {
     await page.goto('/');
-    const poQueueRows = page.locator('#queue-pending-po tbody tr');
-    await expect(poQueueRows).toHaveCount(2);
-    const initialCodes = await poQueueRows.locator('th a.code').allTextContents();
-    expect(initialCodes.map(s => s.trim())).toEqual(['PO-0009', 'PO-0010']);
+    await page.locator('[data-kpi-id="mgr-pending-po"]').click();
+    await expect(page).toHaveURL(/\/don-mua\?queue=pending-approval$/);
+    await expect(page.locator('tbody tr th a.code')).toHaveText(['PO-0009', 'PO-0010']);
 
-    // Mở context Sales riêng trước khi reset để giữ nguyên form có datasetEpoch cũ
     const staleCtx = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
     const stalePage = await staleCtx.newPage();
     await stalePage.goto('/');
@@ -143,7 +187,6 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
     await stalePage.goto('/don-ban/tao');
     await expect(stalePage.locator('input[name="datasetEpoch"]')).toHaveValue('1');
 
-    // Duyệt cả hai PO
     for (const code of ['PO-0009', 'PO-0010']) {
       await page.goto(`/don-mua/${code}`);
       await page.getByRole('button', { name: 'Duyệt PO' }).click();
@@ -151,10 +194,8 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
     }
 
     await page.goto('/');
-    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('0');
-    await expect(page.locator('#queue-pending-po')).toHaveCount(0);
+    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toHaveCount(0);
 
-    // Bấm Reset demo trực tiếp ở sidebar -> mở modal -> bấm Giữ nguyên -> mở lại -> bấm Khôi phục demo
     await page.getByRole('button', { name: 'Reset demo' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Khôi phục bộ mẫu 12 tuần? Thao tác thử của tất cả người dùng bản demo sẽ mất.');
@@ -165,27 +206,22 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
     await page.getByRole('dialog').getByRole('button', { name: 'Khôi phục demo' }).click();
     await expect(page.getByText('Khôi phục bộ mẫu demo thành công')).toBeVisible({ timeout: 20000 });
 
-    // Đang đứng sẵn ở Dashboard và tự refresh -> đúng PO-0009 & PO-0010 quay lại và duyệt được lần nữa!
-    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('2');
-    await expect(page.locator('#queue-pending-po tbody tr th a.code')).toHaveText(['PO-0009', 'PO-0010']);
+    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('2 PO');
 
     await page.goto('/don-mua/PO-0009');
     await page.getByRole('button', { name: 'Duyệt PO' }).click();
     await expect(page).toHaveURL(/\/don-mua\/PO-0009\?notice=approved$/);
 
-    // Tab Sales mở trước reset (datasetEpoch=1) bấm Lưu Draft -> bị chặn sạch!
     await stalePage.getByRole('button', { name: 'Lưu Draft' }).click();
     await expect(stalePage.getByText(/Dữ liệu demo vừa được khôi phục về mốc ban đầu/)).toBeVisible();
     await staleCtx.close();
 
-    // Tạo đơn bán mới & xác nhận (làm thay đổi tồn giữ R) ở vai Sales
     await page.goto('/');
     await page.getByLabel('Vai trò demo').selectOption('SALES');
     await page.getByRole('link', { name: 'Tạo đơn bán' }).click();
     await page.getByRole('button', { name: 'Lưu và xác nhận' }).click();
     await expect(page).toHaveURL(/\/don-ban\/SO-0039\?notice=confirmed$/);
 
-    // Reset lần 2 trực tiếp từ sidebar ở vai Manager -> SO-0039 biến mất, về /, vẫn 38/73, tạo đơn mới không trùng mã
     await page.getByLabel('Vai trò demo').selectOption('MANAGER');
     await page.getByRole('button', { name: 'Reset demo' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Khôi phục demo' }).click();
@@ -193,9 +229,8 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
 
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('[data-kpi-id="dash-so-total"]')).toContainText('38');
-    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('2');
+    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('2 PO');
 
-    // Tạo đơn sau reset -> cấp lại SO-0039 không trùng mã
     await page.getByLabel('Vai trò demo').selectOption('SALES');
     await page.goto('/don-ban/tao');
     await page.getByRole('button', { name: 'Lưu Draft' }).click();

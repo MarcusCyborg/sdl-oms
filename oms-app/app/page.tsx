@@ -3,8 +3,14 @@ import Link from 'next/link';
 import { ArrowRight, BarChart3, CircleAlert, CircleCheck, ClipboardList, Download, Plus, Search, Truck } from 'lucide-react';
 import { ManagerPeriodFilters } from '@/components/dashboard/manager-period-filters';
 import { OverviewKpiStrip, type KpiCardItem } from '@/components/overview-kpi-strip';
+import { ChannelMixCard } from '@/components/reports/channel-mix-card';
 import { OrdersTrendChart } from '@/components/reports/orders-trend-chart';
-import { buildReportHref, type DashboardUrlState, type ReportUrlState } from '@/components/reports/url';
+import {
+  buildDashboardHref,
+  buildReportHref,
+  type DashboardUrlState,
+  type ReportUrlState,
+} from '@/components/reports/url';
 import { Empty, PageHead, Panel, ProductMark, ReceiptList, Status } from '@/components/ui';
 import { findProducts, listReceipts } from '@/lib/data';
 import { getDemoPeriodConfig } from '@/lib/demo-reset/state';
@@ -265,78 +271,19 @@ export default async function Home({
         tone: warehouseOverview.poReceivingCount > 0 ? 'warn' : 'neutral',
       },
     ];
-  } else if (manager && managerOverview) {
-    const poInline =
-      managerOverview.pendingPoCount > 0 &&
-      managerOverview.pendingPoCount <= managerOverview.queueLimit;
-    const totalPendingExceptions =
-      managerOverview.pendingDamageCount + managerOverview.pendingReturnWriteOffCount;
-    const excInline =
-      totalPendingExceptions > 0 &&
-      managerOverview.pendingDamageCount <= managerOverview.queueLimit &&
-      managerOverview.pendingReturnWriteOffCount <= managerOverview.queueLimit;
-    const blockedInline =
-      managerOverview.blockedOrderCount > 0 &&
-      managerOverview.blockedOrderRows.length < 20;
-    const mismatchInline =
-      managerOverview.mismatchSkuCount > 0 && managerOverview.mismatchSkuCount <= 20;
-
-    kpiCards = [
-      {
-        id: 'mgr-pending-po',
-        label: 'PO chờ duyệt',
-        scopeTag: 'Hiện tại',
-        value: qty(managerOverview.pendingPoCount),
-        unitLabel: 'PO',
-        subtext:
-          managerOverview.pendingPoCount > 0
-            ? 'Kho đã trình, chờ Quản lý duyệt hoặc trả sửa'
-            : 'Không có PO chờ duyệt',
-        href: poInline ? '#queue-pending-po' : '/don-mua?queue=pending-approval',
-        actionLabel: poInline ? 'Mở hàng đợi duyệt' : 'Xem danh sách PO',
-        tone: managerOverview.pendingPoCount > 0 ? 'warn' : 'neutral',
-      },
-      {
-        id: 'mgr-pending-exceptions',
-        label: 'Hồ sơ chờ duyệt hủy',
-        scopeTag: 'Hiện tại',
-        value: qty(totalPendingExceptions),
-        unitLabel: 'hồ sơ',
-        subtext: `Cách ly kho (Q): ${qty(managerOverview.pendingDamageCount)} · Hoàn hỏng (D): ${qty(managerOverview.pendingReturnWriteOffCount)}`,
-        href: excInline ? '#queue-pending-exceptions' : '/hang-hong?queue=pending-exceptions',
-        actionLabel: excInline ? 'Mở hàng đợi hủy' : 'Xem danh sách hồ sơ',
-        tone: totalPendingExceptions > 0 ? 'danger' : 'neutral',
-      },
-      {
-        id: 'mgr-blocked-orders',
-        label: 'SO bị chặn bàn giao',
-        scopeTag: 'Hiện tại',
-        value: qty(managerOverview.blockedOrderCount),
-        unitLabel: 'đơn',
-        subtext:
-          managerOverview.blockedOrderCount > 0
-            ? 'Đơn xác nhận/đang soạn thiếu giữ do cách ly'
-            : 'Không có đơn bị nghẽn',
-        href: blockedInline ? '#queue-blocked-orders' : '/don-ban?queue=blocked',
-        actionLabel: blockedInline ? 'Xem đơn bị chặn' : 'Mở danh sách đơn chặn',
-        tone: managerOverview.blockedOrderCount > 0 ? 'danger' : 'neutral',
-      },
-      {
-        id: 'mgr-mismatch-skus',
-        label: 'SKU lệch sổ',
-        scopeTag: 'Hiện tại',
-        value: qty(managerOverview.mismatchSkuCount),
-        unitLabel: 'SKU',
-        subtext:
-          managerOverview.mismatchSkuCount > 0
-            ? `Trên tổng ${qty(managerOverview.totalSkuCount)} SKU toàn kho`
-            : `Khớp 4 bucket trên ${qty(managerOverview.totalSkuCount)} SKU`,
-        href: mismatchInline ? '#queue-mismatch-skus' : managerOverview.mismatchSkuCount > 0 ? '/?mismatch=1#sku-table' : '#sku-table',
-        actionLabel: managerOverview.mismatchSkuCount > 0 ? 'Đối chiếu SKU lệch' : 'Xem bảng đối chiếu',
-        tone: managerOverview.mismatchSkuCount > 0 ? 'danger' : 'ok',
-      },
-    ];
   }
+
+  const dashboardState: DashboardUrlState | null = period
+    ? {
+        preset: period.preset,
+        from: period.from,
+        to: period.to,
+        grain,
+        channel,
+        q: query || undefined,
+        mismatch: mismatchOnly || undefined,
+      }
+    : null;
 
   const warehouseExportParams = new URLSearchParams();
   if (query) warehouseExportParams.set('q', query);
@@ -360,6 +307,19 @@ export default async function Home({
           <div className="panel-head-actions">
             <Form action="/" className="search" role="search">
               <label className="sr-only" htmlFor="sku-query">Tìm SKU hoặc tên sản phẩm, thương hiệu</label>
+              {manager && dashboardState && (
+                <>
+                  <input type="hidden" name="period" value={dashboardState.preset} />
+                  {dashboardState.preset === 'custom' && (
+                    <>
+                      <input type="hidden" name="from" value={dashboardState.from} />
+                      <input type="hidden" name="to" value={dashboardState.to} />
+                    </>
+                  )}
+                  <input type="hidden" name="grain" value={dashboardState.grain} />
+                  {dashboardState.channel && <input type="hidden" name="channel" value={dashboardState.channel} />}
+                </>
+              )}
               {mismatchOnly && <input type="hidden" name="mismatch" value="1" />}
               <Search size={17} aria-hidden="true" />
               <input key={query} id="sku-query" name="q" defaultValue={query} placeholder="Tìm SKU hoặc tên sản phẩm, thương hiệu" maxLength={100} />
@@ -441,7 +401,14 @@ export default async function Home({
             </table>
             <div className="panel-foot">
               <span>{qty(products.length)} SKU</span>
-              {(query || mismatchOnly) && <Link href="/" className="text-link">Xóa bộ lọc</Link>}
+              {(query || mismatchOnly) && (
+                <Link
+                  href={manager && dashboardState ? buildDashboardHref(dashboardState, { q: undefined, mismatch: undefined }, 'sku-table') : '/'}
+                  className="text-link"
+                >
+                  Xóa bộ lọc
+                </Link>
+              )}
             </div>
           </>
         ) : (
@@ -456,7 +423,14 @@ export default async function Home({
                   : 'Sản phẩm sẽ xuất hiện ở đây khi có dữ liệu trong kho.'
             }
           >
-            {(query || mismatchOnly) && <Link href="/" className="text-link">Xóa bộ lọc</Link>}
+            {(query || mismatchOnly) && (
+              <Link
+                href={manager && dashboardState ? buildDashboardHref(dashboardState, { q: undefined, mismatch: undefined }, 'sku-table') : '/'}
+                className="text-link"
+              >
+                Xóa bộ lọc
+              </Link>
+            )}
           </Empty>
         )}
       </Panel>
@@ -824,225 +798,38 @@ export default async function Home({
     </>
   );
 
-  const managerQueuesNode = manager && managerOverview && (
-    <>
-      {managerOverview.pendingApprovals.length > 0 && (
-        <div id="queue-pending-po" className="anchor-target">
-          <Panel
-            title="Hàng đợi duyệt đề nghị mua (PO)"
-            intro="Đơn mua Kho đã trình, chờ Quản lý duyệt hoặc trả sửa."
-            action={
-              managerOverview.pendingPoCount > managerOverview.pendingApprovals.length ? (
-                <Link href="/don-mua?queue=pending-approval" className="text-link view-all">
-                  Xem đầy đủ {qty(managerOverview.pendingPoCount)} PO <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-              ) : undefined
-            }
-          >
-            <table className="data-table stack-table">
-              <thead>
-                <tr>
-                  <th scope="col">Mã PO</th>
-                  <th scope="col">Nhà cung cấp</th>
-                  <th scope="col">Lý do mua</th>
-                  <th scope="col">Tổng đặt</th>
-                  <th scope="col">Ngày lập</th>
-                  <th scope="col"><span className="sr-only">Duyệt</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {managerOverview.pendingApprovals.map(po => (
-                  <tr key={po.id}>
-                    <th scope="row"><Link href={poUrl(po.po_code)} className="text-link code">{po.po_code}</Link></th>
-                    <td data-label="Nhà cung cấp">{po.supplier_name}</td>
-                    <td data-label="Lý do mua">{po.reason ?? <span className="secondary">—</span>}</td>
-                    <td data-label="Tổng đặt"><strong>{qty(po.ordered_total)}</strong> ({po.line_count} dòng)</td>
-                    <td data-label="Ngày lập">{dateTime(po.created_at)}</td>
-                    <td className="open-cell"><Link href={poUrl(po.po_code)} className="text-link">Xem &amp; duyệt</Link></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Panel>
-        </div>
-      )}
-
-      {(managerOverview.pendingDamageRecords.length > 0 || managerOverview.pendingReturnWriteOffs.length > 0) && (
-        <div id="queue-pending-exceptions" className="anchor-target">
-          <Panel
-            title="Hàng đợi duyệt hủy hàng hỏng"
-            intro="Hồ sơ cách ly trong kho và phiếu trả hoàn hỏng chờ Quản lý tất toán."
-          >
-            <table className="data-table stack-table">
-              <thead>
-                <tr>
-                  <th scope="col">Chứng từ</th>
-                  <th scope="col">Khu vực</th>
-                  <th scope="col">SKU / Đơn nguồn</th>
-                  <th scope="col">Số lượng</th>
-                  <th scope="col">Ngày lập</th>
-                  <th scope="col"><span className="sr-only">Xem &amp; duyệt</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {managerOverview.pendingDamageRecords.map(dmg => (
-                  <tr key={dmg.id}>
-                    <th scope="row"><Link href={damageUrl(dmg.damage_code)} className="text-link code">{dmg.damage_code}</Link></th>
-                    <td data-label="Khu vực"><Status variant="warn">{damageLabels[dmg.status] ?? dmg.status}</Status></td>
-                    <td data-label="SKU / Đơn nguồn"><span className="code">{dmg.sku}</span> · {dmg.reason}</td>
-                    <td data-label="Số lượng"><strong>{qty(dmg.qty_base)} {unitLabel(dmg.base_unit)}</strong></td>
-                    <td data-label="Ngày lập">{dateTime(dmg.created_at)}</td>
-                    <td className="open-cell"><Link href={damageUrl(dmg.damage_code)} className="text-link">Xem &amp; duyệt</Link></td>
-                  </tr>
-                ))}
-                {managerOverview.pendingReturnWriteOffs.map(ret => (
-                  <tr key={ret.id}>
-                    <th scope="row"><Link href={returnUrl(ret.return_code)} className="text-link code">{ret.return_code}</Link></th>
-                    <td data-label="Khu vực"><Status variant="warn">Khu hoàn hỏng (D)</Status></td>
-                    <td data-label="SKU / Đơn nguồn">Đơn <span className="code">{ret.order_code}</span> · {ret.customer_name}</td>
-                    <td data-label="Số lượng"><strong>{qty(ret.total_damaged)} đv cơ sở</strong></td>
-                    <td data-label="Ngày lập">{dateTime(ret.created_at)}</td>
-                    <td className="open-cell"><Link href={returnUrl(ret.return_code)} className="text-link">Xem &amp; duyệt</Link></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Panel>
-        </div>
-      )}
-
-      {blockedOrdersPanel}
-
-      {managerOverview.mismatchSkus.length > 0 && (
-        <div id="queue-mismatch-skus" className="anchor-target">
-          <Panel
-            title="SKU lệch sổ kho"
-            intro="Phát hiện chênh lệch giữa số dư hiện tại (H/R/Q/D) và tổng nhật ký kho theo từng bucket."
-          >
-            <table className="data-table stack-table">
-              <thead>
-                <tr>
-                  <th scope="col">SKU / Sản phẩm</th>
-                  <th scope="col">Lệch H</th>
-                  <th scope="col">Lệch R</th>
-                  <th scope="col">Lệch Q</th>
-                  <th scope="col">Lệch D</th>
-                  <th scope="col"><span className="sr-only">Đối chiếu</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {managerOverview.mismatchSkus.map(item => (
-                  <tr key={item.sku}>
-                    <th scope="row">
-                      <Link href={skuUrl(item.sku)} className="text-link code">{item.sku}</Link>
-                      <small className="cell-sub">{item.name}{!item.is_active ? ' · Ngừng bán' : ''}</small>
-                    </th>
-                    <td data-label="Lệch H" className={item.diff_h !== 0 ? 'warning-text' : 'secondary'}>{qty(item.diff_h)}</td>
-                    <td data-label="Lệch R" className={item.diff_r !== 0 ? 'warning-text' : 'secondary'}>{qty(item.diff_r)}</td>
-                    <td data-label="Lệch Q" className={item.diff_q !== 0 ? 'warning-text' : 'secondary'}>{qty(item.diff_q)}</td>
-                    <td data-label="Lệch D" className={item.diff_d !== 0 ? 'warning-text' : 'secondary'}>{qty(item.diff_d)}</td>
-                    <td className="open-cell"><Link href={`${skuUrl(item.sku)}#nhat-ky`} className="text-link">Mở đối chiếu</Link></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Panel>
-        </div>
-      )}
-
-      {reorderAlertsPanel}
-    </>
-  );
+  const managerQueuesNode = manager && managerOverview && reorderAlertsPanel;
 
   const globalMismatches = managerOverview?.mismatchSkuCount ?? 0;
   const globalTotalSkus = managerOverview?.totalSkuCount ?? products.length;
   const matchIcon = globalMismatches ? <CircleAlert size={22} aria-hidden="true" /> : <CircleCheck size={22} aria-hidden="true" />;
   const searchFocused = Boolean(query || mismatchOnly);
 
-  const dashboardState: DashboardUrlState | null = period
-    ? {
-        preset: period.preset,
-        from: period.from,
-        to: period.to,
-        grain,
-        channel,
-        q: query || undefined,
-        mismatch: mismatchOnly || undefined,
-      }
-    : null;
-
   const execReport = executive as ExecutiveReportData | null;
 
   const reportUrlState: ReportUrlState | null = period
     ? {
-        tab: 'dieu-hanh',
+        tab: 'ton-kho',
         preset: period.preset,
         from: period.from,
         to: period.to,
         grain,
-        chart: 'orders',
         channel,
         flowUnit: execReport?.flowScope.selectedUnit ?? '',
         flowSku: '',
       }
     : null;
 
-  const periodSalesCards: KpiCardItem[] =
-    manager && execReport && reportUrlState
-      ? [
-          {
-            id: 'dash-so-total',
-            label: 'Tổng đơn bán trong kỳ',
-            scopeTag: period?.label ?? 'Trong kỳ',
-            value: qty(execReport.kpis.soTotal),
-            unitLabel: 'đơn',
-            subtext: `Bán sỉ: ${qty(execReport.kpis.soWholesale)} · Đơn sàn: ${qty(execReport.kpis.soEcommerce)}`,
-            href: buildReportHref(reportUrlState, { metric: 'so', drillPage: 1 }, 'chi-tiet-bao-cao'),
-            actionLabel: 'Mở danh sách đơn bán',
-            tone: execReport.kpis.soTotal > 0 ? 'ok' : 'neutral',
-          },
-          {
-            id: 'dash-so-wholesale',
-            label: 'Đơn bán sỉ',
-            scopeTag: 'Trong kỳ',
-            value: qty(execReport.kpis.soWholesale),
-            unitLabel: 'đơn',
-            subtext: 'Lọc trực tiếp các đơn kênh Bán sỉ (WHOLESALE)',
-            href: buildReportHref(
-              reportUrlState,
-              { metric: 'so', drillChannel: 'WHOLESALE', drillPage: 1 },
-              'chi-tiet-bao-cao',
-            ),
-            actionLabel: 'Xem đơn bán sỉ',
-            tone: execReport.kpis.soWholesale > 0 ? 'ok' : 'neutral',
-          },
-          {
-            id: 'dash-so-ecommerce',
-            label: 'Đơn sàn TMĐT',
-            scopeTag: 'Trong kỳ',
-            value: qty(execReport.kpis.soEcommerce),
-            unitLabel: 'đơn',
-            subtext: 'Lọc trực tiếp các đơn kênh Sàn TMĐT (ECOMMERCE)',
-            href: buildReportHref(
-              reportUrlState,
-              { metric: 'so', drillChannel: 'ECOMMERCE', drillPage: 1 },
-              'chi-tiet-bao-cao',
-            ),
-            actionLabel: 'Xem đơn sàn TMĐT',
-            tone: execReport.kpis.soEcommerce > 0 ? 'ok' : 'neutral',
-          },
-          {
-            id: 'dash-invoice-value',
-            label: 'Hóa đơn còn hiệu lực',
-            scopeTag: 'Cuối kỳ',
-            value: currency(execReport.kpis.invoiceValueVnd),
-            subtext: `${qty(execReport.kpis.invoiceCount)} hóa đơn còn hiệu lực · ${qty(execReport.kpis.invoiceVoidedInPeriodCount)} void`,
-            href: buildReportHref(reportUrlState, { metric: 'invoice', drillPage: 1 }, 'chi-tiet-bao-cao'),
-            actionLabel: 'Mở danh sách hóa đơn',
-            tone: execReport.kpis.invoiceCount > 0 ? 'ok' : 'neutral',
-          },
-        ]
-      : [];
+  const totalPendingExceptions = managerOverview
+    ? managerOverview.pendingDamageCount + managerOverview.pendingReturnWriteOffCount
+    : 0;
+  const hasManagerActions = Boolean(
+    managerOverview &&
+      (managerOverview.pendingPoCount > 0 ||
+        totalPendingExceptions > 0 ||
+        managerOverview.blockedOrderCount > 0 ||
+        managerOverview.mismatchSkuCount > 0),
+  );
 
   return (
     <>
@@ -1072,17 +859,20 @@ export default async function Home({
           ) : reportUrlState ? (
             <div className="inline-actions">
               <Link href={buildReportHref(reportUrlState, { tab: 'ton-kho' })} className="btn btn-secondary">
-                Nhập–xuất–tồn
+                Đối soát tồn kho
               </Link>
-              <Link href={buildReportHref(reportUrlState, { tab: 'dieu-hanh' })} className="btn btn-primary">
+              <Link
+                href={buildReportHref(reportUrlState, { tab: 'chung-tu', metric: 'so', drillPage: 1 })}
+                className="btn btn-primary"
+              >
                 <BarChart3 size={16} aria-hidden="true" />
-                Báo cáo chi tiết
+                Tra cứu chứng từ
               </Link>
             </div>
           ) : (
             <Link href="/bao-cao" className="btn btn-secondary">
               <BarChart3 size={16} aria-hidden="true" />
-              Báo cáo chi tiết
+              Đối soát tồn kho
             </Link>
           )
         }
@@ -1099,6 +889,75 @@ export default async function Home({
           />
         )}
 
+        {manager && managerOverview && dashboardState && (
+          <section className="panel action-strip-panel" aria-labelledby="manager-action-heading">
+            <div className="action-strip-head">
+              <div className="action-strip-title">
+                <h2 id="manager-action-heading">Cần xử lý hiện tại</h2>
+                <Status variant="neutral">Hiện tại · không đổi theo kỳ</Status>
+              </div>
+              <span className="action-strip-note">Bấm từng mục để mở thẳng hàng đợi xử lý</span>
+            </div>
+
+            {!hasManagerActions ? (
+              <div className="action-strip-empty" role="status">
+                <CircleCheck size={16} aria-hidden="true" />
+                <span>Không có việc chờ xử lý</span>
+              </div>
+            ) : (
+              <div className="action-strip">
+                {managerOverview.pendingPoCount > 0 && (
+                  <Link
+                    href="/don-mua?queue=pending-approval"
+                    className="action-chip tone-warn"
+                    data-kpi-id="mgr-pending-po"
+                  >
+                    <span>PO chờ duyệt</span>
+                    <strong>{qty(managerOverview.pendingPoCount)} PO</strong>
+                    <ArrowRight size={13} aria-hidden="true" />
+                  </Link>
+                )}
+                {totalPendingExceptions > 0 && (
+                  <Link
+                    href="/hang-hong?queue=pending-exceptions"
+                    className="action-chip tone-danger"
+                    data-kpi-id="mgr-pending-exceptions"
+                  >
+                    <span>Hồ sơ chờ duyệt hủy</span>
+                    <strong>{qty(totalPendingExceptions)} hồ sơ</strong>
+                    <span className="action-chip-meta">
+                      Q: {qty(managerOverview.pendingDamageCount)} · D: {qty(managerOverview.pendingReturnWriteOffCount)}
+                    </span>
+                    <ArrowRight size={13} aria-hidden="true" />
+                  </Link>
+                )}
+                {managerOverview.blockedOrderCount > 0 && (
+                  <Link
+                    href="/don-ban?queue=blocked"
+                    className="action-chip tone-danger"
+                    data-kpi-id="mgr-blocked-orders"
+                  >
+                    <span>Đơn bị chặn bàn giao</span>
+                    <strong>{qty(managerOverview.blockedOrderCount)} đơn</strong>
+                    <ArrowRight size={13} aria-hidden="true" />
+                  </Link>
+                )}
+                {managerOverview.mismatchSkuCount > 0 && (
+                  <Link
+                    href={buildDashboardHref(dashboardState, { mismatch: true }, 'sku-table')}
+                    className="action-chip tone-danger"
+                    data-kpi-id="mgr-mismatch-skus"
+                  >
+                    <span>SKU lệch sổ</span>
+                    <strong>{qty(managerOverview.mismatchSkuCount)} SKU</strong>
+                    <ArrowRight size={13} aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
         {manager && executiveError && (
           <div className="banner banner-error" role="alert">
             <CircleAlert size={18} aria-hidden="true" />
@@ -1111,50 +970,127 @@ export default async function Home({
 
         {manager && execReport && reportUrlState && (
           <>
-            <OverviewKpiStrip
-              title="Kết quả bán hàng trong kỳ"
-              subtitle={`Số liệu kỳ ${execReport.period.label} — dùng chung truy vấn và cách chia tuần giờ Việt Nam với Báo cáo chi tiết.`}
-              action={
-                <Link href={buildReportHref(reportUrlState, { tab: 'dieu-hanh' })} className="text-link view-all">
-                  Mở Báo cáo chi tiết <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-              }
-              cards={periodSalesCards}
-            />
+            <section className="panel period-summary-panel" aria-labelledby="period-summary-heading">
+              <div className="period-summary-head">
+                <div>
+                  <h2 id="period-summary-heading">Kết quả trong kỳ</h2>
+                  <p>Kỳ {execReport.period.label} — bấm một con số để mở ngay danh sách chứng từ tạo ra số đó.</p>
+                </div>
+                {channel && (
+                  <Status variant="neutral">Đang lọc kênh: {channelLabel(channel)}</Status>
+                )}
+              </div>
 
-            <OrdersTrendChart
-              orderTrend={execReport.orderTrend}
-              state={reportUrlState}
-              headingId="dashboard-orders-chart-title"
-              title="Đơn bán theo tuần / nhóm thời gian (Sỉ & Sàn)"
-              subtitle="Bấm vào cột sỉ/sàn hoặc dòng bảng số liệu để mở đúng chứng từ trong Báo cáo chi tiết."
-              headerAction={
-                <Link href={buildReportHref(reportUrlState, { tab: 'dieu-hanh' })} className="text-link">
-                  Xem toàn bộ báo cáo <ArrowRight size={14} aria-hidden="true" />
-                </Link>
-              }
-            />
+              <div className="period-summary-bar">
+                {channel ? (
+                  <Link
+                    href={buildReportHref(
+                      reportUrlState,
+                      { tab: 'chung-tu', metric: 'so', drillChannel: channel, drillPage: 1 },
+                      'chi-tiet-bao-cao',
+                    )}
+                    className="period-stat-pill is-primary"
+                    data-kpi-id={channel === 'WHOLESALE' ? 'dash-so-wholesale' : 'dash-so-ecommerce'}
+                  >
+                    <span className="period-stat-label">
+                      {channel === 'WHOLESALE' ? 'Đơn bán sỉ' : 'Đơn sàn'}
+                    </span>
+                    <strong className="period-stat-value">{qty(execReport.kpis.soTotal)}</strong>
+                    <span className="period-stat-action">
+                      {channel === 'WHOLESALE' ? 'Xem đơn sỉ' : 'Xem đơn sàn'} <ArrowRight size={13} aria-hidden="true" />
+                    </span>
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      href={buildReportHref(
+                        reportUrlState,
+                        { tab: 'chung-tu', metric: 'so', drillChannel: undefined, drillPage: 1 },
+                        'chi-tiet-bao-cao',
+                      )}
+                      className="period-stat-pill is-primary"
+                      data-kpi-id="dash-so-total"
+                    >
+                      <span className="period-stat-label">Tổng đơn</span>
+                      <strong className="period-stat-value">{qty(execReport.kpis.soTotal)}</strong>
+                      <span className="period-stat-action">
+                        Xem tất cả đơn <ArrowRight size={13} aria-hidden="true" />
+                      </span>
+                    </Link>
+
+                    <Link
+                      href={buildReportHref(
+                        reportUrlState,
+                        { tab: 'chung-tu', metric: 'so', drillChannel: 'WHOLESALE', drillPage: 1 },
+                        'chi-tiet-bao-cao',
+                      )}
+                      className="period-stat-pill"
+                      data-kpi-id="dash-so-wholesale"
+                    >
+                      <span className="period-stat-label">Bán sỉ</span>
+                      <strong className="period-stat-value">{qty(execReport.kpis.soWholesale)}</strong>
+                      <span className="period-stat-action">
+                        Xem đơn sỉ <ArrowRight size={13} aria-hidden="true" />
+                      </span>
+                    </Link>
+
+                    <Link
+                      href={buildReportHref(
+                        reportUrlState,
+                        { tab: 'chung-tu', metric: 'so', drillChannel: 'ECOMMERCE', drillPage: 1 },
+                        'chi-tiet-bao-cao',
+                      )}
+                      className="period-stat-pill"
+                      data-kpi-id="dash-so-ecommerce"
+                    >
+                      <span className="period-stat-label">Đơn sàn</span>
+                      <strong className="period-stat-value">{qty(execReport.kpis.soEcommerce)}</strong>
+                      <span className="period-stat-action">
+                        Xem đơn sàn <ArrowRight size={13} aria-hidden="true" />
+                      </span>
+                    </Link>
+                  </>
+                )}
+              </div>
+            </section>
+
+            <div className="dashboard-charts-grid">
+              <OrdersTrendChart
+                orderTrend={execReport.orderTrend}
+                state={reportUrlState}
+                headingId="dashboard-orders-chart-title"
+                title="Số đơn bán theo kênh"
+                subtitle="Bấm vào cột sỉ/sàn hoặc chọn tuần để mở ngay danh sách chứng từ."
+                headerAction={
+                  <Link
+                    href={buildReportHref(
+                      reportUrlState,
+                      { tab: 'chung-tu', metric: 'so', drillChannel: channel || undefined, drillPage: 1 },
+                      'chi-tiet-bao-cao',
+                    )}
+                    className="text-link"
+                  >
+                    Xem tất cả đơn trong kỳ <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                }
+              />
+
+              <ChannelMixCard report={execReport} state={reportUrlState} />
+            </div>
           </>
         )}
 
-        <OverviewKpiStrip
-          title={manager ? 'Cần xử lý hiện tại' : 'Tổng quan công việc'}
-          subtitle={
-            sales
-              ? 'Ưu tiên chốt đơn nháp đủ tồn và theo dõi đơn đang thiếu hàng hoặc thiếu giữ.'
-              : warehouse
-                ? 'Ưu tiên xử lý đơn bị chặn giữ, soạn hàng, bàn giao và nhận PO.'
-                : 'Hàng đợi hiện tại (không đổi theo bộ lọc kỳ lịch sử) — bấm để duyệt PO, xử lý hàng hỏng và đối chiếu sổ.'
-          }
-          action={
-            manager && reportUrlState ? (
-              <Link href={buildReportHref(reportUrlState, { tab: 'dieu-hanh' })} className="text-link view-all">
-                Xem báo cáo chi tiết <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-            ) : undefined
-          }
-          cards={kpiCards}
-        />
+        {!manager && (
+          <OverviewKpiStrip
+            title="Tổng quan công việc"
+            subtitle={
+              sales
+                ? 'Ưu tiên chốt đơn nháp đủ tồn và theo dõi đơn đang thiếu hàng hoặc thiếu giữ.'
+                : 'Ưu tiên xử lý đơn bị chặn giữ, soạn hàng, bàn giao và nhận PO.'
+            }
+            cards={kpiCards}
+          />
+        )}
 
         {searchFocused ? (
           <>
@@ -1217,7 +1153,7 @@ export default async function Home({
                   className="text-link"
                   href={reportUrlState ? buildReportHref(reportUrlState, { tab: 'ton-kho' }) : '/bao-cao?tab=ton-kho'}
                 >
-                  Mở báo cáo nhập–xuất–tồn <ArrowRight size={15} aria-hidden="true" />
+                  Đối soát tồn kho <ArrowRight size={15} aria-hidden="true" />
                 </Link>
               )}
             </div>

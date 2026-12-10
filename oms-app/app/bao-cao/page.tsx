@@ -3,38 +3,32 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Download, Search } from 'lucide-react';
 import { DrilldownPanel } from '@/components/reports/drilldown-panel';
-import { ExecutiveCharts } from '@/components/reports/executive-charts';
+import { InventoryFlowChart } from '@/components/reports/inventory-flow-chart';
 import { ReportFilters } from '@/components/reports/report-filters';
-import { buildReportHref, type ReportUrlState } from '@/components/reports/url';
+import {
+  buildDashboardHref,
+  buildReportHref,
+  resolveReportsRoute,
+  type ReportUrlState,
+} from '@/components/reports/url';
 import { Empty, PageHead, Panel, ProductMark, Status } from '@/components/ui';
-import { currency, qty, skuUrl, unitLabel } from '@/lib/format';
+import { qty, skuUrl, unitLabel } from '@/lib/format';
 import { getDemoPeriodConfig } from '@/lib/demo-reset/state';
 import {
   formatVnDateTime,
   resolveGrain,
   resolveReportPeriod,
   type ReportChannelFilter,
-  type ReportTab,
 } from '@/lib/reporting/period';
 import type { ReportDrilldownMetric } from '@/lib/reporting/queries';
 import {
   getExecutiveReportDetailsServer,
+  getExecutiveReportServer,
   getInventoryLedgerReportServer,
 } from '@/lib/reporting/server';
 import { getRole } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
-
-const VALID_METRICS = new Set<ReportDrilldownMetric>([
-  'so',
-  'invoice',
-  'gr',
-  'shp',
-  'returns',
-  'damage',
-  'flow_in',
-  'flow_out',
-]);
 
 function strParam(value: string | string[] | undefined): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -56,7 +50,6 @@ export default async function ReportsPage({
   }
 
   const [params, demoPeriod] = await Promise.all([searchParams, getDemoPeriodConfig()]);
-  const tab: ReportTab = strParam(params.tab) === 'ton-kho' ? 'ton-kho' : 'dieu-hanh';
   const rawPreset = strParam(params.period);
   const rawParamFrom = strParam(params.from);
   const rawParamTo = strParam(params.to);
@@ -81,17 +74,19 @@ export default async function ReportsPage({
     !rawGrain && !hasUrlPeriod && demoPeriod
       ? demoPeriod.grain
       : resolveGrain(rawGrain || null, period.dayCount);
-  const chart = strParam(params.chart) === 'flow' ? 'flow' : 'orders';
   const rawChannel = strParam(params.channel);
   const channel: ReportChannelFilter =
     rawChannel === 'WHOLESALE' || rawChannel === 'ECOMMERCE' ? rawChannel : '';
+
+  const route = resolveReportsRoute(params, period, grain, channel);
+  if (route.kind === 'redirect-dashboard') {
+    redirect(route.href);
+  }
+
+  const tab = route.tab;
   const flowUnit = strParam(params.flowUnit);
   const flowSku = strParam(params.flowSku);
 
-  const rawMetric = strParam(params.metric);
-  const activeMetric = VALID_METRICS.has(rawMetric as ReportDrilldownMetric)
-    ? (rawMetric as ReportDrilldownMetric)
-    : undefined;
   const drillFrom = strParam(params.drillFrom) || undefined;
   const drillTo = strParam(params.drillTo) || undefined;
   const rawDrillChannel = strParam(params.drillChannel);
@@ -104,72 +99,107 @@ export default async function ReportsPage({
   const showZero = strParam(params.showZero) === '1';
   const page = intParam(params.page, 1);
 
-  if (tab === 'dieu-hanh') {
-    const { executive, drilldown } = await getExecutiveReportDetailsServer(
-      { period, grain, channel, flowUnit, flowSku },
-      activeMetric ? { metric: activeMetric, drillFrom, drillTo, channel: drillChannel, page: drillPage } : undefined,
-    );
+  const backHref = buildDashboardHref({
+    preset: period.preset,
+    from: period.from,
+    to: period.to,
+    grain,
+    channel,
+  });
+
+  const renderTabs = (urlState: ReportUrlState) => (
+    <div className="tabs-wrap">
+      <nav className="tabs-bar" aria-label="Phân hệ báo cáo và đối soát">
+        <Link
+          href={buildReportHref(urlState, {
+            tab: 'ton-kho',
+            metric: undefined,
+            drillFrom: undefined,
+            drillTo: undefined,
+            drillChannel: undefined,
+            drillPage: undefined,
+            page: 1,
+          })}
+          scroll={false}
+          className="tab-btn is-link-tab"
+          aria-selected={tab === 'ton-kho'}
+        >
+          Nhập–xuất–tồn
+        </Link>
+        <Link
+          href={buildReportHref(urlState, {
+            tab: 'luong-kho',
+            metric: undefined,
+            drillFrom: undefined,
+            drillTo: undefined,
+            drillChannel: undefined,
+            drillPage: undefined,
+            q: undefined,
+            unit: undefined,
+            showZero: undefined,
+            page: undefined,
+          })}
+          scroll={false}
+          className="tab-btn is-link-tab"
+          aria-selected={tab === 'luong-kho'}
+        >
+          Luồng kho
+        </Link>
+        <Link
+          href={buildReportHref(urlState, {
+            tab: 'chung-tu',
+            metric: urlState.metric ?? 'so',
+            drillPage: 1,
+            q: undefined,
+            unit: undefined,
+            showZero: undefined,
+            page: undefined,
+          })}
+          scroll={false}
+          className="tab-btn is-link-tab"
+          aria-selected={tab === 'chung-tu'}
+        >
+          Chứng từ
+        </Link>
+      </nav>
+    </div>
+  );
+
+  if (tab === 'luong-kho') {
+    const executive = await getExecutiveReportServer({
+      period,
+      grain,
+      channel,
+      flowUnit,
+      flowSku,
+    });
 
     const urlState: ReportUrlState = {
-      tab: 'dieu-hanh',
+      tab: 'luong-kho',
       preset: period.preset,
       from: period.from,
       to: period.to,
       grain,
-      chart,
       channel,
       flowUnit: executive.flowScope.selectedUnit,
       flowSku: executive.flowScope.selectedSku,
-      metric: activeMetric,
-      drillFrom,
-      drillTo,
-      drillChannel: channel || drillChannel || undefined,
-      drillPage,
     };
-
-    const totalCurrentPending =
-      executive.currentQueue.pendingDamageCount + executive.currentQueue.pendingReturnWriteOffCount;
 
     return (
       <>
         <PageHead
-          title="Báo cáo quản trị"
-          description={`Kỳ ${period.label} · Múi giờ Việt Nam (UTC+7)`}
+          title="Báo cáo & đối soát"
+          description={`Biến động nhập – xuất kho (ON_HAND) kỳ ${period.label} · Giờ Việt Nam (UTC+7)`}
           tag={
             <Status variant={period.isOpen ? 'warn' : 'ok'}>
               {period.isOpen ? `Tính đến ${formatVnDateTime(executive.readAt)}` : 'Kỳ đã chốt'}
             </Status>
           }
-          back={{ href: '/', label: 'Tổng quan quản trị' }}
+          back={{ href: backHref, label: 'Trở về Tổng quan' }}
         />
 
         <div className="detail-stack">
-          <div className="tabs-wrap">
-            <nav className="tabs-bar" aria-label="Phân hệ báo cáo quản trị">
-              <Link
-                href={buildReportHref(urlState, { tab: 'dieu-hanh' })}
-                className="tab-btn is-link-tab"
-                aria-selected="true"
-              >
-                Điều hành
-              </Link>
-              <Link
-                href={buildReportHref(urlState, {
-                  tab: 'ton-kho',
-                  metric: undefined,
-                  drillFrom: undefined,
-                  drillTo: undefined,
-                  drillChannel: undefined,
-                  drillPage: undefined,
-                  page: 1,
-                })}
-                className="tab-btn is-link-tab"
-                aria-selected="false"
-              >
-                Nhập–xuất–tồn
-              </Link>
-            </nav>
-          </div>
+          {renderTabs(urlState)}
 
           <ReportFilters
             state={urlState}
@@ -179,233 +209,156 @@ export default async function ReportsPage({
             demoPeriod={demoPeriod}
           />
 
-          <section className="kpi-strip" aria-labelledby="exec-kpi-heading">
-            <div className="kpi-strip-head">
-              <div>
-                <h2 id="exec-kpi-heading">Chỉ số trong kỳ</h2>
-                <p>Bấm vào từng thẻ để mở danh sách chứng từ cấu thành con số theo đúng điều kiện kỳ.</p>
-              </div>
-            </div>
-            <div className="kpi-grid">
-              <Link
-                href={buildReportHref(
-                  urlState,
-                  { metric: 'so', drillFrom: undefined, drillTo: undefined, drillChannel: undefined, drillPage: 1 },
-                  'chi-tiet-bao-cao',
-                )}
-                className="kpi-card tone-ok"
-                data-kpi-id="report-so"
-              >
-                <div className="kpi-card-top">
-                  <span className="kpi-label">Đơn bán mới</span>
-                  <span className="kpi-scope">Trong kỳ</span>
-                </div>
-                <div className="kpi-value-row">
-                  <strong className="kpi-value">{qty(executive.kpis.soTotal)}</strong>
-                  <span className="kpi-unit">đơn</span>
-                </div>
-                <div className="kpi-subtext">
-                  Bán sỉ: {qty(executive.kpis.soWholesale)} · Đơn sàn: {qty(executive.kpis.soEcommerce)}
-                </div>
-                <div className="kpi-foot">
-                  <span>Mở danh sách đơn bán</span>
-                  <ArrowRight size={14} aria-hidden="true" />
-                </div>
-              </Link>
-
-              <Link
-                href={buildReportHref(
-                  urlState,
-                  { metric: 'invoice', drillFrom: undefined, drillTo: undefined, drillChannel: undefined, drillPage: 1 },
-                  'chi-tiet-bao-cao',
-                )}
-                className="kpi-card tone-ok"
-                data-kpi-id="report-invoice"
-              >
-                <div className="kpi-card-top">
-                  <span className="kpi-label">Giá trị hóa đơn còn hiệu lực</span>
-                  <span className="kpi-scope">Cuối kỳ</span>
-                </div>
-                <div className="kpi-value-row">
-                  <strong className="kpi-value kpi-value-money">{currency(executive.kpis.invoiceValueVnd)}</strong>
-                </div>
-                <div className="kpi-subtext">
-                  {qty(executive.kpis.invoiceCount)} hóa đơn còn hiệu lực · {qty(executive.kpis.invoiceVoidedInPeriodCount)} đã void trong kỳ (không phải tiền đã thu)
-                </div>
-                <div className="kpi-foot">
-                  <span>Mở danh sách hóa đơn</span>
-                  <ArrowRight size={14} aria-hidden="true" />
-                </div>
-              </Link>
-
-              <Link
-                href={buildReportHref(
-                  urlState,
-                  { metric: 'gr', drillFrom: undefined, drillTo: undefined, drillChannel: undefined, drillPage: 1 },
-                  'chi-tiet-bao-cao',
-                )}
-                className="kpi-card tone-neutral"
-                data-kpi-id="report-gr"
-              >
-                <div className="kpi-card-top">
-                  <span className="kpi-label">Phiếu nhập thực nhận (GR)</span>
-                  <span className="kpi-scope">Trong kỳ</span>
-                </div>
-                <div className="kpi-value-row">
-                  <strong className="kpi-value">{qty(executive.kpis.grCount)}</strong>
-                  <span className="kpi-unit">phiếu</span>
-                </div>
-                <div className="kpi-subtext">Đếm theo phiếu nhập kho thực tế (không đếm PO chờ duyệt)</div>
-                <div className="kpi-foot">
-                  <span>Mở danh sách GR</span>
-                  <ArrowRight size={14} aria-hidden="true" />
-                </div>
-              </Link>
-
-              <Link
-                href={buildReportHref(
-                  urlState,
-                  { metric: 'shp', drillFrom: undefined, drillTo: undefined, drillChannel: undefined, drillPage: 1 },
-                  'chi-tiet-bao-cao',
-                )}
-                className="kpi-card tone-neutral"
-                data-kpi-id="report-shp"
-              >
-                <div className="kpi-card-top">
-                  <span className="kpi-label">Phiếu xuất đã bàn giao (SHP)</span>
-                  <span className="kpi-scope">Trong kỳ</span>
-                </div>
-                <div className="kpi-value-row">
-                  <strong className="kpi-value">{qty(executive.kpis.shpCount)}</strong>
-                  <span className="kpi-unit">phiếu</span>
-                </div>
-                <div className="kpi-subtext">Đếm theo phiếu xuất đã bàn giao vận chuyển</div>
-                <div className="kpi-foot">
-                  <span>Mở danh sách SHP</span>
-                  <ArrowRight size={14} aria-hidden="true" />
-                </div>
-              </Link>
-            </div>
-          </section>
-
-          <ExecutiveCharts report={executive} state={urlState} />
-
-          {drilldown && <DrilldownPanel drilldown={drilldown} state={urlState} />}
-
-          <div className="report-exceptions-grid">
-            <Panel
-              title="Ngoại lệ phát sinh trong kỳ"
-              intro={`Lọc theo ngày lập chứng từ trong kỳ ${period.label}.`}
-            >
-              <ul className="document-list">
-                <li>
-                  <div>
-                    <strong>Phiếu trả hàng sau xuất</strong>
-                    <span className="cell-sub">
-                      Trong đó {qty(executive.periodExceptions.returnWithDamagedCount)} phiếu có hàng hoàn hỏng
-                    </span>
-                  </div>
-                  <div className="inline-actions">
-                    <strong>{qty(executive.periodExceptions.returnCount)} phiếu</strong>
-                    <Link
-                      href={buildReportHref(
-                        urlState,
-                        { metric: 'returns', drillFrom: undefined, drillTo: undefined, drillPage: 1 },
-                        'chi-tiet-bao-cao',
-                      )}
-                      className="text-link"
-                    >
-                      Xem chi tiết
-                    </Link>
-                  </div>
-                </li>
-                <li>
-                  <div>
-                    <strong>Hồ sơ hỏng tại kho được ghi nhận</strong>
-                    <span className="cell-sub">Tính theo ngày lập hồ sơ cách ly (damage_records.created_at)</span>
-                  </div>
-                  <div className="inline-actions">
-                    <strong>{qty(executive.periodExceptions.damageRecordCount)} hồ sơ</strong>
-                    <Link
-                      href={buildReportHref(
-                        urlState,
-                        { metric: 'damage', drillFrom: undefined, drillTo: undefined, drillPage: 1 },
-                        'chi-tiet-bao-cao',
-                      )}
-                      className="text-link"
-                    >
-                      Xem chi tiết
-                    </Link>
-                  </div>
-                </li>
-              </ul>
-            </Panel>
-
-            <Panel
-              title="Đang cần xử lý"
-              intro="Hàng đợi vận hành trực tiếp — dùng chung nguồn với Trang chủ."
-              action={<Status variant="neutral">Hiện tại – không đổi theo kỳ</Status>}
-            >
-              <ul className="document-list">
-                <li>
-                  <div>
-                    <strong>PO chờ Quản lý duyệt</strong>
-                    <span className="cell-sub">Trạng thái PENDING_APPROVAL chưa phê duyệt</span>
-                  </div>
-                  <div className="inline-actions">
-                    <strong>{qty(executive.currentQueue.pendingPoCount)} PO</strong>
-                    <Link href="/don-mua?queue=pending-approval" className="text-link">Mở hàng đợi</Link>
-                  </div>
-                </li>
-                <li>
-                  <div>
-                    <strong>Hồ sơ hỏng chờ duyệt hủy</strong>
-                    <span className="cell-sub">
-                      Cách ly kho (Q): {qty(executive.currentQueue.pendingDamageCount)} · Hoàn hỏng (D):{' '}
-                      {qty(executive.currentQueue.pendingReturnWriteOffCount)}
-                    </span>
-                  </div>
-                  <div className="inline-actions">
-                    <strong>{qty(totalCurrentPending)} hồ sơ</strong>
-                    <Link href="/hang-hong?queue=pending-exceptions" className="text-link">Mở hàng đợi</Link>
-                  </div>
-                </li>
-                <li>
-                  <div>
-                    <strong>Đơn bán bị chặn bàn giao</strong>
-                    <span className="cell-sub">Đơn xác nhận/đang soạn thiếu giữ ít nhất 1 dòng</span>
-                  </div>
-                  <div className="inline-actions">
-                    <strong>{qty(executive.currentQueue.blockedOrderCount)} đơn</strong>
-                    <Link href="/don-ban?queue=blocked" className="text-link">Mở hàng đợi</Link>
-                  </div>
-                </li>
-                <li>
-                  <div>
-                    <strong>SKU lệch sổ kho (H/R/Q/D)</strong>
-                    <span className="cell-sub">Kiểm tra trên toàn bộ danh mục SKU</span>
-                  </div>
-                  <div className="inline-actions">
-                    <Status variant={executive.currentQueue.mismatchSkuCount > 0 ? 'danger' : 'ok'}>
-                      {qty(executive.currentQueue.mismatchSkuCount)} SKU
-                    </Status>
-                    <Link
-                      href={executive.currentQueue.mismatchSkuCount > 0 ? '/?mismatch=1#sku-table' : '/#sku-table'}
-                      className="text-link"
-                    >
-                      Đối chiếu
-                    </Link>
-                  </div>
-                </li>
-              </ul>
-            </Panel>
-          </div>
+          <InventoryFlowChart report={executive} state={urlState} />
         </div>
       </>
     );
   }
 
-  // Tab: Nhập-xuất-tồn (ton-kho)
+  if (tab === 'chung-tu') {
+    const activeMetric: ReportDrilldownMetric = route.metric ?? 'so';
+    const effectiveDrillChannel: ReportChannelFilter =
+      activeMetric === 'so' || activeMetric === 'invoice' ? drillChannel || channel : '';
+
+    const { executive, drilldown } = await getExecutiveReportDetailsServer(
+      { period, grain, channel, flowUnit, flowSku },
+      {
+        metric: activeMetric,
+        drillFrom,
+        drillTo,
+        channel: effectiveDrillChannel,
+        page: drillPage,
+      },
+    );
+
+    const urlState: ReportUrlState = {
+      tab: 'chung-tu',
+      preset: period.preset,
+      from: period.from,
+      to: period.to,
+      grain,
+      channel,
+      flowUnit: executive.flowScope.selectedUnit,
+      flowSku: executive.flowScope.selectedSku,
+      metric: activeMetric,
+      drillFrom,
+      drillTo,
+      drillChannel: effectiveDrillChannel || undefined,
+      drillPage,
+    };
+
+    const docTypes: Array<{ metric: ReportDrilldownMetric; label: string; count?: number }> = [
+      { metric: 'so', label: 'Đơn bán', count: executive.kpis.soTotal },
+      { metric: 'invoice', label: 'Hóa đơn hiệu lực', count: executive.kpis.invoiceCount },
+      { metric: 'gr', label: 'Phiếu nhập (GR)', count: executive.kpis.grCount },
+      { metric: 'shp', label: 'Phiếu xuất (SHP)', count: executive.kpis.shpCount },
+      { metric: 'returns', label: 'Phiếu trả hàng', count: executive.periodExceptions.returnCount },
+      { metric: 'damage', label: 'Hồ sơ hỏng kho', count: executive.periodExceptions.damageRecordCount },
+      { metric: 'flow_in', label: 'Bút toán nhập kho' },
+      { metric: 'flow_out', label: 'Bút toán xuất / hủy' },
+    ];
+
+    const flowScopeLabel = executive.flowScope.selectedSku
+      ? `SKU ${executive.flowScope.selectedSku}`
+      : `ĐVT ${unitLabel(executive.flowScope.selectedUnit)}`;
+
+    return (
+      <>
+        <PageHead
+          title="Báo cáo & đối soát"
+          description={`Tra cứu chứng từ phát sinh kỳ ${period.label} · Giờ Việt Nam (UTC+7)`}
+          tag={
+            <Status variant={period.isOpen ? 'warn' : 'ok'}>
+              {period.isOpen ? `Tính đến ${formatVnDateTime(executive.readAt)}` : 'Kỳ đã chốt'}
+            </Status>
+          }
+          back={{ href: backHref, label: 'Trở về Tổng quan' }}
+        />
+
+        <div className="detail-stack">
+          {renderTabs(urlState)}
+
+          <ReportFilters
+            state={urlState}
+            rawFrom={rawFrom}
+            rawTo={rawTo}
+            periodError={periodError}
+            demoPeriod={demoPeriod}
+          />
+
+          <section className="panel doc-type-panel" aria-label="Chọn loại chứng từ tra cứu">
+            <div className="doc-type-strip">
+              {docTypes.map(item => {
+                const active = activeMetric === item.metric;
+                return (
+                  <Link
+                    key={item.metric}
+                    href={buildReportHref(urlState, {
+                      tab: 'chung-tu',
+                      metric: item.metric,
+                      drillFrom: undefined,
+                      drillTo: undefined,
+                      drillChannel:
+                        item.metric === 'so' || item.metric === 'invoice'
+                          ? urlState.drillChannel
+                          : undefined,
+                      drillPage: 1,
+                    })}
+                    scroll={false}
+                    className={`pill-link doc-type-pill${active ? ' is-active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    <span>{item.label}</span>
+                    {typeof item.count === 'number' && (
+                      <strong className="doc-type-count">{qty(item.count)}</strong>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+
+            {(activeMetric === 'flow_in' || activeMetric === 'flow_out') && (
+              <div className="doc-flow-scope">
+                <span className="control-label">ĐVT bút toán:</span>
+                <div className="preset-pills" role="group" aria-label="Chọn ĐVT bút toán kho">
+                  {executive.flowScope.units.map(u => {
+                    const active = !executive.flowScope.selectedSku && executive.flowScope.selectedUnit === u.base_unit;
+                    return (
+                      <Link
+                        key={u.base_unit}
+                        href={buildReportHref(urlState, {
+                          tab: 'chung-tu',
+                          metric: activeMetric,
+                          flowUnit: u.base_unit,
+                          flowSku: '',
+                          drillPage: 1,
+                        })}
+                        scroll={false}
+                        className={`pill-link${active ? ' is-active' : ''}`}
+                        aria-current={active ? 'true' : undefined}
+                      >
+                        {unitLabel(u.base_unit)} ({u.sku_count})
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {drilldown && (
+            <DrilldownPanel
+              drilldown={drilldown}
+              state={urlState}
+              flowScopeLabel={flowScopeLabel}
+            />
+          )}
+        </div>
+      </>
+    );
+  }
+
+  // Default tab: Nhập-xuất-tồn (ton-kho)
   const ledger = await getInventoryLedgerReportServer({
     period,
     q,
@@ -422,10 +375,9 @@ export default async function ReportsPage({
     from: period.from,
     to: period.to,
     grain,
-    chart,
     channel,
-    flowUnit: '',
-    flowSku: '',
+    flowUnit,
+    flowSku,
     q,
     unit,
     showZero,
@@ -446,41 +398,18 @@ export default async function ReportsPage({
   return (
     <>
       <PageHead
-        title="Báo cáo quản trị"
+        title="Báo cáo & đối soát"
         description={`Đối soát Nhập–Xuất–Tồn vật lý (ON_HAND) kỳ ${period.label} · Giờ Việt Nam (UTC+7)`}
         tag={
           <Status variant={period.isOpen ? 'warn' : 'ok'}>
             {period.isOpen ? `Tính đến ${formatVnDateTime(ledger.readAt)}` : 'Kỳ đã chốt'}
           </Status>
         }
-        back={{ href: '/', label: 'Tổng quan quản trị' }}
+        back={{ href: backHref, label: 'Trở về Tổng quan' }}
       />
 
       <div className="detail-stack">
-        <div className="tabs-wrap">
-          <nav className="tabs-bar" aria-label="Phân hệ báo cáo quản trị">
-            <Link
-              href={buildReportHref(urlState, {
-                tab: 'dieu-hanh',
-                q: undefined,
-                unit: undefined,
-                showZero: undefined,
-                page: undefined,
-              })}
-              className="tab-btn is-link-tab"
-              aria-selected="false"
-            >
-              Điều hành
-            </Link>
-            <Link
-              href={buildReportHref(urlState, { tab: 'ton-kho' })}
-              className="tab-btn is-link-tab"
-              aria-selected="true"
-            >
-              Nhập–xuất–tồn
-            </Link>
-          </nav>
-        </div>
+        {renderTabs(urlState)}
 
         <ReportFilters
           state={urlState}
@@ -553,6 +482,7 @@ export default async function ReportsPage({
               {(q || unit || showZero) && (
                 <Link
                   href={buildReportHref(urlState, { q: '', unit: '', showZero: false, page: 1 })}
+                  scroll={false}
                   className="text-link"
                 >
                   Xóa lọc bảng
@@ -570,6 +500,7 @@ export default async function ReportsPage({
               {ledger.hiddenZeroCount > 0 && !showZero && (
                 <Link
                   href={buildReportHref(urlState, { showZero: true, page: 1 })}
+                  scroll={false}
                   className="text-link"
                 >
                   Hiện cả {qty(ledger.hiddenZeroCount)} SKU bằng 0
@@ -578,6 +509,7 @@ export default async function ReportsPage({
             </Empty>
           ) : (
             <>
+              <div className="table-scroll">
               <table className="data-table stack-table">
                 <thead>
                   <tr>
@@ -659,6 +591,7 @@ export default async function ReportsPage({
                   </tfoot>
                 )}
               </table>
+              </div>
 
               <div className="panel-foot">
                 <span>
@@ -674,12 +607,20 @@ export default async function ReportsPage({
                   <span>Trang {qty(ledger.page)} / {qty(totalPages)} ({qty(ledger.total)} SKU)</span>
                   <div className="inline-actions">
                     {ledger.page > 1 && (
-                      <Link href={buildReportHref(urlState, { page: ledger.page - 1 })} className="btn btn-secondary">
+                      <Link
+                        href={buildReportHref(urlState, { page: ledger.page - 1 })}
+                        scroll={false}
+                        className="btn btn-secondary"
+                      >
                         <ArrowLeft size={14} aria-hidden="true" /> Trang trước
                       </Link>
                     )}
                     {ledger.page < totalPages && (
-                      <Link href={buildReportHref(urlState, { page: ledger.page + 1 })} className="btn btn-secondary">
+                      <Link
+                        href={buildReportHref(urlState, { page: ledger.page + 1 })}
+                        scroll={false}
+                        className="btn btn-secondary"
+                      >
                         Trang sau <ArrowRight size={14} aria-hidden="true" />
                       </Link>
                     )}

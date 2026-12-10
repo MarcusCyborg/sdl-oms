@@ -36,6 +36,7 @@ export function ManagerPeriodFilters({
         from: fromInput,
         to: toInput,
       }),
+      { scroll: false },
     );
   };
 
@@ -60,6 +61,7 @@ export function ManagerPeriodFilters({
                   to: demoPeriod.to,
                   grain: demoPeriod.grain,
                 })}
+                scroll={false}
                 className={`pill-link${isDemoShortcutActive ? ' is-active' : ''}`}
                 aria-current={isDemoShortcutActive ? 'true' : undefined}
               >
@@ -76,6 +78,7 @@ export function ManagerPeriodFilters({
                     from: '',
                     to: '',
                   })}
+                  scroll={false}
                   className={`pill-link${active ? ' is-active' : ''}`}
                   aria-current={active ? 'true' : undefined}
                 >
@@ -132,6 +135,7 @@ export function ManagerPeriodFilters({
                 <Link
                   key={g.id}
                   href={buildDashboardHref(state, { grain: g.id })}
+                  scroll={false}
                   className={`pill-link${active ? ' is-active' : ''}`}
                   aria-current={active ? 'true' : undefined}
                 >
@@ -151,6 +155,7 @@ export function ManagerPeriodFilters({
                 <Link
                   key={c.id || 'all'}
                   href={buildDashboardHref(state, { channel: c.id })}
+                  scroll={false}
                   className={`pill-link${active ? ' is-active' : ''}`}
                   aria-current={active ? 'true' : undefined}
                 >

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Empty, Panel, Status } from '@/components/ui';
 import {
   channelLabel,
@@ -26,41 +26,39 @@ import type { ReportDrilldownMetric, ReportDrilldownResult } from '@/lib/reporti
 import { buildReportHref, type ReportUrlState } from './url';
 
 const METRIC_META: Record<ReportDrilldownMetric, { title: string; basis: string }> = {
-  so: { title: 'Chi tiết đơn bán mới', basis: 'Theo thời điểm lập đơn (created_at, giờ VN)' },
+  so: { title: 'Danh sách đơn bán mới', basis: 'Theo thời điểm lập đơn (created_at, giờ VN)' },
   invoice: {
-    title: 'Chi tiết hóa đơn còn hiệu lực cuối kỳ',
+    title: 'Danh sách hóa đơn còn hiệu lực cuối kỳ',
     basis: 'Theo ngày phát hành (issued_at) và chưa bị hủy trước mốc kết thúc kỳ',
   },
-  gr: { title: 'Chi tiết phiếu nhập thực nhận (GR)', basis: 'Theo thời điểm nhận kho (received_at, giờ VN)' },
-  shp: { title: 'Chi tiết phiếu xuất đã bàn giao (SHP)', basis: 'Theo thời điểm bàn giao (dispatched_at, giờ VN)' },
-  returns: { title: 'Chi tiết phiếu trả hàng phát sinh trong kỳ', basis: 'Theo ngày lập phiếu trả (created_at, giờ VN)' },
-  damage: { title: 'Chi tiết hồ sơ hỏng kho ghi nhận trong kỳ', basis: 'Theo ngày ghi nhận cách ly (created_at, giờ VN)' },
-  flow_in: { title: 'Chi tiết bút toán nhập kho (ON_HAND)', basis: 'Theo thời điểm ghi sổ STOCK_IN / RETURN_RESTOCK' },
-  flow_out: { title: 'Chi tiết bút toán xuất / hủy kho (ON_HAND)', basis: 'Theo thời điểm ghi sổ SHIP_OUT / WRITE_OFF' },
+  gr: { title: 'Danh sách phiếu nhập thực nhận (GR)', basis: 'Theo thời điểm nhận kho (received_at, giờ VN)' },
+  shp: { title: 'Danh sách phiếu xuất đã bàn giao (SHP)', basis: 'Theo thời điểm bàn giao (dispatched_at, giờ VN)' },
+  returns: { title: 'Danh sách phiếu trả hàng trong kỳ', basis: 'Theo ngày lập phiếu trả (created_at, giờ VN)' },
+  damage: { title: 'Danh sách hồ sơ hỏng kho trong kỳ', basis: 'Theo ngày ghi nhận cách ly (created_at, giờ VN)' },
+  flow_in: { title: 'Bút toán nhập kho (ON_HAND)', basis: 'Theo thời điểm ghi sổ STOCK_IN / RETURN_RESTOCK' },
+  flow_out: { title: 'Bút toán xuất / hủy kho (ON_HAND)', basis: 'Theo thời điểm ghi sổ SHIP_OUT / WRITE_OFF' },
 };
 
 export function DrilldownPanel({
   drilldown,
   state,
+  flowScopeLabel,
 }: {
   drilldown: ReportDrilldownResult;
   state: ReportUrlState;
+  flowScopeLabel?: string;
 }) {
   const meta = METRIC_META[drilldown.metric];
   const totalPages = Math.max(1, Math.ceil(drilldown.total / drilldown.pageSize));
-  const closeHref = buildReportHref(state, {
-    metric: undefined,
-    drillFrom: undefined,
-    drillTo: undefined,
-    drillChannel: undefined,
-    drillPage: undefined,
-  });
-
-  const channelSuffix = !['so', 'invoice'].includes(drilldown.metric) ? '' : state.drillChannel
-    ? ` · Kênh: ${channelLabel(state.drillChannel)}`
-    : state.channel
-      ? ` · Kênh: ${channelLabel(state.channel)}`
+  const activeChannel =
+    drilldown.metric === 'so' || drilldown.metric === 'invoice'
+      ? state.drillChannel || state.channel || ''
       : '';
+  const isDateSubset =
+    drilldown.effectiveFrom !== state.from || drilldown.effectiveTo !== state.to;
+  const isFlowMetric = drilldown.metric === 'flow_in' || drilldown.metric === 'flow_out';
+
+  const channelSuffix = !activeChannel ? '' : ` · Kênh: ${channelLabel(activeChannel)}`;
 
   return (
     <div id="chi-tiet-bao-cao" className="anchor-target">
@@ -68,12 +66,50 @@ export function DrilldownPanel({
         title={`${meta.title} (${qty(drilldown.total)} bản ghi)`}
         intro={`Khoảng lọc: ${formatVnDate(drilldown.effectiveFrom)} – ${formatVnDate(drilldown.effectiveTo)}${channelSuffix} · ${meta.basis}${drilldown.totalAmountVnd !== null ? ` · Tổng cộng: ${currency(drilldown.totalAmountVnd)}` : ''}`}
         action={
-          <Link href={closeHref} className="btn btn-secondary">
-            <X size={14} aria-hidden="true" />
-            Đóng chi tiết
-          </Link>
+          isFlowMetric ? (
+            <Link
+              href={buildReportHref(state, { tab: 'luong-kho', metric: undefined, drillFrom: undefined, drillTo: undefined, drillChannel: undefined, drillPage: undefined })}
+              className="btn btn-secondary"
+            >
+              Xem biểu đồ Luồng kho
+            </Link>
+          ) : undefined
         }
       >
+        <div className="drill-scope-bar" aria-label="Phạm vi lọc chứng từ đang áp dụng">
+          <span className="drill-scope-chip">
+            Kỳ: <strong>{formatVnDate(drilldown.effectiveFrom)} – {formatVnDate(drilldown.effectiveTo)}</strong>
+            {isDateSubset && (
+              <Link
+                href={buildReportHref(state, { drillFrom: undefined, drillTo: undefined, drillPage: 1 })}
+                scroll={false}
+                className="text-link"
+              >
+                Mở rộng cả kỳ
+              </Link>
+            )}
+          </span>
+
+          {activeChannel && (
+            <span className="drill-scope-chip">
+              Kênh: <strong>{channelLabel(activeChannel)}</strong>
+              <Link
+                href={buildReportHref(state, { channel: '', drillChannel: undefined, drillPage: 1 })}
+                scroll={false}
+                className="text-link"
+              >
+                Tất cả kênh
+              </Link>
+            </span>
+          )}
+
+          {isFlowMetric && flowScopeLabel && (
+            <span className="drill-scope-chip">
+              Phạm vi kho: <strong>{flowScopeLabel}</strong>
+            </span>
+          )}
+        </div>
+
         {drilldown.rows.length === 0 ? (
           <Empty
             kind="orders"
@@ -81,7 +117,7 @@ export function DrilldownPanel({
             text="Không có bản ghi nào khớp điều kiện của chỉ tiêu và khoảng ngày này."
           />
         ) : (
-          <>
+          <div className="table-scroll">
             {drilldown.metric === 'so' && (
               <table className="data-table stack-table">
                 <thead>
@@ -331,6 +367,7 @@ export function DrilldownPanel({
                   {drilldown.page > 1 && (
                     <Link
                       href={buildReportHref(state, { drillPage: drilldown.page - 1 }, 'chi-tiet-bao-cao')}
+                      scroll={false}
                       className="btn btn-secondary"
                     >
                       <ArrowLeft size={14} aria-hidden="true" /> Trang trước
@@ -339,6 +376,7 @@ export function DrilldownPanel({
                   {drilldown.page < totalPages && (
                     <Link
                       href={buildReportHref(state, { drillPage: drilldown.page + 1 }, 'chi-tiet-bao-cao')}
+                      scroll={false}
                       className="btn btn-secondary"
                     >
                       Trang sau <ArrowRight size={14} aria-hidden="true" />
@@ -347,7 +385,7 @@ export function DrilldownPanel({
                 </div>
               </div>
             )}
-          </>
+          </div>
         )}
       </Panel>
     </div>

@@ -10,7 +10,7 @@ export type ReportPeriodPreset =
   | 'custom';
 
 export type ReportGrain = 'day' | 'week' | 'month';
-export type ReportTab = 'dieu-hanh' | 'ton-kho';
+export type ReportTab = 'ton-kho' | 'luong-kho' | 'chung-tu';
 export type ReportChannelFilter = '' | 'WHOLESALE' | 'ECOMMERCE';
 
 export type ResolvedPeriod = {
@@ -329,7 +329,7 @@ export function buildBuckets(from: string, to: string, grain: ReportGrain): Peri
         key: weekStart,
         from: clippedFrom,
         to: clippedTo,
-        label: `${formatVnShortDate(clippedFrom)}–${formatVnShortDate(clippedTo)}`,
+        label: formatVnShortDate(clippedFrom),
         fullLabel: `Tuần ${formatVnDate(clippedFrom)} – ${formatVnDate(clippedTo)}`,
       });
       weekStart = addDays(weekStart, 7);

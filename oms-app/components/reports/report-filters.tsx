@@ -36,12 +36,11 @@ export function ReportFilters({
         from: fromInput,
         to: toInput,
         page: 1,
-        metric: undefined,
         drillFrom: undefined,
         drillTo: undefined,
-        drillChannel: undefined,
-        drillPage: undefined,
+        drillPage: 1,
       }),
+      { scroll: false },
     );
   };
 
@@ -51,6 +50,9 @@ export function ReportFilters({
       state.from === demoPeriod.from &&
       state.to === demoPeriod.to,
   );
+
+  const showGrainControl = state.tab === 'luong-kho';
+  const showChannelControl = state.tab === 'chung-tu' && (state.metric === 'so' || state.metric === 'invoice');
 
   return (
     <section className="panel report-controls" aria-label="Bộ lọc kỳ báo cáo">
@@ -64,14 +66,13 @@ export function ReportFilters({
                   preset: 'custom',
                   from: demoPeriod.from,
                   to: demoPeriod.to,
-                  grain: state.tab === 'dieu-hanh' ? demoPeriod.grain : state.grain,
+                  grain: state.tab === 'luong-kho' ? demoPeriod.grain : state.grain,
                   page: 1,
-                  metric: undefined,
                   drillFrom: undefined,
                   drillTo: undefined,
-                  drillChannel: undefined,
-                  drillPage: undefined,
+                  drillPage: 1,
                 })}
+                scroll={false}
                 className={`pill-link${isDemoShortcutActive ? ' is-active' : ''}`}
                 aria-current={isDemoShortcutActive ? 'true' : undefined}
               >
@@ -88,12 +89,11 @@ export function ReportFilters({
                     from: '',
                     to: '',
                     page: 1,
-                    metric: undefined,
                     drillFrom: undefined,
                     drillTo: undefined,
-                    drillChannel: undefined,
-                    drillPage: undefined,
+                    drillPage: 1,
                   })}
+                  scroll={false}
                   className={`pill-link${active ? ' is-active' : ''}`}
                   aria-current={active ? 'true' : undefined}
                 >
@@ -140,49 +140,55 @@ export function ReportFilters({
         </div>
       )}
 
-      {state.tab === 'dieu-hanh' && (
+      {(showGrainControl || showChannelControl) && (
         <div className="report-controls-row report-controls-secondary">
-          <div className="control-group">
-            <span className="control-label">Độ chi tiết biểu đồ</span>
-            <div className="preset-pills" role="group" aria-label="Nhóm dữ liệu biểu đồ">
-              {REPORT_GRAINS.map(g => {
-                const active = state.grain === g.id;
-                return (
-                  <Link
-                    key={g.id}
-                    href={buildReportHref(state, { grain: g.id })}
-                    className={`pill-link${active ? ' is-active' : ''}`}
-                    aria-current={active ? 'true' : undefined}
-                  >
-                    {g.label}
-                  </Link>
-                );
-              })}
+          {showGrainControl && (
+            <div className="control-group">
+              <span className="control-label">Nhóm thời gian</span>
+              <div className="preset-pills" role="group" aria-label="Nhóm dữ liệu biểu đồ">
+                {REPORT_GRAINS.map(g => {
+                  const active = state.grain === g.id;
+                  return (
+                    <Link
+                      key={g.id}
+                      href={buildReportHref(state, { grain: g.id })}
+                      scroll={false}
+                      className={`pill-link${active ? ' is-active' : ''}`}
+                      aria-current={active ? 'true' : undefined}
+                    >
+                      {g.label}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
-          <div className="control-group">
-            <span className="control-label">Kênh bán (chỉ áp dụng đơn bán &amp; hóa đơn)</span>
-            <div className="preset-pills" role="group" aria-label="Lọc kênh bán">
-              {REPORT_CHANNELS.map(c => {
-                const active = state.channel === c.id;
-                return (
-                  <Link
-                    key={c.id || 'all'}
-                    href={buildReportHref(state, {
-                      channel: c.id,
-                      drillChannel: undefined,
-                      drillPage: 1,
-                    })}
-                    className={`pill-link${active ? ' is-active' : ''}`}
-                    aria-current={active ? 'true' : undefined}
-                  >
-                    {c.label}
-                  </Link>
-                );
-              })}
+          {showChannelControl && (
+            <div className="control-group">
+              <span className="control-label">Kênh bán (chứng từ đơn bán &amp; hóa đơn)</span>
+              <div className="preset-pills" role="group" aria-label="Lọc kênh bán">
+                {REPORT_CHANNELS.map(c => {
+                  const active = (state.drillChannel || state.channel) === c.id;
+                  return (
+                    <Link
+                      key={c.id || 'all'}
+                      href={buildReportHref(state, {
+                        channel: c.id,
+                        drillChannel: undefined,
+                        drillPage: 1,
+                      })}
+                      scroll={false}
+                      className={`pill-link${active ? ' is-active' : ''}`}
+                      aria-current={active ? 'true' : undefined}
+                    >
+                      {c.label}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </section>

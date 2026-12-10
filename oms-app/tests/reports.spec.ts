@@ -12,7 +12,26 @@ async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
-test('Tổng quan 3 vai trò, phân quyền /bao-cao, biểu đồ, NXT, lọc nhật ký SKU và xuất CSV', async ({ page, browser }, testInfo) => {
+async function assertNoAxisLabelOverlap(page: Page, chartSelector: string) {
+  const result = await page.evaluate(sel => {
+    const labels = [...document.querySelectorAll(`${sel} svg text[data-axis="x"]`)];
+    const boxes = labels
+      .map(el => {
+        const rect = el.getBoundingClientRect();
+        return { text: el.textContent?.trim() ?? '', left: rect.left, right: rect.right, width: rect.width };
+      })
+      .filter(b => b.width > 0);
+    for (let i = 1; i < boxes.length; i += 1) {
+      if (boxes[i - 1].right + 1 > boxes[i].left) {
+        return { ok: false, prev: boxes[i - 1], next: boxes[i] };
+      }
+    }
+    return { ok: true, count: boxes.length };
+  }, chartSelector);
+  expect(result.ok, `Overlapping axis labels: ${JSON.stringify(result)}`).toBe(true);
+}
+
+test('Tổng quan 3 vai trò, phân quyền /bao-cao, tương thích URL, không nhảy cuộn Luồng kho, NXT và xuất CSV', async ({ page, browser }, testInfo) => {
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on('pageerror', err => errors.push(err.message));
@@ -25,23 +44,19 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, biểu đồ, NXT, lọc n
       await salesPage.getByLabel('Vai trò demo').selectOption('SALES');
       await expect(salesPage.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
 
-      // Không có mục Báo cáo trên sidebar của Sales
-      await expect(salesPage.getByRole('navigation', { name: 'Màn hình làm việc' }).getByRole('link', { name: 'Báo cáo' })).toHaveCount(0);
+      await expect(salesPage.getByRole('navigation', { name: 'Màn hình làm việc' }).getByRole('link', { name: /Báo cáo/ })).toHaveCount(0);
 
-      // KPI strips: 31 ready drafts, 1 shortage draft, 1 blocked, 3 today
       const readyCard = salesPage.locator('[data-kpi-id="sales-ready-drafts"]');
       await expect(readyCard).toContainText('31');
       await expect(salesPage.locator('[data-kpi-id="sales-shortage-drafts"]')).toContainText('1');
       await expect(salesPage.locator('[data-kpi-id="sales-blocked-orders"]')).toContainText('1');
       await expect(salesPage.locator('[data-kpi-id="sales-today-orders"]')).toContainText('3');
 
-      // Tìm SKU không làm đổi KPI toàn kho
       await salesPage.getByRole('textbox', { name: 'Tìm SKU hoặc tên sản phẩm' }).fill('TST-A');
       await salesPage.getByRole('textbox', { name: 'Tìm SKU hoặc tên sản phẩm' }).press('Enter');
       await expect(salesPage).toHaveURL(/\?q=TST-A$/);
       await expect(salesPage.locator('[data-kpi-id="sales-ready-drafts"]')).toContainText('31');
 
-      // Bấm KPI 31 nháp đủ tồn -> mở trang lọc & phân trang (trang 1: 20, trang 2: 11)
       await salesPage.locator('[data-kpi-id="sales-ready-drafts"]').click();
       await expect(salesPage).toHaveURL(/\/don-ban\?queue=ready-drafts$/);
       await expect(salesPage.getByRole('heading', { name: /31 đơn/ })).toBeVisible();
@@ -50,10 +65,9 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, biểu đồ, NXT, lọc n
       await expect(salesPage).toHaveURL(/page=2/);
       await expect(salesPage.locator('tbody tr')).toHaveCount(11);
 
-      // Truy cập thẳng /bao-cao hoặc /bao-cao/xuat bị chặn
       await salesPage.goto('/bao-cao');
       await expect(salesPage).toHaveURL(/\/$/);
-      await expect(salesPage.getByRole('heading', { name: 'Báo cáo quản trị' })).toHaveCount(0);
+      await expect(salesPage.getByRole('heading', { name: 'Báo cáo & đối soát' })).toHaveCount(0);
 
       const csvRes = await salesPage.request.get('/bao-cao/xuat?period=custom&from=2026-11-01&to=2026-11-30');
       expect(csvRes.status()).toBe(403);
@@ -71,13 +85,12 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, biểu đồ, NXT, lọc n
       await whPage.goto('/');
       await whPage.getByLabel('Vai trò demo').selectOption('WAREHOUSE');
       await expect(whPage.getByRole('heading', { name: 'Tồn kho vật lý', exact: true })).toBeVisible();
-      await expect(whPage.getByRole('navigation', { name: 'Màn hình làm việc' }).getByRole('link', { name: 'Báo cáo' })).toHaveCount(0);
+      await expect(whPage.getByRole('navigation', { name: 'Màn hình làm việc' }).getByRole('link', { name: /Báo cáo/ })).toHaveCount(0);
 
       await expect(whPage.locator('[data-kpi-id="wh-to-pack"]')).toContainText('4');
       await expect(whPage.locator('[data-kpi-id="wh-ready-dispatch"]')).toContainText('1');
       await expect(whPage.locator('[data-kpi-id="wh-blocked-orders"]')).toContainText('1');
       await expect(whPage.locator('[data-kpi-id="wh-po-receiving"]')).toContainText('1');
-      // Không gửi số tiền VND lên màn Kho
       await expect(whPage.locator('main')).not.toContainText('₫');
 
       await whPage.goto('/bao-cao');
@@ -90,73 +103,42 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, biểu đồ, NXT, lọc n
     }
   });
 
-  await test.step('3. Manager: Tổng quan + /bao-cao Điều hành, biểu đồ, drilldown, NXT, lọc nhật ký SKU và CSV', async () => {
-    await page.goto('/');
+  await test.step('3. Manager: Tổng quan gọn, /bao-cao mặc định NXT, URL tương thích, không nhảy cuộn Luồng kho, Chứng từ và CSV', async () => {
+    await page.goto('/?period=custom&from=2026-11-01&to=2026-11-30&grain=week');
     const roleSelect = page.getByLabel('Vai trò demo');
     await expect(roleSelect).toHaveValue('MANAGER');
     await expect(page.getByRole('heading', { name: 'Tổng quan quản trị' })).toBeVisible();
-    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('1');
-    await expect(page.locator('[data-kpi-id="mgr-pending-exceptions"]')).toContainText('3');
-    await expect(page.locator('[data-kpi-id="mgr-blocked-orders"]')).toContainText('1');
-    await expect(page.locator('[data-kpi-id="mgr-mismatch-skus"]')).toContainText('0');
+    await expect(page.getByRole('navigation', { name: 'Màn hình làm việc' }).getByRole('link', { name: 'Báo cáo & đối soát' })).toBeVisible();
+
+    // Cần xử lý hiện tại gọn: PO=1, Hủy hỏng=3, SO bị chặn=1, SKU lệch=0 (ẩn mục 0), không lặp bảng hàng đợi inline
+    await expect(page.locator('[data-kpi-id="mgr-pending-po"]')).toContainText('1 PO');
+    await expect(page.locator('[data-kpi-id="mgr-pending-exceptions"]')).toContainText('3 hồ sơ');
+    await expect(page.locator('[data-kpi-id="mgr-blocked-orders"]')).toContainText('1 đơn');
+    await expect(page.locator('[data-kpi-id="mgr-mismatch-skus"]')).toHaveCount(0);
+    await expect(page.locator('#queue-pending-po')).toHaveCount(0);
+
+    // Kết quả trong kỳ tháng 11/2026: 4 đơn (3 sỉ, 1 sàn), 1.000.000 ₫ (50,0% / 50,0%)
+    await expect(page.locator('[data-kpi-id="dash-so-total"]')).toContainText('4');
+    await expect(page.locator('[data-kpi-id="dash-so-wholesale"]')).toContainText('3');
+    await expect(page.locator('[data-kpi-id="dash-so-ecommerce"]')).toContainText('1');
+    await expect(page.locator('[data-kpi-id="dash-invoice-value"]')).toContainText(/1\.000\.000\s*₫/);
+    await expect(page.locator('.share-card')).toContainText('50,0%');
+    await assertNoAxisLabelOverlap(page, '.chart-card');
     await noOverflow(page);
     await page.screenshot({ path: testInfo.outputPath('home-manager.png') });
 
-    // Mở Báo cáo quản trị kỳ tháng 11/2026
-    await page.goto('/bao-cao?tab=dieu-hanh&period=custom&from=2026-11-01&to=2026-11-30&grain=week');
-    await expect(page.getByRole('heading', { name: 'Báo cáo quản trị' })).toBeVisible();
-    await expect(page.getByText('Kỳ đã chốt')).toBeVisible();
+    // Bấm menu sidebar "Báo cáo & đối soát" -> giữ kỳ đang chọn và mở mặc định ở Nhập–xuất–tồn
+    await page.getByRole('navigation', { name: 'Màn hình làm việc' }).getByRole('link', { name: 'Báo cáo & đối soát' }).click();
+    await expect(page).toHaveURL(/\/bao-cao\?period=custom&from=2026-11-01&to=2026-11-30/);
+    await expect(page.getByRole('heading', { name: 'Báo cáo & đối soát' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Nhập–xuất–tồn' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Nhập–xuất–tồn' })).toHaveAttribute('aria-selected', 'true');
+    // Không lặp biểu đồ Đơn bán hay Tỷ trọng hóa đơn hay Đang cần xử lý
+    await expect(page.locator('.share-card')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Đang cần xử lý' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /Số đơn bán/ })).toHaveCount(0);
 
-    await expect(page.locator('[data-kpi-id="report-so"]')).toContainText('4');
-    await expect(page.locator('[data-kpi-id="report-so"]')).toContainText('Bán sỉ: 3 · Đơn sàn: 1');
-    await expect(page.locator('[data-kpi-id="report-invoice"]')).toContainText(/1\.000\.000\s*₫/);
-    await expect(page.locator('[data-kpi-id="report-invoice"]')).toContainText('không phải tiền đã thu');
-    await expect(page.locator('[data-kpi-id="report-gr"]')).toContainText('3');
-    await expect(page.locator('[data-kpi-id="report-shp"]')).toContainText('1');
-    await expect(page.locator('.share-card')).toContainText('50.0%');
-
-    await page.screenshot({ path: testInfo.outputPath('report-executive-desktop.png'), fullPage: true });
-
-    // Chuyển biểu đồ sang Luồng kho (trục 0) và kiểm bảng số liệu thay thế
-    await page.getByRole('link', { name: 'Luồng kho', exact: true }).click();
-    await expect(page).toHaveURL(/chart=flow/);
-    await expect(page.getByText('+7 chai')).toBeVisible();
-    await expect(page.getByText('−6 chai')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Xem bảng số liệu' }).click();
-    await expect(page.locator('.chart-alt-table')).toBeVisible();
-
-    // Chuyển sang gói -> tách ĐVT, không cộng với chai
-    await page.locator('.flow-scope-units').getByRole('link', { name: /gói/i }).click();
-    await expect(page.locator('.chart-legend').getByText('+3 gói')).toBeVisible();
-
-    // Drill-down từ KPI hóa đơn -> thấy đúng 3 hóa đơn cộng 1.000.000đ
-    await page.locator('[data-kpi-id="report-invoice"]').click();
-    await expect(page).toHaveURL(/metric=invoice/);
-    const drillSection = page.locator('#chi-tiet-bao-cao');
-    await expect(drillSection).toContainText('3 bản ghi');
-    await expect(drillSection).toContainText(/1\.000\.000\s*₫/);
-    await expect(drillSection).toContainText('Void sau kỳ');
-
-    // Kỳ trống (tháng 09/2026) -> hiển thị 0, "Chưa có giá trị hóa đơn trong kỳ", nhưng "Hiện tại – không đổi theo kỳ" giữ nguyên!
-    await page.locator('#report-from').fill('2026-09-01');
-    await page.locator('#report-to').fill('2026-09-30');
-    await page.getByRole('button', { name: 'Áp dụng' }).click();
-    await expect(page.locator('[data-kpi-id="report-so"]')).toContainText('0');
-    await expect(page.getByText('Chưa có giá trị hóa đơn trong kỳ')).toBeVisible();
-    const currentPanel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Đang cần xử lý' }) });
-    await expect(currentPanel).toContainText('Hiện tại – không đổi theo kỳ');
-    await expect(currentPanel).toContainText('1 PO');
-    await expect(currentPanel).toContainText('3 hồ sơ');
-
-    // Khoảng ngày không hợp lệ -> hiện lỗi inline cạnh bộ lọc
-    await page.locator('#report-from').fill('2026-11-20');
-    await page.locator('#report-to').fill('2026-11-10');
-    await page.getByRole('button', { name: 'Áp dụng' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Khoảng ngày không hợp lệ' })).toBeVisible();
-
-    // Tab Nhập-xuất-tồn tháng 11/2026
-    await page.goto('/bao-cao?tab=ton-kho&period=custom&from=2026-11-01&to=2026-11-30');
+    // Kiểm bảng NXT tháng 11/2026
     const rowA = page.locator('tbody tr').filter({ hasText: 'TST-A' });
     await expect(rowA.locator('td[data-label="H đầu kỳ"]')).toHaveText('10');
     await expect(rowA.locator('td[data-label="Nhập mua"]')).toContainText('+6');
@@ -170,10 +152,9 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, biểu đồ, NXT, lọc n
     await expect(rowStill.locator('td[data-label="H đầu kỳ"]')).toHaveText('8');
     await expect(rowStill.locator('td[data-label="H cuối kỳ"]')).toHaveText('8');
     await expect(page.locator('tbody tr').filter({ hasText: 'TST-ZERO' })).toHaveCount(0);
-
     await page.screenshot({ path: testInfo.outputPath('report-nxt-desktop.png'), fullPage: true });
 
-    // Kiểm tra tải CSV trực tiếp khớp bảng và có BOM + bảo vệ công thức
+    // Kiểm tra tải CSV khớp bảng + BOM + formula neutralization
     const csvRes = await page.request.get('/bao-cao/xuat?period=custom&from=2026-11-01&to=2026-11-30');
     expect(csvRes.status()).toBe(200);
     const csvBuf = await csvRes.body();
@@ -184,31 +165,140 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, biểu đồ, NXT, lọc n
     expect(csvText).toContain('2026-11-01,2026-11-30,TST-A,"Nước test A, có dấu phẩy",Đang bán,chai,10,6,1,4,2,11');
     expect(csvText).toContain('"\'=SUM(A1), ""Báo cáo""\nDòng 2"');
 
-    // Click SKU TST-A -> mở /sku/TST-A?from=2026-11-01&to=2026-11-30&bucket=ON_HAND#nhat-ky và thực sự lọc nhật ký!
+    // Click SKU TST-A -> mở /sku/TST-A?...#nhat-ky và kiểm Back về NXT
     await rowA.getByRole('link', { name: 'TST-A', exact: true }).click();
     await expect(page).toHaveURL(/\/sku\/TST-A\?from=2026-11-01&to=2026-11-30&bucket=ON_HAND#nhat-ky$/);
     await expect(page.getByText(/5 dòng nhật ký trong bộ lọc/)).toBeVisible();
-    // Bảng Đối chiếu sổ kho vẫn đối chiếu toàn lịch sử = 11 chai & Khớp sổ
     const reconcileRow = page.locator('tbody tr').filter({ has: page.getByText('Tồn vật lý (H)', { exact: true }) });
     await expect(reconcileRow.locator('td')).toHaveText(['11 chai', '11 chai', '0 chai']);
 
-    // Kiểm tra mobile 390x844 không tràn ngang
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (const url of [
-      '/',
-      '/bao-cao?tab=dieu-hanh&period=custom&from=2026-11-01&to=2026-11-30&grain=week',
-      '/bao-cao?tab=ton-kho&period=custom&from=2026-11-01&to=2026-11-30',
+    // Kiểm bảng tương thích URL cũ (Mục 5)
+    await page.goto('/bao-cao?tab=ton-kho&period=custom&from=2026-11-01&to=2026-11-30&q=TST-A');
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    await expect(page.locator('tbody tr').first()).toContainText('TST-A');
+
+    await page.goto('/bao-cao?tab=dieu-hanh&period=custom&from=2026-11-01&to=2026-11-30&chart=flow&metric=invoice#chi-tiet-bao-cao');
+    await expect(page.locator('#chi-tiet-bao-cao')).toContainText('3 bản ghi');
+    await expect(page.locator('#chi-tiet-bao-cao')).toContainText(/1\.000\.000\s*₫/);
+    await expect(page.locator('#chi-tiet-bao-cao')).toContainText('Void sau kỳ');
+
+    await page.goto('/bao-cao?tab=dieu-hanh&period=custom&from=2026-11-01&to=2026-11-30&grain=week&channel=WHOLESALE');
+    await expect(page).toHaveURL(/\/\?period=custom&from=2026-11-01&to=2026-11-30&grain=week&channel=WHOLESALE$/);
+    await expect(page.locator('.share-bar')).toHaveCount(0);
+    await expect(page.getByText(/Đang lọc riêng kênh Bán sỉ/)).toBeVisible();
+
+    await page.goto('/bao-cao?tab=dieu-hanh&period=custom&from=2026-11-01&to=2026-11-30&chart=flow');
+    await expect(page.getByRole('heading', { name: /Luồng nhập – xuất kho/ })).toBeVisible();
+    await expect(page.getByText('+7 chai')).toBeVisible();
+    await expect(page.getByText('−6 chai')).toBeVisible();
+    await expect(page.locator('main').getByRole('link', { name: 'Đơn bán', exact: true })).toHaveCount(0);
+
+    // Kiểm bảng số liệu Luồng kho
+    await page.getByRole('button', { name: 'Xem bảng số liệu' }).click();
+    await expect(page.locator('.chart-alt-table')).toBeVisible();
+
+    // KIỂM NHẢY CUỘN trên Luồng kho ở 1440x900 (viewport height 540 để có đủ thanh cuộn trên trang)
+    await page.setViewportSize({ width: 1440, height: 540 });
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-flow-controls="true"]');
+      if (el) el.scrollIntoView({ block: 'center' });
+    });
+    const flowControls = page.locator('[data-flow-controls="true"]');
+    const beforeUnit = await flowControls.evaluate(el => ({
+      top: el.getBoundingClientRect().top,
+      scrollY: window.scrollY,
+    }));
+    expect(beforeUnit.scrollY).toBeGreaterThan(80);
+
+    // 1) Đổi ĐVT chai -> gói tại chỗ
+    await flowControls.getByRole('link', { name: /gói/i }).click();
+    await expect(page.locator('.chart-legend').getByText('+3 gói')).toBeVisible();
+    await expect(page).toHaveURL(/flowUnit=PACK/);
+    const afterUnit = await flowControls.evaluate(el => ({
+      top: el.getBoundingClientRect().top,
+      scrollY: window.scrollY,
+    }));
+    expect(Math.abs(afterUnit.top - beforeUnit.top)).toBeLessThanOrEqual(8);
+
+    // 2) Chọn 1 SKU trong dropdown
+    const skuSelect = page.locator('#flow-sku-select');
+    await skuSelect.focus();
+    await skuSelect.selectOption('TST-A');
+    await expect(page.locator('.chart-legend').getByText('+7 chai')).toBeVisible();
+    await expect(page).toHaveURL(/flowSku=TST-A/);
+    const afterSku = await flowControls.evaluate(el => ({
+      top: el.getBoundingClientRect().top,
+      scrollY: window.scrollY,
+      focusedId: document.activeElement?.id ?? '',
+    }));
+    expect(Math.abs(afterSku.top - beforeUnit.top)).toBeLessThanOrEqual(8);
+    expect(afterSku.focusedId).toBe('flow-sku-select');
+
+    // 3) Xóa chọn SKU -> quay về Tất cả SKU
+    await skuSelect.selectOption('');
+    await expect(page.locator('.chart-legend').getByText('+7 chai')).toBeVisible();
+    await expect(page).not.toHaveURL(/flowSku=/);
+    const afterClearSku = await flowControls.evaluate(el => ({
+      top: el.getBoundingClientRect().top,
+      scrollY: window.scrollY,
+    }));
+    expect(Math.abs(afterClearSku.top - beforeUnit.top)).toBeLessThanOrEqual(8);
+
+    // Reload giữ đúng bộ lọc; sang Chứng từ rồi Back quay về Luồng kho đúng phạm vi
+    await page.reload();
+    await expect(page.getByRole('heading', { name: /Luồng nhập – xuất kho/ })).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.getByRole('link', { name: 'Xem chứng từ nhập', exact: true }).click();
+    await expect(page).toHaveURL(/tab=chung-tu.*metric=flow_in/);
+    await expect(page.locator('#chi-tiet-bao-cao')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/tab=luong-kho/);
+
+    // Kiểm tab Chứng từ: đủ các loại + kỳ trống + khoảng ngày sai
+    await page.goto('/bao-cao?tab=chung-tu&period=custom&from=2026-11-01&to=2026-11-30');
+    await expect(page.locator('#chi-tiet-bao-cao')).toContainText('4 bản ghi');
+    await page.locator('.doc-type-strip').getByRole('link', { name: /Phiếu nhập/ }).click();
+    await expect(page.locator('#chi-tiet-bao-cao')).toContainText('3 bản ghi');
+    await page.locator('.doc-type-strip').getByRole('link', { name: /Phiếu xuất/ }).click();
+    await expect(page.locator('#chi-tiet-bao-cao')).toContainText('1 bản ghi');
+
+    // Kỳ trống (tháng 09/2026) -> 0 bản ghi, nút Trở về Tổng quan giữ kỳ tháng 9
+    await page.locator('#report-from').fill('2026-09-01');
+    await page.locator('#report-to').fill('2026-09-30');
+    await page.getByRole('button', { name: 'Áp dụng' }).click();
+    await expect(page.locator('#chi-tiet-bao-cao')).toContainText('0 bản ghi');
+    await expect(page.getByRole('link', { name: 'Trở về Tổng quan' })).toHaveAttribute('href', /from=2026-09-01&to=2026-09-30/);
+
+    // Khoảng ngày không hợp lệ -> hiện lỗi inline
+    await page.locator('#report-from').fill('2026-11-20');
+    await page.locator('#report-to').fill('2026-11-10');
+    await page.getByRole('button', { name: 'Áp dụng' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Khoảng ngày không hợp lệ' })).toBeVisible();
+
+    // Kiểm tra responsive 1440, 1024, 390 không tràn ngang và không chồng nhãn trục
+    for (const vp of [
+      { width: 1440, height: 900 },
+      { width: 1024, height: 768 },
+      { width: 390, height: 844 },
     ]) {
-      await page.goto(url);
-      await noOverflow(page);
-      if (url.includes('dieu-hanh')) {
-        await page.screenshot({ path: testInfo.outputPath('report-executive-mobile.png'), fullPage: true });
+      await page.setViewportSize(vp);
+      for (const url of [
+        '/?period=custom&from=2026-11-01&to=2026-11-30&grain=day',
+        '/bao-cao?tab=luong-kho&period=custom&from=2026-11-01&to=2026-11-30&grain=day',
+        '/bao-cao?tab=ton-kho&period=custom&from=2026-11-01&to=2026-11-30',
+      ]) {
+        await page.goto(url);
+        await noOverflow(page);
+        if (!url.includes('ton-kho')) {
+          await assertNoAxisLabelOverlap(page, '.chart-card');
+        }
       }
     }
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // Đổi vai ngay trên /bao-cao -> thoát ngay khỏi /bao-cao, không lưu nội dung Manager
-    await page.goto('/bao-cao?tab=dieu-hanh');
+    // Đổi vai ngay trên /bao-cao -> thoát ngay khỏi /bao-cao
+    await page.goto('/bao-cao?tab=luong-kho');
     await page.getByLabel('Vai trò demo').selectOption('SALES');
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
@@ -225,8 +315,8 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, biểu đồ, NXT, lọc n
     await expect(page.locator('[data-kpi-id="sales-ready-drafts"]')).toContainText('30');
 
     await page.getByLabel('Vai trò demo').selectOption('MANAGER');
-    await page.goto('/bao-cao?tab=dieu-hanh&period=this_week');
-    await expect(page.locator('[data-kpi-id="report-invoice"]')).toBeVisible();
+    await page.goto('/bao-cao?tab=chung-tu&period=this_week&metric=invoice');
+    await expect(page.locator('#chi-tiet-bao-cao')).toBeVisible();
   });
 
   expect(errors).toEqual([]);
