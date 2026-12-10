@@ -26,7 +26,7 @@ export function RoleSelect({ role }: { role: Role }) {
         startTransition(async () => {
           setSelected(next);
           await switchRole(form);
-          if (pathname?.startsWith('/bao-cao') && next !== 'MANAGER') {
+          if ((pathname?.startsWith('/bao-cao') && next !== 'MANAGER') || (pathname?.startsWith('/catalogue') && next !== 'SALES')) {
             router.replace('/');
           } else {
             router.refresh();

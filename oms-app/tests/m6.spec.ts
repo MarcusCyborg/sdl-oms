@@ -174,7 +174,7 @@ test('M6 R1->R2: trả sau xuất (R-A), tất toán khu hoàn, nhận một ph�
     try {
       await tab2.goto('/');
       await tab2.getByLabel('Vai trò demo').selectOption('SALES');
-      await expect(tab2.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
+      await expect(tab2.getByRole('heading', { name: 'Tổng quan bán hàng' })).toBeVisible();
 
       const snapBefore = await getSkuDbState('R-A');
       await page.getByLabel('Hàng tốt nhập lại (R-A)').fill('3');

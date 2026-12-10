@@ -54,10 +54,16 @@ function NavigationContent({
           { href: reportHref, badgeKey: '/bao-cao', label: 'Báo cáo & đối soát', active: path.startsWith('/bao-cao'), icon: BarChart3 },
           ...operationalLinks,
         ]
-      : [
-          { href: '/', badgeKey: '/', label: roles[role].nav, active: path === '/' || path.startsWith('/sku/'), icon: role === 'SALES' ? PackageSearch : Warehouse },
-          ...operationalLinks,
-        ];
+      : role === 'SALES'
+        ? [
+            { href: '/', badgeKey: '/', label: roles[role].nav, active: path === '/', icon: Layers3 },
+            { href: '/catalogue', badgeKey: '/catalogue', label: 'Catalogue', active: path === '/catalogue' || path.startsWith('/catalogue/') || path.startsWith('/sku/'), icon: PackageSearch },
+            ...operationalLinks,
+          ]
+        : [
+            { href: '/', badgeKey: '/', label: roles[role].nav, active: path === '/' || path.startsWith('/sku/'), icon: Warehouse },
+            ...operationalLinks,
+          ];
 
   return (
     <nav className="sidebar-nav" aria-label="Màn hình làm việc">

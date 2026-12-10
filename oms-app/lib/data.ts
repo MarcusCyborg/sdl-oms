@@ -20,6 +20,7 @@ export type Product = {
   available: number;
   incoming: number;
   unit_name: string | null;
+  unit_count: number;
   price: string | null;
   mismatch: boolean;
   latest_receipt: string | null;
@@ -28,7 +29,9 @@ export type Product = {
 const inventory = `SELECT p.id, p.sku, p.name, p.brand, p.is_active, p.base_unit, p.reorder_point,
   b.on_hand_qty AS on_hand, b.reserved_qty AS reserved, b.quarantine_qty AS quarantine,
   b.returned_damaged_qty AS returned_damaged, b.on_hand_qty - b.quarantine_qty - b.reserved_qty AS available,
-  incoming.qty AS incoming, base.unit_name, base.catalogue_price AS price, latest.receipt_code AS latest_receipt,
+  incoming.qty AS incoming, base.unit_name,
+  (SELECT COUNT(*)::integer FROM product_units pu WHERE pu.product_id = p.id) AS unit_count,
+  base.catalogue_price AS price, latest.receipt_code AS latest_receipt,
   (b.on_hand_qty <> journal.h OR b.reserved_qty <> journal.r OR b.quarantine_qty <> journal.q OR b.returned_damaged_qty <> journal.d) AS mismatch
 FROM products p JOIN inventory_balances b ON b.product_id = p.id
 LEFT JOIN LATERAL (SELECT unit_name, catalogue_price FROM product_units WHERE product_id = p.id AND base_qty_per_unit = 1

@@ -1,6 +1,9 @@
 import Form from 'next/form';
 import Link from 'next/link';
-import { ArrowRight, CircleAlert, CircleCheck, ClipboardList, Download, Plus, Search, Truck } from 'lucide-react';
+import { redirect } from 'next/navigation';
+import { ArrowRight, CircleAlert, CircleCheck, Download, Plus, Search } from 'lucide-react';
+import { ProductIdentityCell, ProductOpenCell } from '@/components/product-cell';
+import { SalesLegacySkuHashRedirect } from '@/components/sales-legacy-hash-redirect';
 import { REPORT_GRAINS } from '@/components/reports/filter-options';
 import { ManagerPeriodFilters } from '@/components/dashboard/manager-period-filters';
 import { OverviewKpiStrip, type KpiCardItem } from '@/components/overview-kpi-strip';
@@ -12,8 +15,9 @@ import {
   type DashboardUrlState,
   type ReportUrlState,
 } from '@/components/reports/url';
-import { Empty, PageHead, Panel, ProductMark, ReceiptList, Status } from '@/components/ui';
-import { findProducts, listReceipts } from '@/lib/data';
+import { Empty, PageHead, Panel, ProductMark, Status } from '@/components/ui';
+import { buildCatalogueHref } from '@/lib/catalogue';
+import { findProducts } from '@/lib/data';
 import { getDemoPeriodConfig } from '@/lib/demo-reset/state';
 import {
   channelLabel,
@@ -76,6 +80,10 @@ export default async function Home({
   const sales = role === 'SALES';
   const manager = role === 'MANAGER';
 
+  if (sales && query) {
+    redirect(buildCatalogueHref(query));
+  }
+
   const demoPeriod = manager ? await getDemoPeriodConfig() : null;
   const rawPreset = strParam(params.period);
   const rawParamFrom = strParam(params.from);
@@ -114,9 +122,8 @@ export default async function Home({
   let executive: ExecutiveReportData | null = null;
   let executiveError: string | null = null;
 
-  const [allProducts, receipts, salesOverview, warehouseOverview, managerOverview] = await Promise.all([
-    findProducts(query, mismatchOnly),
-    manager ? Promise.resolve([]) : listReceipts(3),
+  const [allProducts, salesOverview, warehouseOverview, managerOverview] = await Promise.all([
+    sales ? Promise.resolve([]) : findProducts(query, mismatchOnly),
     sales ? getSalesOverviewServer() : Promise.resolve(null),
     warehouse ? getWarehouseOverviewServer() : Promise.resolve(null),
     manager ? getManagerOverviewServer() : Promise.resolve(null),
@@ -291,16 +298,14 @@ export default async function Home({
     ? `/ton-kho/xuat?${warehouseExportParams.toString()}`
     : '/ton-kho/xuat';
 
-  const skuPanelNode = (
+  const skuPanelNode = !sales ? (
     <div id="sku-table" className="anchor-target">
       <Panel
-        title={sales ? 'Sản phẩm đang bán' : 'Số dư theo SKU'}
+        title="Số dư theo SKU"
         intro={
           mismatchOnly
             ? 'Đang lọc các SKU có chênh lệch giữa số dư hiện tại và tổng nhật ký kho.'
-            : sales
-              ? 'Đơn giá và lượng có thể bán theo từng mã.'
-              : 'Chọn một SKU để xem bốn loại số dư và nhật ký.'
+            : 'Chọn một SKU để xem bốn loại số dư và nhật ký.'
         }
         action={
           <div className="panel-head-actions">
@@ -339,7 +344,7 @@ export default async function Home({
               <thead>
                 <tr>
                   <th scope="col">Sản phẩm / SKU</th>
-                  <th scope="col">{sales ? 'Đơn giá' : 'Tồn vật lý'}</th>
+                  <th scope="col">Tồn vật lý</th>
                   <th scope="col">{warehouse ? 'Đang về' : 'Khả dụng'}</th>
                   <th scope="col">{manager ? 'Đối chiếu sổ' : 'Phiếu nhập gần nhất'}</th>
                   <th scope="col"><span className="sr-only">Chi tiết</span></th>
@@ -348,32 +353,25 @@ export default async function Home({
               <tbody>
                 {products.map(product => {
                   const unit = stockUnitLabel(product.base_unit, product.unit_name);
-                  const secondLabel = sales ? 'Đơn giá' : 'Tồn vật lý';
                   const thirdLabel = warehouse ? 'Đang về' : 'Khả dụng';
-                  const lowStock = !sales && needsReorder(product.on_hand, product.quarantine, product.reorder_point);
+                  const lowStock = needsReorder(product.on_hand, product.quarantine, product.reorder_point);
                   return (
                     <tr key={product.sku}>
                       <th scope="row">
-                        <div className="product-cell">
-                          <ProductMark sku={product.sku} alt={product.name} size="md" />
-                          <div>
-                            <Link className="product-link" href={skuUrl(product.sku)}>{product.name}</Link>
-                            <div className="code secondary">{product.sku}{product.brand && ` · ${product.brand}`}{!product.is_active && ' · Ngừng bán'}{lowStock ? ' · Cần nhập thêm' : ''}</div>
-                          </div>
-                        </div>
+                        <ProductIdentityCell
+                          sku={product.sku}
+                          name={product.name}
+                          brand={product.brand}
+                          href={skuUrl(product.sku)}
+                          isActive={product.is_active}
+                          lowStock={lowStock}
+                        />
                       </th>
-                      <td data-label={secondLabel}>
-                        {sales ? (
-                          <>
-                            <strong>{product.price === null ? '—' : currency(product.price)}</strong>
-                            {product.price !== null && <span className="secondary"> / {unit}</span>}
-                          </>
-                        ) : (
-                          <><strong>{qty(product.on_hand)}</strong> <span className="secondary">{unit}</span></>
-                        )}
+                      <td data-label="Tồn vật lý">
+                        <strong>{qty(product.on_hand)}</strong> <span className="secondary">{unit}</span>
                       </td>
                       <td data-label={thirdLabel}>
-                        <strong className={sales ? 'positive' : ''}>{qty(warehouse ? product.incoming : product.available)}</strong>{' '}
+                        <strong>{qty(warehouse ? product.incoming : product.available)}</strong>{' '}
                         <span className="secondary">{unit}</span>
                       </td>
                       <td data-label={manager ? 'Đối chiếu sổ' : 'Phiếu nhập gần nhất'}>
@@ -387,12 +385,7 @@ export default async function Home({
                           '—'
                         )}
                       </td>
-                      <td className="open-cell">
-                        <Link href={skuUrl(product.sku)} className="row-link" aria-label={`Xem chi tiết ${product.sku}`}>
-                          <span className="mobile-only">Xem chi tiết</span>
-                          <ArrowRight size={17} aria-hidden="true" />
-                        </Link>
-                      </td>
+                      <ProductOpenCell sku={product.sku} href={skuUrl(product.sku)} />
                     </tr>
                   );
                 })}
@@ -434,7 +427,7 @@ export default async function Home({
         )}
       </Panel>
     </div>
-  );
+  ) : null;
 
   const blockedRows =
     salesOverview?.blockedOrderRows ??
@@ -829,6 +822,7 @@ export default async function Home({
 
   return (
     <>
+      {sales && <SalesLegacySkuHashRedirect />}
       <PageHead
         title={roles[role].title}
         description={manager ? undefined : roles[role].intro}
@@ -845,7 +839,16 @@ export default async function Home({
         }
         action={
           sales ? (
-            <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link>
+            <div className="inline-actions">
+              <Link href="/catalogue" className="btn btn-secondary">
+                <Search size={16} aria-hidden="true" />
+                Tra cứu sản phẩm
+              </Link>
+              <Link href="/don-ban/tao" className="btn btn-primary">
+                <Plus size={16} aria-hidden="true" />
+                Tạo đơn bán
+              </Link>
+            </div>
           ) : warehouse ? (
             <Link href={poCreateUrl} className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đề nghị mua</Link>
           ) : undefined
@@ -1056,7 +1059,7 @@ export default async function Home({
 
         {!manager && (
           <OverviewKpiStrip
-            title="Tổng quan công việc"
+            title={sales ? 'Tình hình đơn bán' : 'Tổng quan công việc'}
             subtitle={
               sales
                 ? 'Ưu tiên chốt đơn nháp đủ tồn và theo dõi đơn đang thiếu hàng hoặc thiếu giữ.'
@@ -1080,43 +1083,6 @@ export default async function Home({
             {managerQueuesNode}
             {skuPanelNode}
           </>
-        )}
-
-        {!manager && (
-          <div className="home-secondary">
-            <Panel
-              title="Phiếu nhập gần đây"
-              action={
-                <Link href="/phieu-nhap" className="text-link view-all">
-                  Xem tất cả <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-              }
-            >
-              <ReceiptList receipts={receipts} />
-            </Panel>
-            <section className="work-note">
-              <span className="note-icon">
-                {sales ? <ClipboardList size={22} aria-hidden="true" /> : <Truck size={22} aria-hidden="true" />}
-              </span>
-              <div>
-                <h2>{sales ? 'Đơn bán' : 'Hàng chờ soạn'}</h2>
-                <p>
-                  {sales && salesOverview
-                    ? salesOverview.shortageDraftOrderCount
-                      ? `Có ${qty(salesOverview.shortageDraftOrderCount)} đơn nháp đang thiếu tồn khả dụng cần theo dõi.`
-                      : 'Xem danh sách đơn bán sỉ và đơn sàn.'
-                    : warehouse && warehouseOverview
-                      ? warehouseOverview.blockedOrderCount
-                        ? `Có ${qty(warehouseOverview.blockedOrderCount)} đơn cần giữ bù và ${qty(warehouseOverview.toPackCount)} đơn chờ soạn.`
-                        : 'Xem đơn đã xác nhận và đang chờ soạn.'
-                      : 'Xem danh sách đơn bán.'}
-                </p>
-                <Link className="text-link" href="/don-ban">
-                  {warehouse ? 'Xem hàng chờ soạn' : 'Xem đơn bán'} <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-              </div>
-            </section>
-          </div>
         )}
       </div>
     </>

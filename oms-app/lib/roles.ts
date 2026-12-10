@@ -5,7 +5,12 @@ export const roles = {
     intro: 'Theo dõi kết quả bán hàng theo kỳ, xử lý phê duyệt và đối chiếu sổ kho.',
     nav: 'Tổng quan',
   },
-  SALES: { label: 'Sales Staff', title: 'Catalogue bán hàng', intro: 'Tra cứu quy cách, đơn giá và số lượng còn bán được.', nav: 'Catalogue' },
+  SALES: {
+    label: 'Sales Staff',
+    title: 'Tổng quan bán hàng',
+    intro: 'Theo dõi đơn bán và các đơn cần xử lý.',
+    nav: 'Tổng quan bán hàng',
+  },
   WAREHOUSE: { label: 'Warehouse Staff', title: 'Tồn kho vật lý', intro: 'Kiểm tra lượng thực có trong kho, hàng đang về và phiếu nhập.', nav: 'Tồn vật lý' },
 } as const;
 

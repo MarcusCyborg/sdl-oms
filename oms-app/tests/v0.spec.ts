@@ -34,13 +34,16 @@ test('V0: vai trò, cùng SKU/phiếu, số dư và nhật ký giữ nguyên', a
   await page.screenshot({ path: testInfo.outputPath('manager.png') });
   const position = await role.boundingBox();
 
-  const traceSku = async (expectedRole: string) => {
-    const search = page.getByRole('textbox', { name: 'Tìm SKU hoặc tên sản phẩm' });
+  const traceSku = async (expectedRole: string, searchLabel = 'Tìm SKU hoặc tên sản phẩm', expectedQueryUrl = /[?&]q=S-NUOC$/, backLabel?: string) => {
+    const search = page.getByRole('textbox', { name: searchLabel });
     await search.fill('S-NUOC');
     await search.press('Enter');
-    await expect(page).toHaveURL(/\?q=S-NUOC$/);
+    await expect(page).toHaveURL(expectedQueryUrl);
     await page.getByRole('link', { name: 'Nước uống đóng chai' }).click();
     await expect(page.getByRole('heading', { name: 'Nước uống đóng chai' })).toBeVisible();
+    if (backLabel) {
+      await expect(page.locator('main .back-link', { hasText: backLabel })).toHaveAttribute('href', '/catalogue?q=S-NUOC');
+    }
     await expect(page.getByText('S-NUOC', { exact: true })).toBeVisible();
     for (const [name, amount] of [['Tồn vật lý (H)', 10], ['Đã giữ (R)', 0], ['Cách ly (Q)', 0], ['Hoàn hỏng (D)', 0]]) {
       const row = page.locator('tbody tr').filter({ has: page.getByText(String(name), { exact: true }) });
@@ -84,17 +87,29 @@ test('V0: vai trò, cùng SKU/phiếu, số dư và nhật ký giữ nguyên', a
     await expect(role).toHaveValue(expected);
   };
 
-  await test.step('Sales: chuyển bằng bàn phím, đơn rỗng hữu ích, giá và cùng chứng từ', async () => {
+  await test.step('Sales: chuyển bằng bàn phím, Tổng quan bán hàng, mở Catalogue và cùng chứng từ', async () => {
     await changeRoleWithKeyboard('SALES');
-    await expect(page.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tổng quan bán hàng' })).toBeVisible();
+    await expect(page.locator('#sku-table')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Tạo đơn bán' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Tra cứu sản phẩm' })).toBeVisible();
     expect(await role.boundingBox()).toEqual(position);
-    await expect(page.getByText(/6\.000\s*₫/)).toBeVisible();
-    await page.getByRole('link', { name: 'Đơn bán', exact: true }).click();
+    const nav = page.getByRole('navigation', { name: 'Màn hình làm việc' });
+    await expect(nav.getByRole('link', { name: 'Tổng quan bán hàng' })).toHaveAttribute('aria-current', 'page');
+
+    await nav.getByRole('link', { name: 'Đơn bán', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Chưa có đơn bán' })).toBeVisible();
     await page.getByRole('link', { name: 'Mở catalogue' }).click();
-    await traceSku('SALES');
-    await page.getByRole('link', { name: 'OMS SDL — Trang chính' }).click();
+    await expect(page).toHaveURL(/\/catalogue$/);
     await expect(page.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Catalogue', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Tổng quan bán hàng' })).not.toHaveAttribute('aria-current', 'page');
+    await expect(page.getByText(/6\.000\s*₫/)).toBeVisible();
+
+    await traceSku('SALES', 'Tìm sản phẩm', /\/catalogue\?q=S-NUOC$/, 'Catalogue');
+    await expect(nav.getByRole('link', { name: 'Catalogue', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.getByRole('link', { name: 'OMS SDL — Trang chính' }).click();
+    await expect(page.getByRole('heading', { name: 'Tổng quan bán hàng' })).toBeVisible();
   });
 
   await test.step('Kho: chuyển bằng bàn phím, hàng chờ trống, giữ vai trò sau tải lại', async () => {

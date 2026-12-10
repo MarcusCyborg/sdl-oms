@@ -1386,6 +1386,8 @@ html.theme-switching *::after {
   .stepper-list { grid-template-columns: 1fr; gap: 8px; }
   .search { width: 100%; }
   .search input { width: auto; flex: 1; }
+  .catalogue-toolbar { padding: 12px 14px; }
+  .catalogue-search-field { flex: 1 1 100%; max-width: none; }
   .stack-table, .stack-table tbody, .stack-table tr, .stack-table td, .stack-table tbody th { display: block; }
   .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .stack-table tbody tr { padding: 11px 14px; border-top: 1px solid var(--line-weak); }
@@ -1454,6 +1456,37 @@ html.theme-switching *::after {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.catalogue-toolbar {
+  display: grid;
+  gap: 8px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line-weak);
+  background: var(--surface-subtle);
+}
+
+.catalogue-search-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.catalogue-search-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.catalogue-search-field {
+  flex: 1 1 320px;
+  max-width: 560px;
+}
+
+.catalogue-search-field input {
+  width: 100%;
+  flex: 1;
 }
 
 .inline-doc-links {

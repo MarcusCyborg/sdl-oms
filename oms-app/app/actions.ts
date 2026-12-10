@@ -63,6 +63,7 @@ export async function switchRole(form: FormData) {
   if (isRole(role)) {
     (await cookies()).set(roleCookie, role, { httpOnly: true, sameSite: 'lax', path: '/' });
     revalidatePath('/', 'layout');
+    revalidatePath('/catalogue');
     revalidatePath('/bao-cao');
   }
 }
@@ -113,6 +114,7 @@ function toActionError(error: unknown): ActionState {
 function revalidateOrderPaths(orderCode?: string, invoiceCode?: string | null) {
   revalidatePath('/', 'layout');
   revalidatePath('/');
+  revalidatePath('/catalogue');
   revalidatePath('/bao-cao');
   revalidatePath('/don-ban');
   revalidatePath('/don-mua');
@@ -125,6 +127,7 @@ function revalidateOrderPaths(orderCode?: string, invoiceCode?: string | null) {
 function revalidatePurchasingPaths(poCode?: string, receiptCode?: string) {
   revalidatePath('/', 'layout');
   revalidatePath('/');
+  revalidatePath('/catalogue');
   revalidatePath('/bao-cao');
   revalidatePath(poListUrl);
   revalidatePath('/phieu-nhap');
@@ -551,6 +554,7 @@ export async function writeOffSalesReturnDamagedAction(_prev: ActionState, formD
     const result = await writeOffSalesReturnDamaged(db(), role, returnId, note, txOptions);
     revalidatePath('/', 'layout');
     revalidatePath('/');
+    revalidatePath('/catalogue');
     revalidatePath('/bao-cao');
     revalidatePath(damageListUrl);
     revalidatePath(returnListUrl);
@@ -578,6 +582,7 @@ export async function createDamageRecordAction(_prev: ActionState, formData: For
     const result = await createDamageRecord(db(), role, { productId, qtyBase, reason, idempotencyKey }, txOptions);
     revalidatePath('/', 'layout');
     revalidatePath('/');
+    revalidatePath('/catalogue');
     revalidatePath('/bao-cao');
     revalidatePath('/don-ban');
     revalidatePath(damageListUrl);
@@ -604,6 +609,7 @@ export async function writeOffDamageRecordAction(_prev: ActionState, formData: F
     const result = await writeOffDamageRecord(db(), role, damageId, resolutionNote, txOptions);
     revalidatePath('/', 'layout');
     revalidatePath('/');
+    revalidatePath('/catalogue');
     revalidatePath('/bao-cao');
     revalidatePath('/don-ban');
     revalidatePath(damageListUrl);

@@ -31,6 +31,7 @@ import {
   skuUrl,
   stockUnitLabel,
 } from '@/lib/format';
+import { buildCatalogueHref, buildCatalogueSkuHref, normalizeCatalogueQuery } from '@/lib/catalogue';
 import { formatVnDate } from '@/lib/reporting/period';
 import { roles } from '@/lib/roles';
 import { getRole } from '@/lib/session';
@@ -49,7 +50,7 @@ export default async function ProductPage({
   searchParams,
 }: {
   params: Promise<{ sku: string }>;
-  searchParams: Promise<{ from?: string | string[]; to?: string | string[]; bucket?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; from?: string | string[]; to?: string | string[]; bucket?: string | string[] }>;
 }) {
   const [{ sku }, sp] = await Promise.all([params, searchParams]);
   const rawFrom = typeof sp.from === 'string' ? sp.from : undefined;
@@ -60,6 +61,8 @@ export default async function ProductPage({
     getRole(),
   ]);
   if (!product) notFound();
+  const catalogueQuery = role === 'SALES' ? normalizeCatalogueQuery(typeof sp.q === 'string' ? sp.q : '') : '';
+  const skuSelfHref = catalogueQuery ? buildCatalogueSkuHref(product.sku, catalogueQuery) : skuUrl(product.sku);
   const unit = stockUnitLabel(product.base_unit, product.unit_name);
   const quantity = (value: number) => `${qty(value)} ${unit}`;
   const journal = product.journalTotals;
@@ -104,6 +107,7 @@ export default async function ProductPage({
         }
       >
         <Form action={`${skuUrl(product.sku)}#nhat-ky`} className="filter-toolbar journal-filter-bar">
+          {catalogueQuery && <input type="hidden" name="q" value={catalogueQuery} />}
           <div className="journal-filter-fields">
             <div className="date-field">
               <label htmlFor="journal-from">Từ ngày</label>
@@ -127,7 +131,7 @@ export default async function ProductPage({
           <div className="inline-actions">
             <button type="submit" className="btn btn-secondary">Lọc nhật ký</button>
             {hasJournalFilter && (
-              <Link href={`${skuUrl(product.sku)}#nhat-ky`} className="text-link">Xóa lọc nhật ký</Link>
+              <Link href={`${skuSelfHref}#nhat-ky`} className="text-link">Xóa lọc nhật ký</Link>
             )}
           </div>
         </Form>
@@ -141,7 +145,7 @@ export default async function ProductPage({
             }
           >
             {hasJournalFilter && (
-              <Link href={`${skuUrl(product.sku)}#nhat-ky`} className="text-link">Xem toàn bộ nhật ký</Link>
+              <Link href={`${skuSelfHref}#nhat-ky`} className="text-link">Xem toàn bộ nhật ký</Link>
             )}
           </Empty>
         ) : (
@@ -317,7 +321,11 @@ export default async function ProductPage({
       description={`Đơn vị cơ sở: ${product.unit_name ?? unit}${product.brand ? ` · ${product.brand}` : ''}`}
       tag={<span className="sku-tag code">{product.sku}</span>}
       media={<ProductMark sku={product.sku} alt={product.name} size="lg" />}
-      back={{ href: '/', label: roles[role].nav }}
+      back={
+        role === 'SALES'
+          ? { href: buildCatalogueHref(catalogueQuery), label: 'Catalogue' }
+          : { href: '/', label: roles[role].nav }
+      }
       action={
         role === 'WAREHOUSE' ? (
           <div className="inline-actions">

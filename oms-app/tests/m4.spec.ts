@@ -74,7 +74,7 @@ test('M4 trình duyệt: chuỗi S1 -> S2 -> S3, X2 gửi lặp và từ chối 
 
   await test.step('S1: Sales tạo đơn sỉ 4 chai S-NUOC (10.000 đ/chai), lưu Draft rồi xác nhận', async () => {
     await roleSelect.selectOption('SALES');
-    await expect(page.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tổng quan bán hàng' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Tạo đơn bán' }).click();
     await expect(page).toHaveURL(/\/don-ban\/tao$/);

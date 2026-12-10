@@ -42,9 +42,12 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, tương thích URL, không
       const salesPage = await salesCtx.newPage();
       await salesPage.goto('/');
       await salesPage.getByLabel('Vai trò demo').selectOption('SALES');
-      await expect(salesPage.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
+      await expect(salesPage.getByRole('heading', { name: 'Tổng quan bán hàng' })).toBeVisible();
+      await expect(salesPage.locator('#sku-table')).toHaveCount(0);
 
-      await expect(salesPage.getByRole('navigation', { name: 'Màn hình làm việc' }).getByRole('link', { name: /Báo cáo/ })).toHaveCount(0);
+      const nav = salesPage.getByRole('navigation', { name: 'Màn hình làm việc' });
+      await expect(nav.getByRole('link', { name: /Báo cáo/ })).toHaveCount(0);
+      await expect(nav.getByRole('link', { name: 'Catalogue', exact: true })).toBeVisible();
 
       const readyCard = salesPage.locator('[data-kpi-id="sales-ready-drafts"]');
       await expect(readyCard).toContainText('31');
@@ -52,9 +55,18 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, tương thích URL, không
       await expect(salesPage.locator('[data-kpi-id="sales-blocked-orders"]')).toContainText('1');
       await expect(salesPage.locator('[data-kpi-id="sales-today-orders"]')).toContainText('3');
 
-      await salesPage.getByRole('textbox', { name: 'Tìm SKU hoặc tên sản phẩm' }).fill('TST-A');
-      await salesPage.getByRole('textbox', { name: 'Tìm SKU hoặc tên sản phẩm' }).press('Enter');
-      await expect(salesPage).toHaveURL(/\?q=TST-A$/);
+      await nav.getByRole('link', { name: 'Catalogue', exact: true }).click();
+      await expect(salesPage).toHaveURL(/\/catalogue$/);
+      await expect(salesPage.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
+      await expect(salesPage.locator('[data-kpi-id="sales-ready-drafts"]')).toHaveCount(0);
+      await salesPage.getByRole('textbox', { name: 'Tìm sản phẩm' }).fill('TST-A');
+      await salesPage.getByRole('textbox', { name: 'Tìm sản phẩm' }).press('Enter');
+      await expect(salesPage).toHaveURL(/\/catalogue\?q=TST-A$/);
+      await expect(salesPage.locator('tbody tr')).toHaveCount(1);
+
+      await salesPage.goto('/?q=TST-A');
+      await expect(salesPage).toHaveURL(/\/catalogue\?q=TST-A$/);
+      await salesPage.goto('/');
       await expect(salesPage.locator('[data-kpi-id="sales-ready-drafts"]')).toContainText('31');
 
       await salesPage.locator('[data-kpi-id="sales-ready-drafts"]').click();
@@ -301,7 +313,7 @@ test('Tổng quan 3 vai trò, phân quyền /bao-cao, tương thích URL, không
     await page.goto('/bao-cao?tab=luong-kho');
     await page.getByLabel('Vai trò demo').selectOption('SALES');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tổng quan bán hàng' })).toBeVisible();
   });
 
   await test.step('4. Cập nhật số liệu sau thao tác nghiệp vụ mới (Sales xác nhận thêm 1 đơn nháp)', async () => {

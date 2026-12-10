@@ -97,7 +97,7 @@ export default async function OrdersPage({
         <PageHead
           title={meta.title}
           description={meta.intro}
-          back={{ href: '/', label: 'Tổng quan công việc' }}
+          back={{ href: '/', label: sales ? 'Tổng quan bán hàng' : 'Tổng quan công việc' }}
           action={
             <div className="inline-actions">
               <a href={`/don-ban/xuat?queue=${encodeURIComponent(activeQueue)}`} download className="btn btn-secondary">
@@ -231,7 +231,7 @@ export default async function OrdersPage({
           title={warehouse ? 'Chưa có đơn chờ soạn' : 'Chưa có đơn bán'}
           text={warehouse ? 'Đơn đã xác nhận sẽ xuất hiện tại đây. Bạn có thể quay lại xem tồn vật lý trong lúc chờ.' : 'Đơn bán sẽ xuất hiện tại đây khi được ghi nhận. Bạn vẫn có thể tra sản phẩm, giá và lượng khả dụng.'}
         >
-          <Link href="/" className="text-link">{warehouse ? 'Xem tồn vật lý' : role === 'SALES' ? 'Mở catalogue' : 'Đối chiếu tồn kho'}</Link>
+          <Link href={role === 'SALES' ? '/catalogue' : '/'} className="text-link">{warehouse ? 'Xem tồn vật lý' : role === 'SALES' ? 'Mở catalogue' : 'Đối chiếu tồn kho'}</Link>
         </Empty>
       }
     />
@@ -335,7 +335,18 @@ export default async function OrdersPage({
       <PageHead
         title={warehouse ? 'Hàng chờ soạn' : 'Đơn bán'}
         description={warehouse ? 'Theo dõi đơn đã xác nhận và đơn đang soạn.' : 'Theo dõi đơn bán sỉ và đơn sàn trong cùng danh sách.'}
-        action={sales ? <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link> : undefined}
+        action={
+          sales ? (
+            orders.length > 0 ? (
+              <div className="inline-actions">
+                <Link href="/catalogue" className="btn btn-secondary">Mở catalogue</Link>
+                <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link>
+              </div>
+            ) : (
+              <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link>
+            )
+          ) : undefined
+        }
       />
       <div className="detail-stack">
         <SectionTabsContainer tabs={tabs} sections={sections} ariaLabel="Chuyển nhóm màn hình đơn bán" />

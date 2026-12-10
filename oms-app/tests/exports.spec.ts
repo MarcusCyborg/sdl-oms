@@ -155,6 +155,10 @@ test('Xuất Excel (.xlsx), bản in PDF chứng từ, phân quyền vai trò v�
       const salesPage = await salesCtx.newPage();
       await salesPage.goto('/');
       await salesPage.getByLabel('Vai trò demo').selectOption('SALES');
+      await expect(salesPage.getByRole('heading', { name: 'Tổng quan bán hàng' })).toBeVisible();
+      await expect(salesPage.getByRole('link', { name: /Xuất Excel kho/ })).toHaveCount(0);
+
+      await salesPage.goto('/catalogue');
       await expect(salesPage.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
       await expect(salesPage.getByRole('link', { name: /Xuất Excel kho/ })).toHaveCount(0);
 

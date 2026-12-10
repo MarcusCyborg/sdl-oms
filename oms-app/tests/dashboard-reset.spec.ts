@@ -185,6 +185,168 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
     expect(noCsrfRes.status()).toBe(403);
   });
 
+  await test.step('3b. Tách Catalogue Sales: Tổng quan bán hàng, /catalogue, tìm kiếm, chi tiết SKU, mobile 390px và quyền', async () => {
+    const activeExpectedSkus = EXPECTED_SKUS.filter(s => s !== 'LNS_F2015');
+
+    // 1. Sales: Tổng quan bán hàng tại /, KPI, không có bảng sản phẩm, bấm KPI mở đúng nhóm đơn
+    const salesCtx = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+    try {
+      const sp = await salesCtx.newPage();
+      await sp.goto('/');
+      await sp.getByLabel('Vai trò demo').selectOption('SALES');
+      await expect(sp.getByRole('heading', { name: 'Tổng quan bán hàng' })).toBeVisible();
+      await expect(sp.getByText('Theo dõi đơn bán và các đơn cần xử lý.')).toBeVisible();
+      await expect(sp.getByRole('heading', { name: 'Tổng quan công việc' })).toHaveCount(0);
+      await expect(sp.getByRole('heading', { name: 'Tình hình đơn bán' })).toBeVisible();
+      await expect(sp.locator('#sku-table')).toHaveCount(0);
+      await expect(sp.locator('.home-secondary')).toHaveCount(0);
+      await expect(sp.getByRole('heading', { name: 'Phiếu nhập gần đây' })).toHaveCount(0);
+      await expect(sp.getByRole('link', { name: 'Tạo đơn bán' })).toBeVisible();
+      await expect(sp.getByRole('link', { name: 'Tra cứu sản phẩm' })).toBeVisible();
+
+      const nav = sp.getByRole('navigation', { name: 'Màn hình làm việc' });
+      await expect(nav.getByRole('link', { name: 'Catalogue', exact: true })).toHaveCount(1);
+      await expect(nav.getByRole('link', { name: 'Tổng quan bán hàng' })).toHaveAttribute('aria-current', 'page');
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+
+      // Bấm một KPI trên Tổng quan bán hàng
+      await sp.locator('[data-kpi-id="sales-today-orders"]').click();
+      await expect(sp).toHaveURL(/\/don-ban\?queue=today$/);
+      await expect(sp.locator('main .back-link', { hasText: 'Tổng quan bán hàng' })).toBeVisible();
+
+      // 2. Mở Catalogue từ /don-ban và từ sidebar
+      await nav.getByRole('link', { name: 'Đơn bán', exact: true }).click();
+      await expect(sp).toHaveURL(/\/don-ban$/);
+      await expect(nav.getByRole('link', { name: 'Đơn bán', exact: true })).toHaveAttribute('aria-current', 'page');
+      await sp.getByRole('link', { name: 'Mở catalogue' }).click();
+      await expect(sp).toHaveURL(/\/catalogue$/);
+      await expect(sp.getByRole('heading', { name: 'Catalogue bán hàng' })).toBeVisible();
+      await expect(nav.getByRole('link', { name: 'Catalogue', exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+
+      await nav.getByRole('link', { name: 'Tổng quan bán hàng' }).click();
+      await expect(sp).toHaveURL(/\/$/);
+      await nav.getByRole('link', { name: 'Catalogue', exact: true }).click();
+      await expect(sp).toHaveURL(/\/catalogue$/);
+
+      // Không có KPI, hàng chờ hoặc phiếu nhập gần đây trên Catalogue
+      await expect(sp.locator('.kpi-strip')).toHaveCount(0);
+      await expect(sp.getByRole('heading', { name: 'Phiếu nhập gần đây' })).toHaveCount(0);
+      await expect(sp.locator('tbody tr')).toHaveCount(activeExpectedSkus.length);
+
+      // 3. Tìm kiếm: gõ để lọc (không tạo thêm history entry mỗi ký tự), Tìm, Enter, không khớp, xóa tìm kiếm, reload, quay lại từ SKU
+      const searchBox = sp.getByRole('textbox', { name: 'Tìm sản phẩm' });
+      await expect(searchBox).toHaveAttribute('placeholder', 'Nhập mã SKU, tên sản phẩm hoặc thương hiệu');
+
+      const historyBeforeType = await sp.evaluate(() => window.history.length);
+      await searchBox.pressSequentially('Trà sữa', { delay: 15 });
+      await expect(sp).toHaveURL(/\/catalogue\?q=Tr/);
+      await expect(sp.locator('tbody tr')).toHaveCount(1);
+      await expect(sp.locator('tbody tr').first()).toContainText('LNS233');
+      expect(await sp.evaluate(() => window.history.length)).toBe(historyBeforeType);
+
+      await searchBox.fill('COLOR MAN');
+      await sp.getByRole('button', { name: 'Tìm', exact: true }).click();
+      await expect(sp).toHaveURL(/\/catalogue\?q=COLOR(%20|\+)MAN$/);
+      await expect(sp.locator('tbody tr')).toHaveCount(1);
+      await expect(sp.locator('tbody tr').first()).toContainText('LNS217');
+
+      await searchBox.fill('KHONG-TON-TAI-XYZ');
+      await searchBox.press('Enter');
+      await expect(sp).toHaveURL(/\/catalogue\?q=KHONG-TON-TAI-XYZ$/);
+      await expect(sp.getByRole('heading', { name: 'Không tìm thấy sản phẩm phù hợp' })).toBeVisible();
+      await sp.getByRole('button', { name: 'Xóa tìm kiếm' }).click();
+      await expect(sp).toHaveURL(/\/catalogue$/);
+      await expect(sp.locator('tbody tr')).toHaveCount(activeExpectedSkus.length);
+
+      await searchBox.fill('LNS217');
+      await searchBox.press('Enter');
+      await expect(sp).toHaveURL(/\/catalogue\?q=LNS217$/);
+      await expect(sp.locator('tbody tr')).toHaveCount(1);
+
+      await sp.reload();
+      await expect(sp).toHaveURL(/\/catalogue\?q=LNS217$/);
+      await expect(sp.locator('tbody tr')).toHaveCount(1);
+
+      const lnsRow = sp.locator('tbody tr').first();
+      const catPriceText = (await lnsRow.locator('td[data-label="Đơn giá"]').innerText()).trim();
+      const catAvailableText = (await lnsRow.locator('td[data-label="Còn bán được"]').innerText()).trim();
+      await expect(lnsRow.locator('td[data-label="Quy cách"]')).toContainText('Lon 320ml');
+      await expect(lnsRow.locator('td[data-label="Quy cách"]')).toContainText('3 quy cách');
+      await expect(lnsRow.locator('td[data-label="Đơn giá"]')).toContainText(/25\.000\s*₫/);
+
+      // 4. Đối chiếu chi tiết SKU & quay lại giữ từ khóa
+      await lnsRow.locator('.product-link').click();
+      await expect(sp).toHaveURL(/\/sku\/LNS217\?q=LNS217$/);
+      await expect(nav.getByRole('link', { name: 'Catalogue', exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+
+      const skuAvailableText = (
+        await sp.locator('.metric-band > div').filter({ has: sp.getByText('Khả dụng', { exact: true }) }).locator('dd').innerText()
+      ).trim();
+      const skuPriceText = (
+        await sp.locator('.metric-band > div').filter({ has: sp.getByText(/Đơn giá/) }).locator('dd').innerText()
+      ).trim();
+      expect(catAvailableText.replace(/\s+/g, ' ')).toBe(skuAvailableText.replace(/\s+/g, ' '));
+      expect(catPriceText).toContain(skuPriceText);
+      await expect(sp.getByRole('heading', { name: 'Quy cách bán' })).toBeVisible();
+
+      await sp.locator('.back-link', { hasText: 'Catalogue' }).click();
+      await expect(sp).toHaveURL(/\/catalogue\?q=LNS217$/);
+      await expect(sp.locator('tbody tr')).toHaveCount(1);
+
+      // Liên kết cũ /?q=... và /#sku-table cho Sales
+      await sp.goto('/?q=LNS233');
+      await expect(sp).toHaveURL(/\/catalogue\?q=LNS233$/);
+      await expect(sp.locator('tbody tr').first()).toContainText('LNS233');
+
+      await sp.goto('/#sku-table');
+      await expect(sp).toHaveURL(/\/catalogue$/);
+
+      // Mobile 390x844
+      await sp.setViewportSize({ width: 390, height: 844 });
+      await sp.goto('/catalogue?q=LNS217');
+      await noOverflow(sp);
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+      await expect(sp.getByRole('textbox', { name: 'Tìm sản phẩm' })).toBeVisible();
+      await expect(sp.locator('tbody tr').first().locator('td[data-label="Đơn giá"]')).toBeVisible();
+      await expect(sp.locator('tbody tr').first().locator('td[data-label="Còn bán được"]')).toBeVisible();
+
+      // Đổi vai ngay trên /catalogue sang Warehouse -> tự thoát về /
+      await sp.setViewportSize({ width: 1440, height: 900 });
+      await sp.getByLabel('Vai trò demo').selectOption('WAREHOUSE');
+      await expect(sp).toHaveURL(/\/$/);
+      await expect(sp.getByRole('heading', { name: 'Tồn kho vật lý', exact: true })).toBeVisible();
+    } finally {
+      await salesCtx.close();
+    }
+
+    // 5. Kiểm tra Warehouse & Manager: trang chủ vẫn tìm SKU bình thường và bị chặn khi truy cập trực tiếp /catalogue
+    for (const r of ['WAREHOUSE', 'MANAGER'] as const) {
+      const ctx = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+      try {
+        const p = await ctx.newPage();
+        await p.goto('/');
+        await p.getByLabel('Vai trò demo').selectOption(r);
+        await p.goto('/catalogue');
+        await expect(p).toHaveURL(/\/$/);
+        await expect(p.getByRole('heading', { name: 'Catalogue bán hàng' })).toHaveCount(0);
+        if (r === 'WAREHOUSE') {
+          await expect(p.locator('.home-secondary')).toHaveCount(0);
+          await expect(p.getByRole('heading', { name: 'Phiếu nhập gần đây' })).toHaveCount(0);
+        }
+
+        const homeSearch = p.getByRole('textbox', { name: /Tìm SKU hoặc tên sản phẩm/ });
+        await homeSearch.fill('LNS217');
+        await homeSearch.press('Enter');
+        await expect(p).toHaveURL(/\/\?.*q=LNS217/);
+        await expect(p.locator('#sku-table tbody tr')).toHaveCount(1);
+      } finally {
+        await ctx.close();
+      }
+    }
+  });
+
   await test.step('4. Diễn lại 2 lần: mở hàng đợi PO -> duyệt PO-0009 & PO-0010 -> reset -> duyệt lại; tạo đơn thử & reset lần 2', async () => {
     await page.goto('/');
     await page.locator('[data-kpi-id="mgr-pending-po"]').click();
