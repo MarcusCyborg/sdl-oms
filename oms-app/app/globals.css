@@ -1104,7 +1104,7 @@ html.theme-switching *::after {
   align-items: stretch;
 }
 .chart-scroll { width: 100%; overflow-x: auto; }
-.chart-svg { display: block; max-width: none; height: auto; }
+.chart-svg { display: block; width: 100%; height: auto; }
 .chart-gridline { stroke: var(--line-weak); stroke-width: 1; }
 .chart-zero-line { stroke: var(--ink); stroke-width: 1.4; stroke-opacity: .65; }
 .chart-tick-mark { stroke: var(--line-strong); stroke-width: 1; }

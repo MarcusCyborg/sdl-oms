@@ -70,8 +70,9 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
     await expect(page.locator('[data-kpi-id="mgr-blocked-orders"]')).toContainText('1 đơn');
     await expect(page.locator('#queue-pending-po')).toHaveCount(0);
 
-    // Nhãn tuần không chồng nhau ở 1440px và bảng số liệu có đủ 12 tuần (tuần 4 = 0 đơn)
+    // Nhãn tuần không chồng nhau ở 1440px, không bắt desktop cuộn ngang 12 tuần và bảng số liệu có đủ 12 tuần (tuần 4 = 0 đơn)
     await assertNoAxisLabelOverlap(page, '.chart-card');
+    expect(await page.locator('.chart-scroll').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(page.locator('svg text.chart-axis-caption')).toContainText('Tuần bắt đầu');
 
     await page.getByRole('button', { name: 'Xem bảng số liệu' }).click();

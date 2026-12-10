@@ -66,7 +66,7 @@ export function InventoryFlowChart({
   const svgPadBottom = 46;
   const flowHalfHeight = 104;
 
-  const { svgWidth, slotWidth, labelStep, showInlineTotals } = computeAxisLayout({
+  const { svgWidth, slotWidth, labelStep, showInlineTotals, needsScroll } = computeAxisLayout({
     containerWidth,
     pointCount: report.flowTrend.length,
     maxLabelChars,
@@ -239,8 +239,7 @@ export function InventoryFlowChart({
         <div className="chart-scroll" ref={scrollRef}>
           <svg
             className="chart-svg"
-            width={svgWidth}
-            height={flowSvgHeight}
+            style={needsScroll ? { minWidth: svgWidth } : undefined}
             viewBox={`0 0 ${svgWidth} ${flowSvgHeight}`}
             role="group"
             aria-label={`Biểu đồ nhập xuất kho qua trục 0 theo ${flowUnitLabel}`}

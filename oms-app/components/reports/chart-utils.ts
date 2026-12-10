@@ -76,6 +76,7 @@ export type AxisLayout = {
   slotWidth: number;
   labelStep: number;
   showInlineTotals: boolean;
+  needsScroll: boolean;
 };
 
 export function computeAxisLayout({
@@ -96,6 +97,7 @@ export function computeAxisLayout({
   const count = Math.max(1, pointCount);
   const safeContainer = Math.max(280, Math.floor(containerWidth));
   const minRequiredWidth = padLeft + padRight + count * minSlotWidth;
+  const needsScroll = minRequiredWidth > safeContainer;
   const svgWidth = Math.max(safeContainer, minRequiredWidth);
   const plotWidth = svgWidth - padLeft - padRight;
   const slotWidth = plotWidth / count;
@@ -103,5 +105,5 @@ export function computeAxisLayout({
   const labelStep = Math.max(1, Math.ceil(estimatedLabelPx / slotWidth));
   const showInlineTotals = slotWidth >= 46;
 
-  return { svgWidth, plotWidth, slotWidth, labelStep, showInlineTotals };
+  return { svgWidth, plotWidth, slotWidth, labelStep, showInlineTotals, needsScroll };
 }

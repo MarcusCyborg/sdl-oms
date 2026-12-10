@@ -79,7 +79,7 @@ export function OrdersTrendChart({
   const svgPadBottom = 46;
   const orderPlotHeight = 196;
 
-  const { svgWidth, slotWidth, labelStep, showInlineTotals } = computeAxisLayout({
+  const { svgWidth, slotWidth, labelStep, showInlineTotals, needsScroll } = computeAxisLayout({
     containerWidth,
     pointCount: orderTrend.length,
     maxLabelChars,
@@ -172,8 +172,7 @@ export function OrdersTrendChart({
             <div className="chart-scroll" ref={scrollRef}>
               <svg
                 className="chart-svg"
-                width={svgWidth}
-                height={orderSvgHeight}
+                style={needsScroll ? { minWidth: svgWidth } : undefined}
                 viewBox={`0 0 ${svgWidth} ${orderSvgHeight}`}
                 role="group"
                 aria-label="Biểu đồ cột số đơn bán theo kênh và thời gian"
