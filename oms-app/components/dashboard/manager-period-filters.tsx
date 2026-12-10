@@ -89,27 +89,6 @@ export function ManagerPeriodFilters({
           </div>
         </div>
 
-        <div className="control-group">
-          <span className="control-label">Kênh bán</span>
-          <div className="preset-pills" role="group" aria-label="Lọc kênh bán trên dashboard">
-            {REPORT_CHANNELS.map(c => {
-              const active = state.channel === c.id;
-              return (
-                <Link
-                  key={c.id || 'all'}
-                  href={buildDashboardHref(state, { channel: c.id })}
-                  scroll={false}
-                  className={`pill-link${active ? ' is-active' : ''}`}
-                  aria-current={active ? 'true' : undefined}
-                >
-                  {c.label}
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-      <div className="report-controls-row report-controls-secondary">
         <form className="custom-date-form" onSubmit={handleCustomSubmit}>
           <div className="date-field">
             <label htmlFor="dash-from">Từ ngày</label>
@@ -145,6 +124,28 @@ export function ManagerPeriodFilters({
           </div>
         </div>
       )}
+
+      <div className="report-controls-row report-controls-secondary">
+        <div className="control-group">
+          <span className="control-label">Kênh bán</span>
+          <div className="preset-pills" role="group" aria-label="Lọc kênh bán trên dashboard">
+            {REPORT_CHANNELS.map(c => {
+              const active = state.channel === c.id;
+              return (
+                <Link
+                  key={c.id || 'all'}
+                  href={buildDashboardHref(state, { channel: c.id })}
+                  scroll={false}
+                  className={`pill-link${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'true' : undefined}
+                >
+                  {c.label}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </div>
 
     </section>
   );
