@@ -1,6 +1,7 @@
 import Form from 'next/form';
 import Link from 'next/link';
-import { ArrowRight, BarChart3, CircleAlert, CircleCheck, ClipboardList, Download, Plus, Search, Truck } from 'lucide-react';
+import { ArrowRight, CircleAlert, CircleCheck, ClipboardList, Download, Plus, Search, Truck } from 'lucide-react';
+import { REPORT_GRAINS } from '@/components/reports/filter-options';
 import { ManagerPeriodFilters } from '@/components/dashboard/manager-period-filters';
 import { OverviewKpiStrip, type KpiCardItem } from '@/components/overview-kpi-strip';
 import { ChannelMixCard } from '@/components/reports/channel-mix-card';
@@ -17,8 +18,6 @@ import { getDemoPeriodConfig } from '@/lib/demo-reset/state';
 import {
   channelLabel,
   currency,
-  damageLabels,
-  damageUrl,
   dateTime,
   needsReorder,
   orderLabels,
@@ -30,9 +29,9 @@ import {
   poUrl,
   qty,
   receiptUrl,
-  returnUrl,
   skuUrl,
   unitLabel,
+  stockUnitLabel,
 } from '@/lib/format';
 import {
   formatVnDateTime,
@@ -117,7 +116,7 @@ export default async function Home({
 
   const [allProducts, receipts, salesOverview, warehouseOverview, managerOverview] = await Promise.all([
     findProducts(query, mismatchOnly),
-    listReceipts(3),
+    manager ? Promise.resolve([]) : listReceipts(3),
     sales ? getSalesOverviewServer() : Promise.resolve(null),
     warehouse ? getWarehouseOverviewServer() : Promise.resolve(null),
     manager ? getManagerOverviewServer() : Promise.resolve(null),
@@ -348,7 +347,7 @@ export default async function Home({
               </thead>
               <tbody>
                 {products.map(product => {
-                  const unit = unitLabel(product.base_unit);
+                  const unit = stockUnitLabel(product.base_unit, product.unit_name);
                   const secondLabel = sales ? 'Đơn giá' : 'Tồn vật lý';
                   const thirdLabel = warehouse ? 'Đang về' : 'Khả dụng';
                   const lowStock = !sales && needsReorder(product.on_hand, product.quarantine, product.reorder_point);
@@ -526,7 +525,7 @@ export default async function Home({
           </thead>
           <tbody>
             {reorderAlerts.map(item => {
-              const unit = unitLabel(item.base_unit);
+              const unit = stockUnitLabel(item.base_unit, item.unit_name);
               const net = item.on_hand - item.quarantine;
               return (
                 <tr key={item.sku}>
@@ -800,9 +799,6 @@ export default async function Home({
 
   const managerQueuesNode = manager && managerOverview && reorderAlertsPanel;
 
-  const globalMismatches = managerOverview?.mismatchSkuCount ?? 0;
-  const globalTotalSkus = managerOverview?.totalSkuCount ?? products.length;
-  const matchIcon = globalMismatches ? <CircleAlert size={22} aria-hidden="true" /> : <CircleCheck size={22} aria-hidden="true" />;
   const searchFocused = Boolean(query || mismatchOnly);
 
   const execReport = executive as ExecutiveReportData | null;
@@ -835,11 +831,7 @@ export default async function Home({
     <>
       <PageHead
         title={roles[role].title}
-        description={
-          manager && period
-            ? `Kỳ ${period.label} · Giờ Việt Nam (UTC+7). ${roles[role].intro}`
-            : roles[role].intro
-        }
+        description={manager ? undefined : roles[role].intro}
         tag={
           manager && period ? (
             <Status variant={period.isOpen ? 'warn' : 'ok'}>
@@ -856,47 +848,17 @@ export default async function Home({
             <Link href="/don-ban/tao" className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đơn bán</Link>
           ) : warehouse ? (
             <Link href={poCreateUrl} className="btn btn-primary"><Plus size={16} aria-hidden="true" />Tạo đề nghị mua</Link>
-          ) : reportUrlState ? (
-            <div className="inline-actions">
-              <Link href={buildReportHref(reportUrlState, { tab: 'ton-kho' })} className="btn btn-secondary">
-                Đối soát tồn kho
-              </Link>
-              <Link
-                href={buildReportHref(reportUrlState, { tab: 'chung-tu', metric: 'so', drillPage: 1 })}
-                className="btn btn-primary"
-              >
-                <BarChart3 size={16} aria-hidden="true" />
-                Tra cứu chứng từ
-              </Link>
-            </div>
-          ) : (
-            <Link href="/bao-cao" className="btn btn-secondary">
-              <BarChart3 size={16} aria-hidden="true" />
-              Đối soát tồn kho
-            </Link>
-          )
+          ) : undefined
         }
       />
 
       <div className="home-stack">
-        {manager && dashboardState && (
-          <ManagerPeriodFilters
-            state={dashboardState}
-            rawFrom={rawFrom}
-            rawTo={rawTo}
-            periodError={periodError}
-            demoPeriod={demoPeriod}
-          />
-        )}
-
         {manager && managerOverview && dashboardState && (
           <section className="panel action-strip-panel" aria-labelledby="manager-action-heading">
             <div className="action-strip-head">
               <div className="action-strip-title">
                 <h2 id="manager-action-heading">Cần xử lý hiện tại</h2>
-                <Status variant="neutral">Hiện tại · không đổi theo kỳ</Status>
               </div>
-              <span className="action-strip-note">Bấm từng mục để mở thẳng hàng đợi xử lý</span>
             </div>
 
             {!hasManagerActions ? (
@@ -958,6 +920,16 @@ export default async function Home({
           </section>
         )}
 
+        {manager && dashboardState && (
+          <ManagerPeriodFilters
+            state={dashboardState}
+            rawFrom={rawFrom}
+            rawTo={rawTo}
+            periodError={periodError}
+            demoPeriod={demoPeriod}
+          />
+        )}
+
         {manager && executiveError && (
           <div className="banner banner-error" role="alert">
             <CircleAlert size={18} aria-hidden="true" />
@@ -968,13 +940,13 @@ export default async function Home({
           </div>
         )}
 
-        {manager && execReport && reportUrlState && (
+        {manager && execReport && reportUrlState && dashboardState && (
           <>
             <section className="panel period-summary-panel" aria-labelledby="period-summary-heading">
               <div className="period-summary-head">
                 <div>
                   <h2 id="period-summary-heading">Kết quả trong kỳ</h2>
-                  <p>Kỳ {execReport.period.label} — bấm một con số để mở ngay danh sách chứng từ tạo ra số đó.</p>
+                  <p>Kỳ {execReport.period.label}</p>
                 </div>
                 {channel && (
                   <Status variant="neutral">Đang lọc kênh: {channelLabel(channel)}</Status>
@@ -1060,18 +1032,20 @@ export default async function Home({
                 state={reportUrlState}
                 headingId="dashboard-orders-chart-title"
                 title="Số đơn bán theo kênh"
-                subtitle="Bấm vào cột sỉ/sàn hoặc chọn tuần để mở ngay danh sách chứng từ."
                 headerAction={
-                  <Link
-                    href={buildReportHref(
-                      reportUrlState,
-                      { tab: 'chung-tu', metric: 'so', drillChannel: channel || undefined, drillPage: 1 },
-                      'chi-tiet-bao-cao',
-                    )}
-                    className="text-link"
-                  >
-                    Xem tất cả đơn trong kỳ <ArrowRight size={14} aria-hidden="true" />
-                  </Link>
+                  <div className="preset-pills" role="group" aria-label="Gộp số đơn trên biểu đồ">
+                    {REPORT_GRAINS.map(g => (
+                      <Link
+                        key={g.id}
+                        href={buildDashboardHref(dashboardState, { grain: g.id })}
+                        scroll={false}
+                        className={`pill-link${grain === g.id ? ' is-active' : ''}`}
+                        aria-current={grain === g.id ? 'true' : undefined}
+                      >
+                        {g.label}
+                      </Link>
+                    ))}
+                  </div>
                 }
               />
 
@@ -1108,57 +1082,42 @@ export default async function Home({
           </>
         )}
 
-        <div className="home-secondary">
-          <Panel
-            title="Phiếu nhập gần đây"
-            action={
-              <Link href="/phieu-nhap" className="text-link view-all">
-                Xem tất cả <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-            }
-          >
-            <ReceiptList receipts={receipts} />
-          </Panel>
-          <section className="work-note">
-            <span className="note-icon">
-              {sales ? <ClipboardList size={22} aria-hidden="true" /> : warehouse ? <Truck size={22} aria-hidden="true" /> : matchIcon}
-            </span>
-            <div>
-              <h2>{sales ? 'Đơn bán' : warehouse ? 'Hàng chờ soạn' : 'Kiểm tra sổ kho'}</h2>
-              <p>
-                {sales && salesOverview
-                  ? salesOverview.shortageDraftOrderCount
-                    ? `Có ${qty(salesOverview.shortageDraftOrderCount)} đơn nháp đang thiếu tồn khả dụng cần theo dõi.`
-                    : 'Xem danh sách đơn bán sỉ và đơn sàn.'
-                  : warehouse && warehouseOverview
-                    ? warehouseOverview.blockedOrderCount
-                      ? `Có ${qty(warehouseOverview.blockedOrderCount)} đơn cần giữ bù và ${qty(warehouseOverview.toPackCount)} đơn chờ soạn.`
-                      : 'Xem đơn đã xác nhận và đang chờ soạn.'
-                    : globalTotalSkus === 0
-                      ? 'Tìm một SKU để đối chiếu số dư với nhật ký.'
-                      : globalMismatches
-                        ? `${qty(globalMismatches)} trên ${qty(globalTotalSkus)} SKU toàn kho có chênh lệch sổ.`
-                        : `${qty(globalTotalSkus)} trên ${qty(globalTotalSkus)} SKU toàn kho có số dư khớp với nhật ký.`}
-              </p>
-              {sales || warehouse ? (
+        {!manager && (
+          <div className="home-secondary">
+            <Panel
+              title="Phiếu nhập gần đây"
+              action={
+                <Link href="/phieu-nhap" className="text-link view-all">
+                  Xem tất cả <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              }
+            >
+              <ReceiptList receipts={receipts} />
+            </Panel>
+            <section className="work-note">
+              <span className="note-icon">
+                {sales ? <ClipboardList size={22} aria-hidden="true" /> : <Truck size={22} aria-hidden="true" />}
+              </span>
+              <div>
+                <h2>{sales ? 'Đơn bán' : 'Hàng chờ soạn'}</h2>
+                <p>
+                  {sales && salesOverview
+                    ? salesOverview.shortageDraftOrderCount
+                      ? `Có ${qty(salesOverview.shortageDraftOrderCount)} đơn nháp đang thiếu tồn khả dụng cần theo dõi.`
+                      : 'Xem danh sách đơn bán sỉ và đơn sàn.'
+                    : warehouse && warehouseOverview
+                      ? warehouseOverview.blockedOrderCount
+                        ? `Có ${qty(warehouseOverview.blockedOrderCount)} đơn cần giữ bù và ${qty(warehouseOverview.toPackCount)} đơn chờ soạn.`
+                        : 'Xem đơn đã xác nhận và đang chờ soạn.'
+                      : 'Xem danh sách đơn bán.'}
+                </p>
                 <Link className="text-link" href="/don-ban">
                   {warehouse ? 'Xem hàng chờ soạn' : 'Xem đơn bán'} <ArrowRight size={15} aria-hidden="true" />
                 </Link>
-              ) : products.length === 1 ? (
-                <Link className="text-link" href={`${skuUrl(products[0].sku)}#nhat-ky`}>
-                  Mở nhật ký kho <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-              ) : (
-                <Link
-                  className="text-link"
-                  href={reportUrlState ? buildReportHref(reportUrlState, { tab: 'ton-kho' }) : '/bao-cao?tab=ton-kho'}
-                >
-                  Đối soát tồn kho <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-              )}
-            </div>
-          </section>
-        </div>
+              </div>
+            </section>
+          </div>
+        )}
       </div>
     </>
   );

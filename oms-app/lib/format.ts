@@ -9,6 +9,13 @@ export const formatSharePct = (pct: number) => `${sharePct.format(pct)}%`;
 export const signed = (amount: number) => (amount > 0 ? '+' : '') + qty(amount);
 export const dateTime = (date: Date | string) => timestamp.format(typeof date === 'string' ? new Date(date) : date);
 export const unitLabel = (unit: string) => ({ BOTTLE: 'chai', PACK: 'gói', UNIT: 'đơn vị' }[unit] ?? unit);
+
+export function stockUnitLabel(baseUnit: string, packName: string | null) {
+  const name = packName?.trim().toLocaleLowerCase('vi');
+  if (baseUnit !== 'UNIT' || !name) return unitLabel(baseUnit);
+  return /^(lon|ly|hộp|gói|chai|túi|hũ|cái)(?=\s|$)/u.exec(name)?.[1] ?? name;
+}
+
 export const skuUrl = (sku: string) => `/sku/${encodeURIComponent(sku)}`;
 export const receiptUrl = (code: string) => `/phieu-nhap/${encodeURIComponent(code)}`;
 export const poUrl = (code: string) => `/don-mua/${encodeURIComponent(code)}`;
