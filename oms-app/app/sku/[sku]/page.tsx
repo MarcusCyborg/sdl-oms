@@ -29,7 +29,7 @@ import {
   shipmentUrl,
   signed,
   skuUrl,
-  unitLabel,
+  stockUnitLabel,
 } from '@/lib/format';
 import { formatVnDate } from '@/lib/reporting/period';
 import { roles } from '@/lib/roles';
@@ -60,7 +60,7 @@ export default async function ProductPage({
     getRole(),
   ]);
   if (!product) notFound();
-  const unit = unitLabel(product.base_unit);
+  const unit = stockUnitLabel(product.base_unit, product.unit_name);
   const quantity = (value: number) => `${qty(value)} ${unit}`;
   const journal = product.journalTotals;
   const filter = product.appliedJournalFilter;

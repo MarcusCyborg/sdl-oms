@@ -130,6 +130,7 @@ export type WarehouseReceivingPoRow = {
 };
 
 export type WarehouseReorderAlertRow = {
+  unit_name: string | null;
   sku: string;
   name: string;
   base_unit: string;
@@ -474,7 +475,8 @@ export async function getWarehouseOverview(
       [previewLimit],
     );
     const { rows: reorderAlerts } = await client.query<WarehouseReorderAlertRow>(
-      `SELECT p.sku, p.name, p.base_unit, b.on_hand_qty AS on_hand, b.quarantine_qty AS quarantine, p.reorder_point,
+      `SELECT p.sku, p.name, p.base_unit,
+         (SELECT unit_name FROM product_units WHERE product_id = p.id AND base_qty_per_unit = 1 ORDER BY unit_name LIMIT 1) AS unit_name, b.on_hand_qty AS on_hand, b.quarantine_qty AS quarantine, p.reorder_point,
          COALESCE((
            SELECT SUM(GREATEST(item.ordered_base_qty - COALESCE(rec.qty, 0), 0))::integer
            FROM purchase_order_items item
@@ -627,7 +629,8 @@ export async function getManagerOverview(
        LIMIT 20`,
     );
     const { rows: reorderAlerts } = await client.query<WarehouseReorderAlertRow>(
-      `SELECT p.sku, p.name, p.base_unit, b.on_hand_qty AS on_hand, b.quarantine_qty AS quarantine, p.reorder_point,
+      `SELECT p.sku, p.name, p.base_unit,
+         (SELECT unit_name FROM product_units WHERE product_id = p.id AND base_qty_per_unit = 1 ORDER BY unit_name LIMIT 1) AS unit_name, b.on_hand_qty AS on_hand, b.quarantine_qty AS quarantine, p.reorder_point,
          COALESCE((
            SELECT SUM(GREATEST(item.ordered_base_qty - COALESCE(rec.qty, 0), 0))::integer
            FROM purchase_order_items item

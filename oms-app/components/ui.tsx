@@ -14,7 +14,7 @@ export function PageHead({
   action,
 }: {
   title: string;
-  description: string;
+  description?: string;
   back?: { href: string; label: string };
   tag?: ReactNode;
   media?: ReactNode;
@@ -28,13 +28,13 @@ export function PageHead({
           {media}
           <div className="page-head-copy">
             <div className="title-row"><h1>{title}</h1>{tag}</div>
-            <p>{description}</p>
+            {description && <p>{description}</p>}
           </div>
         </div>
       ) : (
         <>
           <div className="title-row"><h1>{title}</h1>{tag}</div>
-          <p>{description}</p>
+          {description && <p>{description}</p>}
         </>
       )}
     </div>

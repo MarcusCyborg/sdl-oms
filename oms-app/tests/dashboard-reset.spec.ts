@@ -82,6 +82,16 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
     await expect(chartTable.locator('tbody tr').nth(3)).toContainText('12/10/2026 – 18/10/2026');
     await expect(chartTable.locator('tbody tr').nth(3)).toContainText('0 đơn');
 
+    const grouping = page.getByRole('group', { name: 'Gộp số đơn trên biểu đồ' });
+    await grouping.getByRole('link', { name: 'Theo tháng' }).click();
+    await expect(chartTable.locator('tbody tr')).toHaveCount(4);
+    await expect(page.locator('[data-kpi-id="dash-so-total"]')).toContainText('38');
+    await grouping.getByRole('link', { name: 'Theo tuần' }).click();
+    await expect(chartTable.locator('tbody tr')).toHaveCount(12);
+    for (const [sku, unit] of [['LNS217', 'lon'], ['LNS233', 'ly'], ['LNS269', 'hộp']]) {
+      await expect(page.locator('#sku-table tbody tr').filter({ hasText: sku }).locator('td[data-label="Tồn vật lý"]')).toContainText(unit);
+    }
+
     // Bấm "Xem đơn tuần này" của tuần 1 -> mở thẳng Chứng từ khớp đúng tuần 1 (4 bản ghi)
     await chartTable.locator('tbody tr').first().getByRole('link', { name: 'Xem đơn tuần này' }).click();
     await expect(page).toHaveURL(/\/bao-cao\?tab=chung-tu.*from=2026-09-21&to=2026-12-09.*metric=so.*drillFrom=2026-09-21&drillTo=2026-09-27/);
@@ -119,8 +129,8 @@ test('Dashboard Manager 12 tuần, phân quyền, LNS259 CSV, và nghiệm thu k
 
   await test.step('2. Sang Đối soát tồn kho giữ nguyên kỳ, đủ 12 SKU, LNS259 = 73 gói trên web & CSV', async () => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Đối soát tồn kho', exact: true }).first().click();
-    await expect(page).toHaveURL(/\/bao-cao\?tab=ton-kho&period=custom&from=2026-09-21&to=2026-12-09/);
+    await page.getByRole('link', { name: 'Báo cáo & đối soát' }).click();
+    await expect(page).toHaveURL(/\/bao-cao$/);
 
     await page.getByLabel(/Hiện cả SKU bằng 0/).check();
     await page.getByRole('button', { name: 'Lọc bảng' }).click();

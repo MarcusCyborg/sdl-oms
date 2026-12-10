@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { REPORT_CHANNELS, REPORT_GRAINS, REPORT_PRESETS, type DemoPeriodShortcut } from '@/components/reports/filter-options';
+import { REPORT_CHANNELS, REPORT_PRESETS, type DemoPeriodShortcut } from '@/components/reports/filter-options';
 import { buildDashboardHref, type DashboardUrlState } from '@/components/reports/url';
 
 export function ManagerPeriodFilters({
@@ -51,7 +51,7 @@ export function ManagerPeriodFilters({
     <section className="panel report-controls" aria-label="Bộ lọc kỳ tổng quan">
       <div className="report-controls-row">
         <div className="control-group">
-          <span className="control-label">Kỳ báo cáo (Giờ Việt Nam)</span>
+          <span className="control-label">Kỳ báo cáo (giờ Việt Nam)</span>
           <div className="preset-pills" role="group" aria-label="Chọn nhanh kỳ tổng quan">
             {demoPeriod && (
               <Link
@@ -89,6 +89,27 @@ export function ManagerPeriodFilters({
           </div>
         </div>
 
+        <div className="control-group">
+          <span className="control-label">Kênh bán</span>
+          <div className="preset-pills" role="group" aria-label="Lọc kênh bán trên dashboard">
+            {REPORT_CHANNELS.map(c => {
+              const active = state.channel === c.id;
+              return (
+                <Link
+                  key={c.id || 'all'}
+                  href={buildDashboardHref(state, { channel: c.id })}
+                  scroll={false}
+                  className={`pill-link${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'true' : undefined}
+                >
+                  {c.label}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <div className="report-controls-row report-controls-secondary">
         <form className="custom-date-form" onSubmit={handleCustomSubmit}>
           <div className="date-field">
             <label htmlFor="dash-from">Từ ngày</label>
@@ -125,47 +146,6 @@ export function ManagerPeriodFilters({
         </div>
       )}
 
-      <div className="report-controls-row report-controls-secondary">
-        <div className="control-group">
-          <span className="control-label">Nhóm thời gian</span>
-          <div className="preset-pills" role="group" aria-label="Nhóm thời gian biểu đồ">
-            {REPORT_GRAINS.map(g => {
-              const active = state.grain === g.id;
-              return (
-                <Link
-                  key={g.id}
-                  href={buildDashboardHref(state, { grain: g.id })}
-                  scroll={false}
-                  className={`pill-link${active ? ' is-active' : ''}`}
-                  aria-current={active ? 'true' : undefined}
-                >
-                  {g.label}
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="control-group">
-          <span className="control-label">Kênh bán</span>
-          <div className="preset-pills" role="group" aria-label="Lọc kênh bán trên dashboard">
-            {REPORT_CHANNELS.map(c => {
-              const active = state.channel === c.id;
-              return (
-                <Link
-                  key={c.id || 'all'}
-                  href={buildDashboardHref(state, { channel: c.id })}
-                  scroll={false}
-                  className={`pill-link${active ? ' is-active' : ''}`}
-                  aria-current={active ? 'true' : undefined}
-                >
-                  {c.label}
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </div>
     </section>
   );
 }

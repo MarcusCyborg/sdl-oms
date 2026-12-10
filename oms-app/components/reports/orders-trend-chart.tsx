@@ -19,7 +19,7 @@ export function OrdersTrendChart({
   orderTrend,
   state,
   title = 'Số đơn bán theo kênh',
-  subtitle = 'Đếm số đơn bán theo ngày lập (giờ VN). Bấm vào cột hoặc chọn tuần để mở danh sách chứng từ.',
+  subtitle = 'Chọn một cột để xem các đơn bán.',
   headerAction,
   headingId = 'trend-chart-title',
 }: {
@@ -271,7 +271,7 @@ export function OrdersTrendChart({
                           {point.wholesale > 0 && (
                             <Link
                               href={barHref('WHOLESALE')}
-                              aria-label={`${point.fullLabel} · Bán sỉ: ${point.wholesale} đơn, Tổng tuần: ${point.total} đơn`}
+                              aria-label={`${point.fullLabel} · Bán sỉ: ${point.wholesale} đơn, Tổng: ${point.total} đơn`}
                             >
                               <rect
                                 x={xCenter - barW - gap / 2}
@@ -286,7 +286,7 @@ export function OrdersTrendChart({
                           {point.ecommerce > 0 && (
                             <Link
                               href={barHref('ECOMMERCE')}
-                              aria-label={`${point.fullLabel} · Đơn sàn: ${point.ecommerce} đơn, Tổng tuần: ${point.total} đơn`}
+                              aria-label={`${point.fullLabel} · Đơn sàn: ${point.ecommerce} đơn, Tổng: ${point.total} đơn`}
                             >
                               <rect
                                 x={xCenter + gap / 2}
