@@ -1,7 +1,18 @@
 # Workspace-only material
+/17_Prompt_Gemini_Tach_Catalogue_Sales.md
+/17_Ke_hoach_Gemini_Tong_quan_va_doi_soat.md
+/16_Ke_hoach_Gemini_Dashboard_va_Khoi_phuc_demo.md
+/15_Prompt_Gemini_Go_live_OMS_12_tuan.md
+/14_Ke_hoach_Gemini_Tong_quan_va_bao_cao.md
+/13_Prompt_Gemini_X3_mua_bu_va_ban_giao.md
+/12_Prompt_Gemini_trien_khai_M6.md
+/11_Prompt_Gemini_trien_khai_M5.md
+/10_Ke_hoach_va_ban_giao_M4.md
 /09_Prompt_chot_V0_va_chuan_bi_preview.md
 /08_Prompt_trien_khai_OMS_local.md
 /07_Ke_hoach_trien_khai_OMS.md
+/bao-cao-trien-khai-tong-quan-va-bao-cao-sdl-oms.md
+/bao-cao-phan-tich-tong-quan-va-bao-cao-sdl-oms.md
 /bao-cao-tham-khao-thiet-ke-wms.md
 /bao-cao-inspect-kalotoys-wms.md
 /SDL_InternSWE_2026_formatted.pdf
@@ -13,6 +24,12 @@
 /Level 1/
 /SDL_InternSWE_2026.pdf
 /bao-cao-phan-tich-nghiep-vu-sdl.md
+/Bao_Cao_Du_An_SDL_OMS_MVP.md
+/Bao_Cao_Du_An_SDL_OMS_MVP.pdf
+/Bao_Cao_Du_An_SDL_OMS_MVP_v2.docx
+/action_plan_assets/
+/demo_video_output/
+/report_assets/
 
 # Local dependencies, builds, credentials and database state
 node_modules/
